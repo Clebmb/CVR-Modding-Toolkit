@@ -28,6 +28,8 @@ cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr"
 cvr layout validate "C:/work/MAP_000.json" --json
 cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr" --game "C:/Games/CVR"
 cvr index build "C:/Games/CVR"
+cvr room actors "C:/Games/CVR" --room DAC_000
+cvr room check "C:/Games/CVR" --room DAC_000
 cvr areas
 cvr mcp                     # the same commands, for an agent
 ```
@@ -138,6 +140,45 @@ you can prove what was there before.
 [docs/RUNNING.md](docs/RUNNING.md) walks from the export to a running game: edit,
 import, copy the file into `Maps`, start the game, and look at the castle map.
 
+## Rooms
+
+A room is a package in `Content/Level/<area>/<area>_<nnn>.umap`. Two commands
+read one and change nothing:
+
+```
+cvr room actors "C:/Games/CVR" --room DAC_000
+cvr room check "C:/Games/CVR" --room DAC_000
+```
+
+`room actors` lists every object in the package that has a root component, with
+its class, its name and its place. `room check` writes a copy to the temp folder,
+compares it byte for byte with the package and reads the copy again, so it says
+whether a write would lose anything. On `DAC_000` the answer is 16 actors and the
+same 68,461 bytes.
+
+```
+room       : DAC_000
+file       : C:/Games/CVR\Content\Level\DAC\DAC_000.umap
+bytes      : 68461
+actors     : 16
+read       : 244 ms
+  BP_CandleLarge_DAC BP_CandleLarge_DarkChapel_C_1 at (192, 0.01, 1024)
+  ...
+  BP_SaveStation BP_SaveStation_C_1 at (1088, 0, 128)
+kinds      : BP_CandleSmall_DAC 4, BP_EnemyPlaceholder 3, BP_RoomLayer 3, ...
+```
+
+```
+room       : DAC_000
+copy       : C:\Users\...\cvr-room-check\DAC_000.umap
+same bytes : yes
+same actors: yes (16)
+time       : read 213 ms, write 40 ms
+```
+
+Why it reads with `UAssetAPI` and writes with the editor is in
+[docs/DECISIONS.md](docs/DECISIONS.md).
+
 ## The browser UI
 
 `cvr serve` starts a local server with the page built in. The page works on the
@@ -174,6 +215,12 @@ duplicates, `Delete` removes, the arrow keys move the selected room by one cell
 the next free number, as the Map Builder does it.
 - **Findings** – the validator report for the open layout, each finding with its
 room, so a click selects that room.
+- **Room package** – for the selected room, **List actors** shows every actor
+  with its class and place, and **Check write** says whether a written copy is the
+  same bytes. It only ever writes a copy in the temp folder, never the room.
+- **Import and storage** – says whether this open read the layout or the saved
+  copy, and why, in one line. The copy is used when it is the cheaper side or when
+  the layout is 64 KB or more.
 - **Write the layout** – writes the path you name and nothing else. It refuses a
 layout with errors unless you tick the box, and keeps an existing file at that
 path as `.bak`, printing the size and sha256.

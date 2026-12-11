@@ -777,6 +777,15 @@ and 14 change shape.
 **Tests:** golden actor list for one room; a read after write must be identical,
 or the loss must be documented and accepted.
 
+**Done:** `Cvr.Core.Rooms.RoomPackage` reads a room package with UAssetAPI
+(`Read`), lists its actors with class, name and transform, and writes a copy to
+compare (`Check`). The CLI has `cvr room actors` and `cvr room check`, the API has
+`POST /api/room/actors` and `POST /api/room/check`, and the page has a **Room
+package** panel for the selected room; all four call that one reader. Measured on
+`DAC_000`: 16 actors, and the written copy is the same 68,461 bytes. The
+decision and what it does not prove are in [DECISIONS.md](DECISIONS.md) (D1): the
+editor plugin writes, UAssetAPI reads.
+
 ### Phase 13 — Editor plugin: rooms over RPC **[HUMAN]**
 
 `CVRModBridge` editor module: open room, list actors, move actor, add actor from
