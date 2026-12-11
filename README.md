@@ -22,6 +22,8 @@ cvr layout export "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.json"
 cvr layout import "C:/work/MAP_000.json" --out "C:/work/MAP_000.cvr"
 cvr layout move "C:/work/MAP_000.json" --room STR_000 --to 0,40 --out "C:/work/MAP_000.json"
 cvr layout add "C:/work/MAP_000.json" --area DAC --at 40,40 --out "C:/work/MAP_000.json"
+cvr layout duplicate "C:/work/MAP_000.json" --room DAC_005 --out "C:/work/MAP_000.json"
+cvr layout diff "C:/work/MAP_000.json" "C:/work/MAP_001.json"
 cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr"
 cvr layout validate "C:/work/MAP_000.json" --json
 cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr" --game "C:/Games/CVR"
@@ -100,9 +102,25 @@ the counts, not as errors.
 
 ## Edit a layout
 
-Four commands change a project document: `layout move`, `layout add`,
-`layout remove` and `layout save`. Each one needs `--out`, writes JSON, prints
-what changed, and then runs the validator on the result.
+Five commands change a project document: `layout move`, `layout add`, `layout
+remove`, `layout save` and `layout duplicate`. Each one needs `--out`, writes
+JSON, prints what changed, and then runs the validator on the result.
+
+`layout duplicate` copies a room into the next free name of its area, on the
+first free cell beside it. The new name takes its base map details when the game
+knows that room, so a copy of `DAC_005` is `DAC_027`, one cell away.
+
+`layout diff` compares two files, a `.cvr` or a project, and lists the rooms
+that were added, removed, moved or changed, then the counts:
+
+```
+before     : C:\work\MAP_000.json
+after      : C:\work\MAP_000.moved.json
+rooms      : 118 -> 118
+result     : 1 moved
+
+moved     DAC_005 moved from (-16, 1) to (24, -6)
+```
 
 ```
 change     : STR_000 moved from (0, 0) to (0, 40)
@@ -142,7 +160,14 @@ error and warning counts before you open it.
 Transition, END, STR), with names, save marks and dashed red outlines on the
 rooms that have errors. Drag to pan, use the buttons or the wheel to zoom.
 - **Room** – click a room to see its cell, size, music, time limit, flags and save
-state. Move it, set or clear the save flag, or remove it.
+  state. Move it, duplicate it, set or clear the save flag, or remove it.
+- **Undo and redo** – the arrows at the top right of the map, or `Ctrl+Z` and
+  `Ctrl+Y`, take back and put back every change, a hundred deep. `Ctrl+D`
+duplicates, `Delete` removes, the arrow keys move the selected room by one cell
+  (`Shift` makes it ten), and `Escape` clears the selection.
+- **Compare with disk** – lists every room that differs from the file on disk:
+  added, removed, moved or changed. Press it after an edit to see exactly what
+  you changed, and click a row to select that room.
 - **Add a room** – pick an area, a cell and a size; the name is the area code and
 the next free number, as the Map Builder does it.
 - **Findings** – the validator report for the open layout, each finding with its
@@ -170,6 +195,10 @@ The page is a client of the same core commands as the CLI: one core, two ways in
 | POST | `/api/move` | `{ room, x, z }` |
 | POST | `/api/add` | `{ area, x, z, size? }` |
 | POST | `/api/remove` | `{ room }` |
+| POST | `/api/duplicate` | `{ room }` copies the room beside itself |
+| POST | `/api/undo` | takes the last change back |
+| POST | `/api/redo` | puts the last undone change back |
+| POST | `/api/diff` | `{ path? }` compares with a file, by default the open one |
 | POST | `/api/save` | `{ room, save }` sets the save flag |
 | POST | `/api/revert` | reads the open layout from disk again |
 | POST | `/api/write` | `{ path, force }` writes the layout |
@@ -225,8 +254,7 @@ Timings on one machine: this project's game folder has 116 packages and takes
 
 ## What it will do
 
-- Undo and redo, duplicate a room, keyboard shortcuts, and a diff before a file
-  changes.
+- A diff and a confirmation before a file changes, and a guard for unsaved edits.
 - Add sprites, enemies, items, audio and text through the same commands.
 - Serve the same commands over MCP, for agents.
 
@@ -237,6 +265,7 @@ tools/Cvr.Core        formats, model, validation and commands
 tools/Cvr.Cli         `cvr ...` for scripts and agents
 tools/Cvr.Server      the local HTTP API `cvr serve` runs
 ui/                   React app over that API; ui/dist is built into the CLI
+ui/e2e                Playwright page tests, on a test game folder
 tools/Cvr.Core.Tests  unit tests
 tools/Cvr.Server.Tests HTTP contract tests
 ue/CVRModBridge       Unreal 5.4 editor plugin, for the work only the editor can do
@@ -256,8 +285,18 @@ contains a hex colour.
 
 ```
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln
+dotnet test tools/Cvr.sln          # 133 tests: the core, the API and the formats
+
+cd ui
+npm run build                     # typecheck and build the page
+npm test                          # 23 unit tests: map maths and shortcuts
+npm run test:e2e                  # 4 page tests in Edge, on a test game folder
 ```
+
+`npm run test:e2e` starts the built `cvr.exe` on port 1749 with a game folder made
+from the repo's own fixture, opens the page in the Edge on the machine, and
+deletes the folder afterwards. It never reads or writes your own game folder.
+Set `CVR_EXE` to test a different build of the CLI.
 
 ## Requirements
 

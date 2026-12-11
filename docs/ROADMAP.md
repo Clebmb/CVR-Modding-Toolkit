@@ -608,7 +608,8 @@ typed 400 for a missing game folder, open with 118 rooms, move, a write refused
 and then forced, two writes at once leaving two valid files, one SSE event, and
 one parity test that every operation the page calls is in the OpenAPI document.
 
-**Not built:** `diff`. The core has no diff command yet, so the API has none.
+**Diff came with phase 9.** `/api/diff` compares the open layout with a file and
+lists every room added, removed, moved or changed. `diff` is also a CLI command.
 
 Original scope: OpenAPI document, layouts, rooms, validate, index, diff, SSE change
 events, static UI mount, request ids, typed error shape.
@@ -639,9 +640,10 @@ DAC_005 moved to (24, -6) produced three `DOOR_NO_ROOM` errors, the write was
 refused until forced, and the written file is 2040 bytes with 118 rooms and 11
 save rooms.
 
-**Not built:** the Vitest and Playwright tests named in the scope below. The page
-was proved with a throwaway Playwright script and screenshots, not with a test in
-this repo. Undo and redo, duplicate and keyboard shortcuts are phase 9.
+**Tests came with phase 9:** 23 Vitest unit tests for the map maths and the
+shortcuts, and 4 Playwright tests that drive the page in Edge against a test game
+folder made from the repo's fixture. Undo and redo, duplicate and keyboard
+shortcuts are in phase 9, below.
 
 Original scope: React shell served by the host: canvas with area colours, room icons, doors, save
 marks, sizes, zoom and pan, selection, read-only inspector, status bar.
@@ -659,8 +661,29 @@ that loads the page and selects a room. **[HUMAN]** reviews the look.
 
 ### Phase 9 — UI: editing
 
-Move, add, duplicate, delete, toggle save, edit room fields, edit areas, undo and
-redo, unsaved-change guard, keyboard shortcuts matching the builder.
+**Built, 11 December 2026.** Move, add, duplicate, delete and set or clear the save
+flag all go through the core and the API, so the CLI has `layout duplicate` and
+the page has the same command. Undo and redo keep a hundred steps per open layout
+and live in `Cvr.Core.Editing.LayoutHistory`, so `POST /api/undo` and
+`POST /api/redo` work without the page. `layout diff` and `POST /api/diff` compare
+two layouts and list the rooms added, removed, moved and changed; the page shows
+that list under "Compare with disk". The page has the shortcuts `Ctrl+Z`,
+`Ctrl+Y`, `Ctrl+D`, `Delete`, the arrow keys (with `Shift` for ten cells) and
+`Escape`.
+
+**Tests:** 10 core tests for history, diff and duplicate; 4 API tests for undo,
+redo, duplicate and diff; 23 Vitest tests for the page's map maths and shortcuts;
+4 Playwright tests that drive the built page in Edge against a test game folder.
+
+**Still missing from this phase:** undo across ten steps is proved by the history
+limit, not by an end-to-end test; the page has no undo for "edit room fields" or
+"edit areas", because rooms have no editable fields yet; a move onto an occupied
+cell is allowed and reported by the validator, not refused by the page; the
+unsaved-change guard is the `.bak` and the diff, not a dialog.
+
+Original scope: Move, add, duplicate, delete, toggle save, edit room fields, edit
+areas, undo and redo, unsaved-change guard, keyboard shortcuts matching the
+builder.
 
 **Done when** a user can reproduce every user-mode action of the Map Builder and
 save a valid `.cvr` from the UI, with undo across ten steps.
