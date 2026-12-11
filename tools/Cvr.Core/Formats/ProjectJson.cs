@@ -12,7 +12,7 @@ namespace Cvr.Core.Formats;
 /// </summary>
 public static class ProjectJson
 {
-    private static readonly string[] RootProperties = { "format", "formatVersion", "sourceLayout", "rooms" };
+    private static readonly string[] RootProperties = { "format", "formatVersion", "sourceLayout", "seed", "rooms" };
     private static readonly string[] RoomProperties = { "name", "x", "z", "save", "details" };
     private static readonly string[] DetailProperties = { "width", "height", "type", "doors", "music", "timeLimit", "noGimmicks", "endgame" };
     private static readonly string[] DoorProperties = { "x", "z", "direction" };
@@ -65,6 +65,7 @@ public static class ProjectJson
             }
 
             string? sourceLayout = OptionalString(root, "sourceLayout", sourceName, "the document");
+            string? seed = OptionalString(root, "seed", sourceName, "the document");
 
             if (!root.TryGetProperty("rooms", out JsonElement roomsElement) || roomsElement.ValueKind != JsonValueKind.Array)
             {
@@ -82,7 +83,7 @@ public static class ProjectJson
 
             RejectUnknown(root, sourceName, "the document", RootProperties);
 
-            return new Project(rooms, sourceLayout);
+            return new Project(rooms, sourceLayout, seed);
         }
     }
 
@@ -102,6 +103,11 @@ public static class ProjectJson
             if (project.SourceLayout is not null)
             {
                 writer.WriteString("sourceLayout", project.SourceLayout);
+            }
+
+            if (project.Seed is not null)
+            {
+                writer.WriteString("seed", project.Seed);
             }
 
             writer.WriteStartArray("rooms");

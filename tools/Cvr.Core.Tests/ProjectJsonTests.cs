@@ -164,6 +164,30 @@ public class ProjectJsonTests
     }
 
     [Fact]
+    public void A_seed_survives_json_and_back()
+    {
+        Layout layout = CvrLayoutReader.Read(TestData.Fixture("MAP_000.cvr"));
+        Project project = ProjectConverter.FromLayout(layout, Registry, TestData.Pool(Registry)).Project;
+        var seeded = new Project(project.Rooms, project.SourceLayout, "MAP_000.CVR");
+
+        Project read = ProjectJson.ReadText(ProjectJson.Write(seeded), Registry, "memory");
+
+        Assert.Equal("MAP_000.CVR", read.Seed);
+        Assert.Equal("MAP_000.cvr", read.SourceLayout);
+        Assert.Contains("\"seed\": \"MAP_000.CVR\"", ProjectJson.Write(read), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_project_without_a_seed_writes_no_seed_property()
+    {
+        string json = ProjectJson.Write(Baseline());
+        Project read = ProjectJson.ReadText(json, Registry, "memory");
+
+        Assert.Null(read.Seed);
+        Assert.DoesNotContain("\"seed\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void An_empty_project_writes_and_reads()
     {
         var project = new Project(Array.Empty<ProjectRoom>(), "empty");

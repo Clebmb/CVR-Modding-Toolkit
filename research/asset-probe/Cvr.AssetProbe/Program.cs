@@ -1,26 +1,51 @@
 using System.Text;
 using UAssetAPI;
 using UAssetAPI.ExportTypes;
+using UAssetAPI.Kismet;
 using UAssetAPI.UnrealTypes;
 using UAssetAPI.PropertyTypes.Objects;
 
-if (args.Length < 1)
+if (args.Length < 2)
 {
-    Console.Error.WriteLine("usage: dotnet run -- <package.uasset> [--grep text]");
+    Console.Error.WriteLine("usage: dotnet run -- <package.uasset> [--grep text] [--functions] [--dump name]");
     return 2;
 }
 
 string path = args[0];
-string? grep = args.Length > 2 && args[1] == "--grep" ? args[2] : null;
-string FullPath = Path.GetFullPath(path);
+string? grep = null;
+bool functions = false;
+string? dump = null;
 
-Console.WriteLine($"file      : {FullPath}");
-Console.WriteLine($"bytes     : {new FileInfo(FullPath).Length}");
+for (int index = 1; index < args.Length; index++)
+{
+    switch (args[index])
+    {
+        case "--grep":
+            if (index + 1 >= args.Length) return 2;
+            grep = args[++index];
+            break;
+        case "--functions":
+            functions = true;
+            break;
+        case "--dump":
+            if (index + 1 >= args.Length) return 2;
+            dump = args[++index];
+            break;
+        default:
+            Console.Error.WriteLine($"unknown option {args[index]}");
+            return 2;
+    }
+}
+
+string fullPath = Path.GetFullPath(path);
+
+Console.WriteLine($"file      : {fullPath}");
+Console.WriteLine($"bytes     : {new FileInfo(fullPath).Length}");
 
 UAsset asset;
 try
 {
-    asset = new UAsset(FullPath, EngineVersion.VER_UE5_4, null, CustomSerializationFlags.None);
+    asset = new UAsset(fullPath, EngineVersion.VER_UE5_4, null, CustomSerializationFlags.None);
 }
 catch (Exception ex)
 {
@@ -33,6 +58,55 @@ Console.WriteLine($"unversioned properties: {asset.HasUnversionedProperties}");
 Console.WriteLine($"names     : {asset.GetNameMapIndexList().Count}");
 Console.WriteLine($"imports   : {asset.Imports.Count}");
 Console.WriteLine($"exports   : {asset.Exports.Count}");
+
+if (dump is not null)
+{
+    // The serializer reads names through the asset, so hand it over first.
+    KismetSerializer.asset = asset;
+
+    FunctionExport[] wanted = asset.Exports
+        .OfType<FunctionExport>()
+        .Where(export => export.ObjectName.ToString().Contains(dump, StringComparison.OrdinalIgnoreCase))
+        .ToArray();
+
+    Console.WriteLine($"functions matching '{dump}': {wanted.Length}");
+
+    foreach (FunctionExport function in wanted)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"=== {function.ObjectName} ===");
+
+        if (function.ScriptBytecode is null)
+        {
+            Console.WriteLine($"(no bytecode: {function.ScriptBytecodeSize} raw bytes)");
+            continue;
+        }
+
+        Newtonsoft.Json.Linq.JArray code = KismetSerializer.SerializeScript(function.ScriptBytecode);
+        int index = 0;
+        foreach (Newtonsoft.Json.Linq.JToken instruction in code)
+            Console.WriteLine($"{index++,4}: {instruction.ToString(Newtonsoft.Json.Formatting.None)}");
+    }
+
+    return 0;
+}
+
+if (functions)
+{
+    Console.WriteLine();
+    Console.WriteLine("--- functions with bytecode ---");
+
+    foreach (FunctionExport function in asset.Exports.OfType<FunctionExport>().OrderBy(export => export.ObjectName.ToString(), StringComparer.Ordinal))
+    {
+        string name = function.ObjectName.ToString();
+
+        if (grep is not null && !name.Contains(grep, StringComparison.OrdinalIgnoreCase)) continue;
+
+        Console.WriteLine($"{name,-44} {function.ScriptBytecode?.Length ?? 0,5} instructions");
+    }
+
+    return 0;
+}
 
 Console.WriteLine();
 Console.WriteLine("--- imports ---");
@@ -49,6 +123,8 @@ Console.WriteLine();
 Console.WriteLine("--- exports ---");
 foreach (var exp in asset.Exports)
 {
+    if (grep is not null && !exp.ObjectName.ToString().Contains(grep, StringComparison.OrdinalIgnoreCase) && exp.GetExportClassType().ToString().Contains(grep, StringComparison.OrdinalIgnoreCase) == false)
+        continue;
     Console.WriteLine($"{exp.OuterIndex,-6} {exp.GetExportClassType().ToString(),-26} {exp.ObjectName} ({exp.SerialSize} bytes)");
 }
 
@@ -75,7 +151,7 @@ foreach (var exp in asset.Exports)
 
 Console.WriteLine();
 Console.WriteLine("--- string constants in export data ---");
-var bytes = File.ReadAllBytes(FullPath);
+var bytes = File.ReadAllBytes(fullPath);
 var seen = new HashSet<string>();
 foreach (var exp in asset.Exports)
 {

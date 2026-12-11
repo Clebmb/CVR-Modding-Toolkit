@@ -19,12 +19,13 @@ public sealed class Project
 
     public const int FormatVersion = 1;
 
-    public Project(IReadOnlyList<ProjectRoom> rooms, string? sourceLayout = null)
+    public Project(IReadOnlyList<ProjectRoom> rooms, string? sourceLayout = null, string? seed = null)
     {
         ArgumentNullException.ThrowIfNull(rooms);
 
         Rooms = rooms;
         SourceLayout = sourceLayout;
+        Seed = seed;
         Areas = rooms
             .GroupBy(room => room.Name.Area)
             .Select(group => new AreaCount(group.Key, group.Count()))
@@ -38,6 +39,13 @@ public sealed class Project
 
     /// <summary>Name of the layout file this project came from, when it came from one.</summary>
     public string? SourceLayout { get; }
+
+    /// <summary>
+    /// The seed text the game would start this layout from: the layout file name
+    /// it stores in the save. Null when the project has no seed, which means the
+    /// toolkit made no claim about how the game would build it.
+    /// </summary>
+    public string? Seed { get; }
 
     /// <summary>Rooms per area, largest first, then by area code.</summary>
     public IReadOnlyList<AreaCount> Areas { get; }
