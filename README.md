@@ -12,8 +12,8 @@ down in [docs/FORMATS.md](docs/FORMATS.md).
 ## What it does today
 
 Read a run layout file, print its rooms, write it back, turn it into a project
-you can read and edit as JSON, check any of it for problems, and edit it in a
-browser.
+you can read and edit as JSON, check any of it for problems, edit it in a
+browser, and give an agent the same commands over MCP.
 
 ```
 cvr layout info "C:/Games/CVR/Maps/MAP_000.cvr"
@@ -29,6 +29,7 @@ cvr layout validate "C:/work/MAP_000.json" --json
 cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr" --game "C:/Games/CVR"
 cvr index build "C:/Games/CVR"
 cvr areas
+cvr mcp                     # the same commands, for an agent
 ```
 
 ```
@@ -175,9 +176,29 @@ room, so a click selects that room.
 - **Write the layout** – writes the path you name and nothing else. It refuses a
 layout with errors unless you tick the box, and keeps an existing file at that
 path as `.bak`, printing the size and sha256.
+- **A move is refused when the cell is taken** – the page says which room is
+there, in the footer, and changes nothing. This is why a layout never ends up
+with two rooms on one cell from the page.
 
 The game folder's `Maps` folder is never written by the page. Point the write box
 at a folder outside the game, or name a file there yourself.
+
+### Agents
+
+`cvr mcp` serves the same commands over the Model Context Protocol, so an agent
+can do what the page does with no editor open. Without a flag it talks JSON-RPC
+on standard input and output; `cvr mcp --http` listens on
+`http://127.0.0.1:1748/mcp`.
+
+It has 12 tools (`layout_info`, `layout_validate`, `layout_export`,
+`layout_import`, `layout_move`, `layout_add`, `layout_duplicate`,
+`layout_remove`, `layout_save`, `layout_diff`, `index_build`, `areas`), four
+resources (`cvr://format`, `cvr://areas`, `cvr://layout`, `cvr://index`) and two
+prompts (`plan_layout_change`, `audit_layout`). Each tool has one CLI command
+behind it, and none is implemented twice.
+
+The full guide, with a working session and the rules for an agent, is in
+[docs/AGENTS.md](docs/AGENTS.md).
 
 ### The API under the page
 
@@ -254,9 +275,10 @@ Timings on one machine: this project's game folder has 116 packages and takes
 
 ## What it will do
 
-- A diff and a confirmation before a file changes, and a guard for unsaved edits.
+- A confirmation before a file changes, and a guard for unsaved edits.
 - Add sprites, enemies, items, audio and text through the same commands.
-- Serve the same commands over MCP, for agents.
+- A validation, diff and content browser view in the page, and the editor plugin
+  for the work only Unreal can do.
 
 ## How it is put together
 
@@ -264,6 +286,7 @@ Timings on one machine: this project's game folder has 116 packages and takes
 tools/Cvr.Core        formats, model, validation and commands
 tools/Cvr.Cli         `cvr ...` for scripts and agents
 tools/Cvr.Server      the local HTTP API `cvr serve` runs
+tools/Cvr.Mcp         the MCP server `cvr mcp` runs, stdio and HTTP
 ui/                   React app over that API; ui/dist is built into the CLI
 ui/e2e                Playwright page tests, on a test game folder
 tools/Cvr.Core.Tests  unit tests
@@ -285,13 +308,18 @@ contains a hex colour.
 
 ```
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 133 tests: the core, the API and the formats
+dotnet test tools/Cvr.sln          # 144 tests: core, API and MCP
 
 cd ui
 npm run build                     # typecheck and build the page
 npm test                          # 23 unit tests: map maths and shortcuts
-npm run test:e2e                  # 4 page tests in Edge, on a test game folder
+npm run test:e2e                  # 6 page tests in Edge, on a test game folder
 ```
+
+The 144 are 120 in `Cvr.Core.Tests`, 14 HTTP contract tests in `Cvr.Server.Tests`
+and 10 MCP harness tests in `Cvr.Mcp.Tests`. The MCP ones start a real client
+over HTTP and over stdio, call every tool, read the resources and run a ten-step
+agent script whose written file is read back.
 
 `npm run test:e2e` starts the built `cvr.exe` on port 1749 with a game folder made
 from the repo's own fixture, opens the page in the Edge on the machine, and

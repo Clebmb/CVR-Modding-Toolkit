@@ -675,11 +675,14 @@ that list under "Compare with disk". The page has the shortcuts `Ctrl+Z`,
 redo, duplicate and diff; 23 Vitest tests for the page's map maths and shortcuts;
 4 Playwright tests that drive the built page in Edge against a test game folder.
 
-**Still missing from this phase:** undo across ten steps is proved by the history
-limit, not by an end-to-end test; the page has no undo for "edit room fields" or
-"edit areas", because rooms have no editable fields yet; a move onto an occupied
-cell is allowed and reported by the validator, not refused by the page; the
-unsaved-change guard is the `.bak` and the diff, not a dialog.
+**Both gaps closed in phase 10:** a move onto an occupied cell is now refused by
+`POST /api/move` with `cell_occupied` and the name of the room that is there, so
+the page shows a red message and changes nothing; and a page test takes ten
+changes back one at a time.
+
+**Still missing from this phase:** the page has no undo for "edit room fields"
+or "edit areas", because rooms have no editable fields yet; the unsaved-change
+guard is the `.bak` and the diff, not a dialog.
 
 Original scope: Move, add, duplicate, delete, toggle save, edit room fields, edit
 areas, undo and redo, unsaved-change guard, keyboard shortcuts matching the
@@ -693,9 +696,22 @@ round-trip of a UI edit; the written file passes validation.
 
 ### Phase 10 — MCP server
 
-Tools for layout and room commands, plus validate, index, diff and save.
-Resources: format spec, area codes, current layout, index summary. Prompts: plan
-a layout change, audit a layout. Write `docs/AGENTS.md`.
+**Built, 11 December 2026.** `tools/Cvr.Mcp` uses the official C# SDK
+(`ModelContextProtocol.AspNetCore` 2.4.1) and `cvr mcp` serves it two ways: JSON-RPC
+on stdin and stdout, and HTTP on `127.0.0.1:1748/mcp`. Twelve tools, each with one
+CLI command behind it; four resources (`cvr://format`, `cvr://areas`,
+`cvr://layout`, `cvr://index`); two prompts (`plan_layout_change`,
+`audit_layout`). The guide is `docs/AGENTS.md`.
+
+**Tests:** `tools/Cvr.Mcp.Tests` runs a real MCP client over HTTP and over stdio,
+lists every tool with its schema, calls all twelve, reads every resource, lists
+the prompts, proves each tool maps to one CLI command, and runs a ten-step agent
+script whose written `.cvr` is read back and checked (118 rooms, 2040 bytes, two
+rooms where the script left them).
+
+**Not built:** no sampling or elicitation, so the server never asks the person a
+question; the HTTP endpoint has no authentication, because it binds to localhost
+only.
 
 **Done when** an agent can open a layout, move three rooms, validate, read the
 report and save, over stdio and over HTTP, with no editor running.
