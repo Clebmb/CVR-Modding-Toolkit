@@ -11,4 +11,8 @@
     <ProjectReference Include="../Cvr.Core/Cvr.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../data/*.json" CopyToOutputDirectory="PreserveNewest" Link="data/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

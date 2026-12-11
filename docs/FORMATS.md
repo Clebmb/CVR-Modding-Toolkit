@@ -85,3 +85,87 @@ in a game folder changes only when a person names it.
 Reading a file and writing it back gives the same bytes. That holds for
 `MAP_000.cvr`, `MAP_001.cvr` and `MAP_Base.cvr`, which the tests check with a
 byte comparison and a SHA-256 digest.
+
+## Project document (`.json`)
+
+`cvr layout export` writes one, and `cvr layout import` reads it. It holds the
+same rooms as a layout, plus what the base map knows about each room, so a person
+or an agent can see the whole picture in one readable file.
+
+### Shape
+
+```json
+{
+  "format": "cvr-project",
+  "formatVersion": 1,
+  "sourceLayout": "MAP_000.cvr",
+  "rooms": [
+    {
+      "name": "STR_000",
+      "x": 0,
+      "z": 0,
+      "save": false,
+      "details": {
+        "width": 2,
+        "height": 1,
+        "type": "Normal",
+        "doors": [ { "x": 1, "z": 0, "direction": "Right" } ],
+        "music": "None",
+        "timeLimit": 10,
+        "noGimmicks": true,
+        "endgame": false
+      }
+    }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `format` | yes | always `cvr-project` |
+| `formatVersion` | yes | `1`; any other number is refused |
+| `sourceLayout` | no | name of the layout the project came from |
+| `rooms[].name` | yes | room name, checked by the grammar below |
+| `rooms[].x`, `rooms[].z` | yes | grid position, as in `.cvr` |
+| `rooms[].save` | no | save room flag, default false |
+| `rooms[].details` | no | base map data, or absent when the base map has no such room |
+| `details.width`, `details.height` | no | room size in tiles, default 1 |
+| `details.type` | no | `Normal`, `Boss` or `Transition`, default `Normal` |
+| `details.doors` | no | list of `{ "x", "z", "direction" }`, default empty; direction is `Left`, `Right`, `Down` or `Up` |
+| `details.music` | no | music id, default `None` |
+| `details.timeLimit` | no | minutes, default 0 |
+| `details.noGimmicks`, `details.endgame` | no | flags, default false |
+
+An unknown property is refused, so a typo like `"sav"` cannot be dropped in
+silence. Export always writes every field it knows, so export then import gives
+the same `.cvr` bytes.
+
+`details` is dropped when a `.cvr` is written, because the file cannot hold it.
+It stays in the project.
+
+### Room name grammar
+
+One function decides this, `RoomName.TryParse`. The project reader, the exporter
+and the importer all use it.
+
+| Shape | Example | Rule |
+| --- | --- | --- |
+| area room | `DAC_007` | three capital letters from `area_color.json`, an underscore, exactly three digits |
+| transition | `Transition.5` | `Transition`, a dot, one to three digits with no leading zero |
+| master transition | `Transition` | the bare name, index 0 |
+
+Anything else is refused, and the message names the room and the reason. The
+`layout info` command still reads such a file, because the game may accept names
+this build has not seen.
+
+### Area codes and the next index
+
+`area_color.json` (Map Builder) lists 14 codes. `shipped-areas.json` records the
+five the game uses, `STR`, `DAC`, `UMZ`, `MET` and `END`, with the level count
+from the game tree. The other nine stay valid names and are marked reserved:
+`GDN`, `DGH`, `TWR`, `CRC`, `SND`, `TOP`, `PRS`, `MNS`, `LIB`. `cvr areas` prints
+all 14 with their colour and that mark.
+
+`RoomPool.NextIndex(area)` returns the first free number from 0 up, the same rule
+as the Map Builder's `get_available_room_index`: a number freed by a deleted room
+is used before a new one is handed out.

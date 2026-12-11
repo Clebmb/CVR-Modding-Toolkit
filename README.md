@@ -11,12 +11,15 @@ down in [docs/FORMATS.md](docs/FORMATS.md).
 
 ## What it does today
 
-Read a run layout file, print its rooms, and write it back.
+Read a run layout file, print its rooms, write it back, and turn it into a
+project you can read and edit as JSON.
 
 ```
 cvr layout info "C:/Games/CVR/Maps/MAP_000.cvr"
-cvr layout info "C:/Games/CVR/Maps/MAP_000.cvr" --json
 cvr layout write "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.cvr"
+cvr layout export "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.json"
+cvr layout import "C:/work/MAP_000.json" --out "C:/work/MAP_000.cvr"
+cvr areas
 ```
 
 ```
@@ -26,15 +29,19 @@ areas      : MET 49, UMZ 32, DAC 27, Transition 6, END 3, STR 1
 first room : STR_000 at (0, 0)
 ```
 
-`layout write` reads the input and writes the path you name. It has no default
-output, so it never changes a file in a game folder unless you name that file.
-Writing a shipped layout back out gives the same bytes:
+The project file is one readable JSON document: every room with its position and
+save flag, plus what the base map knows about it, which is size, doors, music,
+time limit and flags. The format is in [docs/FORMATS.md](docs/FORMATS.md).
+
+A round trip through it changes nothing:
 
 ```
-sha256 in  : 8d5edc7ad567129852beb095f745bb485554c8657f2fabe00296bf982d337815
-sha256 out : 8d5edc7ad567129852beb095f745bb485554c8657f2fabe00296bf982d337815
-identical  : yes
+MAP_000.cvr -> MAP_000.json -> MAP_000.cvr
+sha256 8d5edc7ad567129852beb095f745bb485554c8657f2fabe00296bf982d337815 both times
 ```
+
+`layout write` and `layout import` write the path you name and nothing else, so
+they never change a file in a game folder unless you name that file.
 
 ## What it will do
 

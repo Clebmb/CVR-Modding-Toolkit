@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Cvr.Core.Content;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
 
@@ -25,9 +26,12 @@ internal static class Program
             "--version" or "-v" => Version(),
             "--help" or "-h" or "help" => Usage(0),
             "layout" => LayoutCommand(args[1..]),
+            "areas" => AreasCommand(args[1..]),
             _ => Unknown(args[0]),
         };
     }
+
+    private static string DataDirectory => Path.Combine(AppContext.BaseDirectory, "data");
 
     private static int Version()
     {
@@ -42,7 +46,7 @@ internal static class Program
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info or write");
+            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info, export, import or write");
             return Usage(2);
         }
 
@@ -50,6 +54,8 @@ internal static class Program
         {
             "info" => InfoCommand(args[1..]),
             "write" => WriteCommand(args[1..]),
+            "export" => ExportCommand(args[1..]),
+            "import" => ImportCommand(args[1..]),
             _ => UnknownLayout(args[0]),
         };
     }
@@ -98,51 +104,15 @@ internal static class Program
 
     private static int WriteCommand(string[] args)
     {
-        string? input = null;
-        string? output = null;
-        bool json = false;
-
-        for (int index = 0; index < args.Length; index++)
-        {
-            switch (args[index])
-            {
-                case "--json":
-                    json = true;
-                    break;
-                case "--out":
-                    if (index + 1 >= args.Length)
-                    {
-                        Console.Error.WriteLine($"{ToolName}: --out needs a path.");
-                        return Usage(2);
-                    }
-
-                    output = args[++index];
-                    break;
-                default:
-                    if (input is not null)
-                    {
-                        Console.Error.WriteLine($"{ToolName}: layout write takes one input file.");
-                        return Usage(2);
-                    }
-
-                    input = args[index];
-                    break;
-            }
-        }
-
-        if (input is null || output is null)
-        {
-            Console.Error.WriteLine($"{ToolName}: layout write needs an input file and --out <path>. Nothing is written without --out.");
-            return Usage(2);
-        }
+        if (!TryReadInputAndOut(args, "layout write", out string? input, out string? output, out bool json)) return 2;
 
         byte[] source;
         Layout layout;
 
         try
         {
-            source = File.ReadAllBytes(input);
-            layout = CvrLayoutReader.Read(source, input);
+            source = File.ReadAllBytes(input!);
+            layout = CvrLayoutReader.Read(source, input!);
         }
         catch (LayoutFormatException error)
         {
@@ -165,14 +135,88 @@ internal static class Program
             return 1;
         }
 
+        if (!TryWrite(layout, output!)) return 1;
+
+        byte[] written = File.ReadAllBytes(output!);
+        string sourceHash = Hash(source);
+        string writtenHash = Hash(written);
+        bool identical = source.AsSpan().SequenceEqual(written);
+
+        if (json)
+        {
+            var payload = new
+            {
+                input = Path.GetFullPath(input!),
+                output = Path.GetFullPath(output!),
+                rooms = layout.RoomCount,
+                bytes = written.Length,
+                sha256Input = sourceHash,
+                sha256Output = writtenHash,
+                identical,
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"input      : {Path.GetFullPath(input!)}");
+        Console.WriteLine($"output     : {Path.GetFullPath(output!)}");
+        Console.WriteLine($"rooms      : {layout.RoomCount}");
+        Console.WriteLine($"bytes      : {written.Length}");
+        Console.WriteLine($"sha256 in  : {sourceHash}");
+        Console.WriteLine($"sha256 out : {writtenHash}");
+        Console.WriteLine($"identical  : {(identical ? "yes" : "no")}");
+        return 0;
+    }
+
+    private static int ExportCommand(string[] args)
+    {
+        if (!TryReadInputAndOut(args, "layout export", out string? input, out string? output, out bool json)) return 2;
+        if (!TryLoadData(out AreaRegistry? registry, out RoomPool? pool)) return 1;
+
+        Layout layout;
+
         try
         {
-            CvrLayoutWriter.Write(layout, output);
+            layout = CvrLayoutReader.Read(input!);
         }
-        catch (LayoutWriteException error)
+        catch (LayoutFormatException error)
         {
             Console.Error.WriteLine($"{ToolName}: {error.Message}");
             return 1;
+        }
+        catch (FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such file: {input}");
+            return 1;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such folder: {input}");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot read {input}: access denied");
+            return 1;
+        }
+
+        ConversionReport report = ProjectConverter.FromLayout(layout, registry!, pool);
+
+        if (!report.CanWrite)
+        {
+            Console.Error.WriteLine($"{ToolName}: {report.Problems.Count} room(s) in {Path.GetFileName(input!)} could not be placed, so nothing was written.");
+            foreach (ProjectProblem problem in report.Problems)
+            {
+                Console.Error.WriteLine($"{ToolName}:   {problem.RoomName} at ({problem.X}, {problem.Z}): {problem.Reason}");
+            }
+
+            return 1;
+        }
+
+        try
+        {
+            ProjectJson.Write(report.Project, output!);
         }
         catch (DirectoryNotFoundException)
         {
@@ -190,37 +234,289 @@ internal static class Program
             return 1;
         }
 
-        byte[] written = File.ReadAllBytes(output);
-        string sourceHash = Hash(source);
-        string writtenHash = Hash(written);
-        bool identical = source.AsSpan().SequenceEqual(written);
+        Dictionary<string, int> reserved = ReservedAreas(report.Project, registry!);
 
         if (json)
         {
             var payload = new
             {
-                input = Path.GetFullPath(input),
-                output = Path.GetFullPath(output),
-                rooms = layout.RoomCount,
-                bytes = written.Length,
-                sha256Input = sourceHash,
-                sha256Output = writtenHash,
-                identical,
+                input = Path.GetFullPath(input!),
+                output = Path.GetFullPath(output!),
+                rooms = report.Project.RoomCount,
+                saveRooms = report.Project.SaveRoomCount,
+                areas = report.Project.Areas.ToDictionary(area => area.Area, area => area.Rooms),
+                roomsWithDetails = report.RoomsWithDetails,
+                roomsWithoutDetails = report.RoomsWithoutDetails,
+                reservedAreas = reserved,
+                problems = Array.Empty<string>(),
             };
 
             Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
             return 0;
         }
 
-        Console.WriteLine($"input      : {Path.GetFullPath(input)}");
-        Console.WriteLine($"output     : {Path.GetFullPath(output)}");
-        Console.WriteLine($"rooms      : {layout.RoomCount}");
-        Console.WriteLine($"bytes      : {written.Length}");
-        Console.WriteLine($"sha256 in  : {sourceHash}");
-        Console.WriteLine($"sha256 out : {writtenHash}");
-        Console.WriteLine($"identical  : {(identical ? "yes" : "no")}");
+        Console.WriteLine($"input      : {Path.GetFullPath(input!)}");
+        Console.WriteLine($"output     : {Path.GetFullPath(output!)}");
+        Console.WriteLine($"rooms      : {report.Project.RoomCount}");
+        Console.WriteLine($"save rooms : {report.Project.SaveRoomCount}");
+        Console.WriteLine($"areas      : {JoinAreas(report.Project)}");
+        Console.WriteLine($"details    : {report.RoomsWithDetails} of {report.Project.RoomCount} rooms have base map data");
+
+        if (report.RoomsWithoutDetails.Count > 0)
+        {
+            Console.WriteLine($"without    : {JoinCap(report.RoomsWithoutDetails)} (not in the base map)");
+        }
+
+        if (reserved.Count > 0)
+        {
+            Console.WriteLine($"reserved   : {string.Join(", ", reserved.Select(pair => $"{pair.Key} {pair.Value}"))} (codes the game does not use yet)");
+        }
+
+        Console.WriteLine("problems   : none");
         return 0;
     }
+
+    private static int ImportCommand(string[] args)
+    {
+        if (!TryReadInputAndOut(args, "layout import", out string? input, out string? output, out bool json)) return 2;
+        if (!TryLoadData(out AreaRegistry? registry, out _)) return 1;
+
+        Project project;
+
+        try
+        {
+            project = ProjectJson.Read(input!, registry!);
+        }
+        catch (ProjectFormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such file: {input}");
+            return 1;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such folder: {input}");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot read {input}: access denied");
+            return 1;
+        }
+
+        Layout layout = ProjectConverter.ToLayout(project);
+
+        if (!TryWrite(layout, output!)) return 1;
+
+        byte[] written = File.ReadAllBytes(output!);
+
+        if (json)
+        {
+            var payload = new
+            {
+                input = Path.GetFullPath(input!),
+                output = Path.GetFullPath(output!),
+                rooms = layout.RoomCount,
+                saveRooms = layout.SaveRoomCount,
+                bytes = written.Length,
+                sha256 = Hash(written),
+                areas = layout.Areas.ToDictionary(area => area.Area, area => area.Rooms),
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"input      : {Path.GetFullPath(input!)}");
+        Console.WriteLine($"output     : {Path.GetFullPath(output!)}");
+        Console.WriteLine($"rooms      : {layout.RoomCount}");
+        Console.WriteLine($"save rooms : {layout.SaveRoomCount}");
+        Console.WriteLine($"areas      : {JoinAreas(layout)}");
+        Console.WriteLine($"bytes      : {written.Length}");
+        Console.WriteLine($"sha256     : {Hash(written)}");
+        return 0;
+    }
+
+    private static int AreasCommand(string[] args)
+    {
+        bool json = args.Contains("--json", StringComparer.Ordinal);
+
+        if (args.Any(argument => !string.Equals(argument, "--json", StringComparison.Ordinal)))
+        {
+            Console.Error.WriteLine($"{ToolName}: areas takes no arguments except --json.");
+            return Usage(2);
+        }
+
+        if (!TryLoadData(out AreaRegistry? registry, out _)) return 1;
+
+        int shipped = registry!.Shipped.Count();
+        int reserved = registry.Reserved.Count();
+
+        if (json)
+        {
+            var payload = new
+            {
+                shipped,
+                reserved,
+                areas = registry.Areas.Select(area => new
+                {
+                    code = area.Code,
+                    hex = area.Hex,
+                    shipped = area.InShippedGame,
+                    rooms = area.ShippedRooms,
+                }),
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine("area  colour   shipped  rooms in the game");
+        foreach (AreaDefinition area in registry.Areas)
+        {
+            Console.WriteLine($"{area.Code}   {area.Hex}  {(area.InShippedGame ? "yes    " : "no     ")}  {area.ShippedRooms}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"{shipped} of {registry.Areas.Count} area codes are in the shipped game; {reserved} are reserved for areas it does not have yet.");
+        return 0;
+    }
+
+    private static bool TryWrite(Layout layout, string output)
+    {
+        try
+        {
+            CvrLayoutWriter.Write(layout, output);
+            return true;
+        }
+        catch (LayoutWriteException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such folder: {output}");
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot write {output}: access denied");
+            return false;
+        }
+        catch (IOException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot write {output}: {error.Message}");
+            return false;
+        }
+    }
+
+    private static bool TryLoadData(out AreaRegistry? registry, out RoomPool? pool)
+    {
+        registry = null;
+        pool = null;
+
+        string areaColor = Path.Combine(DataDirectory, "area_color.json");
+        string shipped = Path.Combine(DataDirectory, "shipped-areas.json");
+        string baseMap = Path.Combine(DataDirectory, "base_map.json");
+
+        if (!File.Exists(areaColor) || !File.Exists(shipped) || !File.Exists(baseMap))
+        {
+            Console.Error.WriteLine($"{ToolName}: the data files are missing from {DataDirectory}.");
+            Console.Error.WriteLine($"{ToolName}: build tools/Cvr.Cli and run the built cvr.exe, or copy tools/data next to it.");
+            return false;
+        }
+
+        try
+        {
+            registry = AreaRegistry.Load(areaColor, shipped);
+            pool = RoomPool.Load(baseMap, registry);
+            return true;
+        }
+        catch (FormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: the data files cannot be read: {error.Message}");
+            return false;
+        }
+        catch (JsonException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: the data files are not valid JSON: {error.Message}");
+            return false;
+        }
+    }
+
+    private static bool TryReadInputAndOut(string[] args, string command, out string? input, out string? output, out bool json)
+    {
+        input = null;
+        output = null;
+        json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "--out":
+                    if (index + 1 >= args.Length)
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --out needs a path.");
+                        return false;
+                    }
+
+                    output = args[++index];
+                    break;
+                default:
+                    if (input is not null)
+                    {
+                        Console.Error.WriteLine($"{ToolName}: {command} takes one input file.");
+                        return false;
+                    }
+
+                    input = args[index];
+                    break;
+            }
+        }
+
+        if (input is null || output is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: {command} needs an input file and --out <path>. Nothing is written without --out.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static Dictionary<string, int> ReservedAreas(Project project, AreaRegistry registry)
+    {
+        var reserved = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        foreach (IGrouping<string, ProjectRoom> group in project.Rooms.GroupBy(room => room.Name.Area))
+        {
+            AreaDefinition? area = registry.Find(group.Key);
+
+            if (area is not null && !area.InShippedGame)
+            {
+                reserved[group.Key] = group.Count();
+            }
+        }
+
+        return reserved;
+    }
+
+    private static string JoinAreas(Layout layout) =>
+        string.Join(", ", layout.Areas.Select(area => $"{area.Area} {area.Rooms}"));
+
+    private static string JoinAreas(Project project) =>
+        string.Join(", ", project.Areas.Select(area => $"{area.Area} {area.Rooms}"));
+
+    private static string JoinCap(IReadOnlyList<string> names, int cap = 8) =>
+        names.Count <= cap ? string.Join(", ", names) : $"{string.Join(", ", names.Take(cap))} and {names.Count - cap} more";
 
     private static void PrintText(Layout layout)
     {
@@ -228,7 +524,7 @@ internal static class Program
         Console.WriteLine($"bytes      : {layout.ByteLength}");
         Console.WriteLine($"rooms      : {layout.RoomCount}");
         Console.WriteLine($"save rooms : {layout.SaveRoomCount}");
-        Console.WriteLine($"areas      : {string.Join(", ", layout.Areas.Select(area => $"{area.Area} {area.Rooms}"))}");
+        Console.WriteLine($"areas      : {JoinAreas(layout)}");
         Console.WriteLine($"first room : {Place(layout.FirstRoom)}");
         Console.WriteLine($"last room  : {Place(layout.LastRoom)}");
         Console.WriteLine();
@@ -280,7 +576,7 @@ internal static class Program
 
     private static int UnknownLayout(string subcommand)
     {
-        Console.Error.WriteLine($"{ToolName}: unknown layout subcommand '{subcommand}'. Use: layout info, layout write");
+        Console.Error.WriteLine($"{ToolName}: unknown layout subcommand '{subcommand}'. Use: layout info, layout export, layout import, layout write");
         return Usage(2);
     }
 
@@ -292,16 +588,22 @@ internal static class Program
 
             Usage:
               {{ToolName}} --version
+              {{ToolName}} areas [--json]
               {{ToolName}} layout info <file.cvr> [--json]
               {{ToolName}} layout write <file.cvr> --out <file.cvr> [--json]
+              {{ToolName}} layout export <file.cvr> --out <project.json> [--json]
+              {{ToolName}} layout import <project.json> --out <file.cvr> [--json]
 
             Commands:
+              areas          list the area codes, and say which the game ships
               layout info    read a run layout file and print its rooms
               layout write   read a run layout file and write it to the path you name
+              layout export  turn a run layout file into a project document
+              layout import  turn a project document into a run layout file
 
             Options:
               --json         print the result as JSON
-              --out <path>   where to write; layout write has no default and writes nothing without it
+              --out <path>   where to write; nothing is written without it
             """);
         return exitCode;
     }

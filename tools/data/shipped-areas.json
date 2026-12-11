@@ -1,0 +1,12 @@
+{
+  "gameVersion": "0.5.1",
+  "recordedFrom": "Content/Level folders and Maps/*.cvr in the Castlevania Remembrance 0.5.1 source tree",
+  "note": "The Map Builder lists 14 area codes in area_color.json. The game ships rooms for five of them; the other nine are reserved for areas that do not exist yet. This file marks the five and keeps the rest visible.",
+  "areas": {
+    "STR": 1,
+    "DAC": 27,
+    "UMZ": 32,
+    "MET": 49,
+    "END": 3
+  }
+}
