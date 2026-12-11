@@ -16,6 +16,10 @@ dist/
 !ui/dist/
 !ui/dist/**
 
+# Playwright output
+test-results/
+playwright-report/
+
 # Local tool state
 artifacts/
 publish/
