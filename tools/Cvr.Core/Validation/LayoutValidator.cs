@@ -10,8 +10,12 @@ namespace Cvr.Core.Validation;
 /// </summary>
 public static class LayoutValidator
 {
-    /// <summary>Room size and doors only make sense with base map data, so those checks skip rooms without it.</summary>
-    public static ValidationReport Validate(ValidationInput input, AreaRegistry registry, RoomPool? pool = null)
+    /// <summary>
+    /// Room size and doors only make sense with base map data, so those checks skip
+    /// rooms without it. Package checks run only when a content index is given, that
+    /// is when a game folder was named.
+    /// </summary>
+    public static ValidationReport Validate(ValidationInput input, AreaRegistry registry, RoomPool? pool = null, ContentIndex? content = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(registry);
@@ -41,6 +45,7 @@ public static class LayoutValidator
         CheckSaveFlags(rooms, names, findings);
         CheckAreas(rooms, names, registry, findings);
         CheckBaseData(rooms, pool, findings);
+        CheckPackages(rooms, names, content, findings);
         CheckStartRoom(rooms, names, findings);
 
         findings.Sort(Compare);
@@ -285,6 +290,21 @@ public static class LayoutValidator
 
             findings.Add(new Finding(FindingCodes.NoBaseData, FindingLevel.Warning, room.Name, room.Offset,
                 "the room has no base map data, so its size, doors and music are unknown"));
+        }
+    }
+
+    /// <summary>The room a layout uses must have a level package in the game folder.</summary>
+    private static void CheckPackages(IReadOnlyList<ValidationRoom> rooms, RoomName?[] names, ContentIndex? content, List<Finding> findings)
+    {
+        if (content is null) return;
+
+        for (int index = 0; index < rooms.Count; index++)
+        {
+            RoomName? name = names[index];
+            if (name is null || content.HasPackageFor(name)) continue;
+
+            findings.Add(new Finding(FindingCodes.RoomPackageMissing, FindingLevel.Error, rooms[index].Name, rooms[index].Offset,
+                $"the game folder has no package for this room; expected {content.PackagePathFor(name)}"));
         }
     }
 

@@ -27,6 +27,7 @@ public static class FindingCodes
     public const string DoorUnmatched = "DOOR_UNMATCHED";
     public const string DoorOutsideRoom = "DOOR_OUTSIDE_ROOM";
     public const string TransitionNeighbours = "TRANSITION_NEIGHBOURS";
+    public const string RoomPackageMissing = "ROOM_PACKAGE_MISSING";
     public const string SaveRoomNotNormal = "SAVE_ROOM_NOT_NORMAL";
     public const string EmptyLayout = "EMPTY_LAYOUT";
 }

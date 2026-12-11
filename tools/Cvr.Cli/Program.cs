@@ -28,6 +28,7 @@ internal static class Program
             "--help" or "-h" or "help" => Usage(0),
             "layout" => LayoutCommand(args[1..]),
             "areas" => AreasCommand(args[1..]),
+            "index" => IndexCommand(args[1..]),
             _ => Unknown(args[0]),
         };
     }
@@ -343,6 +344,98 @@ internal static class Program
         return 0;
     }
 
+    private static int IndexCommand(string[] args)
+    {
+        if (args.Length == 0 || !string.Equals(args[0], "build", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine($"{ToolName}: index needs a subcommand: build <game-folder>");
+            return Usage(2);
+        }
+
+        bool json = args.Contains("--json", StringComparer.Ordinal);
+        bool refresh = args.Contains("--refresh", StringComparer.Ordinal);
+        string[] operands = args[1..]
+            .Where(argument => !string.Equals(argument, "--json", StringComparison.Ordinal)
+                && !string.Equals(argument, "--refresh", StringComparison.Ordinal))
+            .ToArray();
+
+        if (operands.Length != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: index build takes one game folder.");
+            return Usage(2);
+        }
+
+        if (!TryLoadData(out _, out RoomPool? pool)) return 1;
+
+        CachedIndex result;
+
+        try
+        {
+            result = ContentIndexCache.LoadOrBuild(operands[0], refresh);
+        }
+        catch (DirectoryNotFoundException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot read the game folder {operands[0]}: access denied");
+            return 1;
+        }
+        catch (IOException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot read the game folder {operands[0]}: {error.Message}");
+            return 1;
+        }
+
+        ContentIndex index = result.Index;
+        List<string> withoutPackage = pool!.Rooms
+            .Where(room => !index.HasPackageFor(room.Name))
+            .Select(room => room.Name.Text)
+            .ToList();
+        long cacheBytes = ContentIndexCache.SizeOf(result.CachePath);
+
+        if (json)
+        {
+            var payload = new
+            {
+                game = index.GameFolder,
+                buildStamp = index.BuildStamp,
+                engine = index.EngineVersion,
+                packages = index.PackageCount,
+                rooms = index.Rooms.Count,
+                areas = index.Areas.ToDictionary(area => area.Code, area => area.Rooms),
+                dataTables = index.DataTables.Count,
+                structs = index.Structs.Count,
+                music = index.Music.Count,
+                roomsWithoutPackage = withoutPackage,
+                unusedPackages = index.UnusedPackages,
+                cached = result.FromCache,
+                milliseconds = (long)result.Elapsed.TotalMilliseconds,
+                cache = result.CachePath,
+                cacheBytes,
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"game        : {index.GameFolder}");
+        Console.WriteLine($"build stamp : {index.Stamp}");
+        Console.WriteLine($"packages    : {index.PackageCount}");
+        Console.WriteLine($"rooms       : {index.Rooms.Count}");
+        Console.WriteLine($"areas       : {string.Join(", ", index.Areas.Select(area => $"{area.Code} {area.Rooms}"))}");
+        Console.WriteLine($"data tables : {index.DataTables.Count}");
+        Console.WriteLine($"structs     : {index.Structs.Count}");
+        Console.WriteLine($"music       : {index.Music.Count}");
+        Console.WriteLine($"rooms with no package : {(withoutPackage.Count == 0 ? "none" : JoinCap(withoutPackage))}");
+        Console.WriteLine($"packages no room uses : {(index.UnusedPackages.Count == 0 ? "none" : string.Join(", ", index.UnusedPackages))}");
+        Console.WriteLine($"time        : {result.Elapsed.TotalMilliseconds:F0} ms ({(result.FromCache ? "cache" : "built")})");
+        Console.WriteLine($"cache       : {result.CachePath} ({cacheBytes / 1024.0:F1} KB)");
+        return 0;
+    }
+
     private static int AreasCommand(string[] args)
     {
         bool json = args.Contains("--json", StringComparer.Ordinal);
@@ -391,9 +484,31 @@ internal static class Program
     private static int ValidateCommand(string[] args)
     {
         bool json = args.Contains("--json", StringComparer.Ordinal);
-        string[] operands = args.Where(argument => !string.Equals(argument, "--json", StringComparison.Ordinal)).ToArray();
+        string? game = null;
+        var operands = new List<string>();
 
-        if (operands.Length != 1)
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--json":
+                    break;
+                case "--game":
+                    if (index + 1 >= args.Length)
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --game needs a game folder.");
+                        return Usage(2);
+                    }
+
+                    game = args[++index];
+                    break;
+                default:
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
         {
             Console.Error.WriteLine($"{ToolName}: layout validate takes one file, a .cvr layout or a .json project.");
             return Usage(2);
@@ -402,6 +517,31 @@ internal static class Program
         string path = operands[0];
 
         if (!TryLoadData(out AreaRegistry? registry, out RoomPool? pool)) return 1;
+
+        CachedIndex? content = null;
+
+        if (game is not null)
+        {
+            try
+            {
+                content = ContentIndexCache.LoadOrBuild(game);
+            }
+            catch (DirectoryNotFoundException error)
+            {
+                Console.Error.WriteLine($"{ToolName}: {error.Message}");
+                return 1;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"{ToolName}: cannot read the game folder {game}: access denied");
+                return 1;
+            }
+            catch (IOException error)
+            {
+                Console.Error.WriteLine($"{ToolName}: cannot read the game folder {game}: {error.Message}");
+                return 1;
+            }
+        }
 
         ValidationInput input;
         string kind;
@@ -445,7 +585,7 @@ internal static class Program
             return 1;
         }
 
-        ValidationReport report = LayoutValidator.Validate(input, registry!, pool);
+        ValidationReport report = LayoutValidator.Validate(input, registry!, pool, content?.Index);
 
         if (json)
         {
@@ -454,6 +594,16 @@ internal static class Program
                 file = Path.GetFullPath(path),
                 kind,
                 rooms = input.Rooms.Count,
+                content = content is null
+                    ? (object?)null
+                    : new
+                    {
+                        game = content.Index.GameFolder,
+                        packages = content.Index.PackageCount,
+                        buildStamp = content.Index.BuildStamp,
+                        engine = content.Index.EngineVersion,
+                        cached = content.FromCache,
+                    },
                 errors = report.ErrorCount,
                 warnings = report.WarningCount,
                 clean = report.IsClean,
@@ -473,6 +623,12 @@ internal static class Program
 
         Console.WriteLine($"file        : {Path.GetFullPath(path)}");
         Console.WriteLine($"kind        : {kind}");
+
+        if (content is not null)
+        {
+            Console.WriteLine($"content     : {content.Index.GameFolder} ({content.Index.PackageCount} packages, build {content.Index.Stamp}{(content.FromCache ? ", cached" : string.Empty)})");
+        }
+
         Console.WriteLine($"rooms       : {input.Rooms.Count}");
         Console.WriteLine($"errors      : {report.ErrorCount}");
         Console.WriteLine($"warnings    : {report.WarningCount}");
@@ -706,7 +862,8 @@ internal static class Program
               {{ToolName}} layout write <file.cvr> --out <file.cvr> [--json]
               {{ToolName}} layout export <file.cvr> --out <project.json> [--json]
               {{ToolName}} layout import <project.json> --out <file.cvr> [--json]
-              {{ToolName}} layout validate <file.cvr|project.json> [--json]
+              {{ToolName}} layout validate <file.cvr|project.json> [--game <folder>] [--json]
+              {{ToolName}} index build <game-folder> [--json] [--refresh]
 
             Commands:
               areas          list the area codes, and say which the game ships
@@ -715,10 +872,13 @@ internal static class Program
               layout export  turn a run layout file into a project document
               layout import  turn a project document into a run layout file
               layout validate  report what is wrong with a layout, without changing it
+              index build    read the game folder and list its room packages, from the cache when it still matches
 
             Options:
               --json         print the result as JSON
               --out <path>   where to write; nothing is written without it
+              --game <folder>  a game folder, so validation can use the real packages
+              --refresh      build the index again even when the cache still matches
             """);
         return exitCode;
     }
