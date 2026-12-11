@@ -1,0 +1,803 @@
+# Castlevania Remembrance — Modding Framework Roadmap
+
+Status: proposal, not built. This document is the plan for the framework.
+Date: 11 December 2026. Game version: 0.5.1 (`Config/DefaultGame.ini`).
+Repo: `github.com/Clebmb/CVR-Modding-Toolkit`, public, MIT. The game stays in
+its own repo and is read as a sibling checkout.
+Author: written from a full read of this repo, plus the public Map Builder repo.
+
+**Short version**
+
+The game is Unreal Engine 5.4 with a small C++ helper module and a very large
+Blueprint codebase. The one moddable, text-adjacent format it already reads from
+disk is the run map layout: `Maps/*.cvr`, a 6-byte header plus fixed records.
+The Map Builder is a separate MIT Python/Qt app that already edits that format.
+
+Recommendation: one C# core library that owns every format and every change, one
+CLI, one local HTTP API, one MCP server and one React UI on top of that same API,
+plus a thin Unreal editor plugin for the work that only the engine can do safely.
+Do not grow the Qt app; port its data and its rules into the core and keep it as a
+reference tool until the new UI reaches parity. 18 phases, first working vertical
+slice at phase 6.
+
+Contents
+
+1. The game as it exists
+2. The Map Builder as it exists
+3. Architecture of the framework
+4. Phases
+5. Decisions for the owner
+6. Work that needs a person at a keyboard
+7. Unknowns and risks
+8. Goal coverage
+
+---
+
+## 1. The game as it exists
+
+### 1.1 Engine, language, build system
+
+| Item | Value | Evidence |
+| --- | --- | --- |
+| Engine | Unreal Engine 5.4 (README requires 5.4.4) | `CVR.uproject` `"EngineAssociation": "5.4"`, `README.md` |
+| Toolchain | Visual Studio 2022 / 17.8, UBT targets, `BuildSettingsVersion.V5` | `Source/CVR.Target.cs`, `Source/CVREditor.Target.cs`, `Config/DefaultEngine.ini` |
+| Runtime module | One module, `CVR`, type Runtime, Default phase | `CVR.uproject` |
+| C++ size | 21 files in `Source/CVR`: 9 class pairs plus module and build files, all small helpers | `Source/CVR/*.cpp,*.h`, `CVR.Build.cs` |
+| Gameplay code | Blueprints: 10,423 `.uasset` and 116 `.umap` | counted in `Content/` |
+| 2D animation | PaperZD | `CVR.uproject` plugin list, `Plugins/PaperZD_5.4` |
+| Editor plugins | SpriteTools 1.1 (sprite sheet tool), LowEntryExtStdLib, Landmass, Volumetrics, BlueprintFileUtils | `Plugins/SpriteTools/SpriteTools.uplugin`, `CVR.uproject` |
+| Game instance | `UCPP_GameInstance` (C++) is the base; `CVR_Instance` Blueprint is the active one | `Source/CVR/CPP_GameInstance.h`, `Config/DefaultEngine.ini` |
+| Startup map | `/Game/Level/Splash` | `Config/DefaultEngine.ini` |
+| Packaging | No scripts. `Build/` holds only icons; `Platforms/` only a HoloLens ini stub | `Build/`, `Platforms/` |
+
+The C++ layer is a set of utilities, not the game: navigation rules
+(`CPP_GameInstance`), a function library (`CPP_FunctionLibrary`), HUD, player
+controller, character, AI controller, list view, spawnable and a root motion
+async action. All rules, managers, rooms and UI live in Blueprints.
+
+Packaging detail that matters for mods: `Source/CVR/CVR.Build.cs` adds
+
+```csharp
+RuntimeDependencies.Add(Path.Combine(Target.ProjectFile.Directory.FullName, "Maps", "..."), StagedFileType.NonUFS);
+```
+
+so the `Maps` folder is staged as loose files next to the build, not inside the
+pak. That is the existing, working mod surface. Its exact read path at runtime is
+not visible (see 1.4 and risk R1).
+
+### 1.2 How content loads and registers
+
+There are five layers. Each one is a different modding problem.
+
+1. **Engine assets.** Every Blueprint, texture, sound, data table and level is a
+   binary `.uasset` / `.umap` under `Content/`, referenced by package path
+   (`/Game/...`). Example: `GameDefaultMap=/Game/Level/Splash.Splash`.
+2. **Room scenes.** One level per room:
+   `Content/Level/<AREA>/<AREA>_NNN.umap`, with optional backdrop and foreground
+   sprites (`<AREA>_NNN_BG1..BG4`, `<AREA>_NNN_FG`) and a tileset
+   `Content/Level/<AREA>/Tileset/TS_<AREA>.uasset` plus `Texture/` and
+   `Material/`. Common collision tiles live in
+   `Content/Level/Common/Tileset/TS_Collision.uasset`.
+3. **Run layout.** `Maps/MAP_000.cvr`, `Maps/MAP_001.cvr`, `Maps/MAP_Base.cvr`.
+   These hold no geometry. They hold one record per room: its name, its grid
+   offset on the castle map, and a save-room flag. The game lists the folder,
+   reads one file as raw bytes through
+   `UCPP_FunctionLibrary::ReadExternalBinaryFile` and parses it in
+   `BP_RandoManager.ParseExternalMapData`. The exact path rule is in 1.5.1.
+4. **Managers.** Blueprint singletons under `Content/System/Manager/`:
+   `BP_RoomManager`, `BP_RandoManager`, `BP_GimmickManager`, `BP_MusicManager`,
+   `BP_CameraManager`, `BP_TutorialManager`, `BP_CheatManager`. Saves:
+   `Content/System/Save/BP_GameSave.uasset`, `BP_SystemSave.uasset`.
+5. **Data tables.** `Content/DataTable/*.uasset` with row structs in
+   `Content/System/Struct/S*Parameter.uasset`. This is the registry for
+   gameplay data: enemies, items, music, damage, drops, rooms, spawners, logic.
+
+So "registering content" means: create the asset, add a row to a data table,
+and reference it from a room or from the layout. There is no manifest, no mod
+loader and no scripting language.
+
+### 1.3 Content types and exact formats
+
+| Content type | Where it lives | Format | Tool can write it? |
+| --- | --- | --- | --- |
+| Run map layout | `Maps/MAP_*.cvr` | `CVRMAP` binary, see 1.5 | Yes, today |
+| Layout authoring project | Map Builder `data/base_map.json` (not in this repo) | JSON array, 12 keys per room, see 2.2 | Yes |
+| Room scene | `Content/Level/<AREA>/<AREA>_NNN.umap` | UE map package (binary) | Only through the editor |
+| Room backdrop / foreground | `Content/Level/<AREA>/*_BG1..BG4.uasset`, `*_FG.uasset` | UE package (binary) | Editor only |
+| Tileset | `Content/Level/<AREA>/Tileset/TS_<AREA>.uasset` | UE package (binary) | Editor only |
+| Sprites and animation | `Content/Character/`, `Content/Object/`, `Content/Effect/` (3,152 enemy + 1,559 boss + 529 object + 139 effect assets) | UE packages, PaperZD flipbooks and animation sources | Editor only |
+| Enemies | `Content/DataTable/DT_EnemyParameter.uasset` + `SEnemyParameter` + per-enemy assets | DataTable rows (binary) | Editor only |
+| Items | `Content/DataTable/Item/DT_{Accessory,Armor,Consumable,Food,Progression,Special,Upgrade,Weapon}Parameter.uasset`, plus `DT_ItemParameter.uasset`; row structs `S*Parameter` | DataTable rows (binary) | Editor only |
+| Audio | `Content/Sound/{Music,Ambience,Sound,Voice,Class}/` (961 assets); music selected by id string such as `BGM_13thStreet` stored in the layout data; `DT_MusicParameter.uasset` | UE packages (SoundCue / SoundWave / class) | Editor only |
+| Text | `Content/StringTable/ST_GameText.uasset`, `ST_ScenarioText.uasset`, `ST_SystemText.uasset`; `Content/Localization/Game/Game.locres`, `.manifest`, `.archive` | StringTable / compiled localization | Editor only (`.locres` is compiled output) |
+| Dialogue | `ST_ScenarioText` and `Content/Text/DT_RichTextStyle`, `DT_RichTextImage`; `Game.csv` is only a word-count log (72 lines, `Date/Time,Word Count,en,fr`) | StringTable rows | Editor only |
+| Scripts / rules | None. Logic is Blueprints. Rule data: `DT_LogicParameter`, `DT_RequirementParameter`, `ERoomGimmick`, `DT_SpawnerParameter` | UE packages | Editor only |
+| UI | `Content/UI/**` (193 assets), UMG widgets | UE packages | Editor only |
+| Save data | `Saved/SaveGames/` (gitignored), classes `BP_GameSave`, `BP_SystemSave` | SaveGame object | Game only |
+
+Note a contradiction to resolve with the owner: `README.md` says dialogues are
+"never planned", but `ST_ScenarioText` plus the rich-text tables exist. Text
+modding may be larger than the README claims.
+
+### 1.4 Binary and asset formats present
+
+| Extension | Count / location | What it is |
+| --- | --- | --- |
+| `.uasset` | 10,423 in `Content/` | UE package (Blueprint, texture, sound, DataTable, StringTable) |
+| `.umap` | 116 in `Content/` | UE level package |
+| `.locres` `.locmeta` `.manifest` `.archive` | `Content/Localization/Game/en/` | Compiled localization for English |
+| `.csv` | `Content/Localization/Game/Game.csv` | Localization word-count log |
+| `.cvr` | `Maps/`, 3 files | Run map layout (custom) |
+| `.png` `.ico` | `Build/`, `CVR.png` | Icons and branding |
+| `.dll` `.so` `.exe` | `Binaries/`, `Plugins/*/Binaries` | Compiled binaries, gitignored |
+| `.uplugin` `.uproject` `.ini` `.cs` `.md` | root, `Config/`, `Plugins/`, `Source/` | Text project files |
+
+Not present: pak files, a bake/cook output, a mod folder, any test, any CI
+workflow, any build script.
+
+### 1.5 The `.cvr` format, exactly
+
+From the files themselves and from `save_to_map_patch` / `load_from_map_patch`
+in the Map Builder (`main.py`).
+
+```
+offset 0   char[6]  "CVRMAP"          magic, no version number
+then, repeated until end of file, no count and no terminator:
+  uint8   nameLen                     length of the room name
+  char[]  name                        ASCII room name, nameLen bytes
+  int32   offsetX     big-endian      grid X of the room origin
+  int32   offsetZ     big-endian      grid Z of the room origin
+  uint8   saveRoom    big-endian bool 1 = save room
+```
+
+Record size is `10 + nameLen` bytes. The builder writes with `>B`, `>ii?`.
+
+Room names use two grammars:
+`<AREA>_<index>` (for example `DAC_000`) and `Transition.<n>` for unnamed
+connection rooms. The bare name `Transition` is the master transition room.
+Areas in use: `STR`, `DAC`, `UMZ`, `MET`, `END`. Area codes reserved for future
+areas, from the builder's colour table: `GDN`, `DGH`, `TWR`, `CRC`, `SND`, `TOP`,
+`PRS`, `MNS`, `LIB`.
+
+Measured files:
+
+| File | Bytes | Records | Breakdown | Save rooms |
+| --- | --- | --- | --- | --- |
+| `MAP_Base.cvr` | 6 | 0 | header only | 0 |
+| `MAP_000.cvr` | 2,040 | 118 | STR 1, DAC 27, UMZ 32, MET 49, END 3, Transition 6 | 11 |
+| `MAP_001.cvr` | 2,128 | 122 | STR 1, DAC 27, UMZ 32, MET 49, END 3, Transition 10 | 11 |
+
+Room counts match the level packages on disk exactly (DAC 27, UMZ 32, MET 49,
+STR 1, END 3), so a layout file lists every room in the pool. `MAP_000` starts
+with `STR_000` at `(0, 0)`, which is the map origin. Bounds are x −18..21,
+z −8..17.
+
+What is *not* in the file: room size, doors, music, time limit, gimmicks,
+gameplay logic, or the room's asset path. All of that is derived by the game
+from the room name. The file is a patch of positions plus a save flag.
+
+### 1.5.1 Where the game looks for the file, and how it reads it
+
+This was an open question (D4). It is answered here from the assets, not from a
+person: `UAssetAPI` 1.1.0 parses these UE 5.4 packages completely, including
+their versioned property data. The probe is in `research/asset-probe/`.
+
+| Fact | Value | Evidence |
+| --- | --- | --- |
+| Folder | `Maps` | `Default__CVR_Instance_C`, variable `MapFileDirectory`, default `"Maps"` |
+| Extension | `CVR`, no dot | same object, variable `MapFileExtension`, default `"CVR"` |
+| Header it checks | `CVRMAP` | same object, variable `MapFileHeader`, default `"CVRMAP"` |
+| Base path | the project directory (`GetProjectDirectory()`, plugin `BlueprintFileUtils`) | import table of `BP_RandoManager`; the same table holds `ConvertRelativePathToFull` |
+| Discovery | `FindFiles(Directory, FileExtension)`, from the same plugin, which returns every file in that folder with that extension | import table and call imports `CallFunc_FindFiles_*` in `BP_RandoManager` |
+| Read | an absolute path into `UCPP_FunctionLibrary::ReadExternalBinaryFile`, then a byte reader over the buffer | `Source/CVR/CPP_FunctionLibrary.cpp`; `CallFunc_ReadExternalBinaryFile_*` in `BP_RandoManager.ParseExternalMapData`, reached from `ReceiveBeginPlay` |
+| Parsing | `ParseExternalMapData`, 2.8 KB of graph, runs once at start | export list of `BP_RandoManager` |
+
+The rule in one sentence: the game takes its project directory, adds `Maps`,
+lists every file in it with the extension `CVR`, and reads one of them with
+`FFileHelper::LoadFileToArray`.
+
+What that means in practice:
+
+- In the editor the project directory is the folder that holds `CVR.uproject`.
+  In a packaged build it is the folder that holds the executable, which is
+exactly where `CVR.Build.cs` stages `Maps/...` as `NonUFS`. The shipped folder
+  is `<game dir>/Maps`, next to the executable, not inside the pak and not
+  under `Content/`.
+- No package in `Content/` contains the text `MAP_000`, `MAP_Base` or `.cvr`
+  (all 10,545 packages scanned), so the game never opens a layout by name. The
+  folder listing *is* the pool. That matches the README: "picks randomly from a
+  limited pool of hand-assembled layouts".
+- Adding a `.cvr` to the folder adds a layout to the pool. Removing one removes
+  it. A mod does not need to replace a file.
+
+Not decoded: how one file is picked when the folder holds several, and whether
+`MAP_Base.cvr` (header only, zero rooms) is excluded. Both are node defaults in
+`BP_RandoManager`, not text. The framework does not need the answer to read and
+write layouts, but it does need it to predict a run and to document
+installation. Phase 6 measures it with one added file; O1 below tracks it.
+
+Cross-check attempted: no `Saved/Logs` exist in this checkout, so the
+`UE_LOG` line that `ReadExternalBinaryFile` prints ("Successfully loaded %d
+bytes from: %s") could not be read from a real run.
+
+### 1.6 How good the game repo is as a base
+
+Strengths: the game already reads a loose, custom file from disk, which means a
+mod framework does not need to inject code to change layout. C++ is clean and
+small. Content is split by area and by role. Names are consistent (`DAC_027`,
+`DT_*Parameter`, `S*Parameter`).
+
+Weaknesses that shape the plan: no tests, no CI, no build scripts, binary-only
+gameplay code, and the map loader is Blueprint graph, so its rules cannot be
+read in a text editor and need a package reader (1.5.1).
+
+---
+
+## 2. The Map Builder as it exists
+
+### 2.1 What it is
+
+`https://github.com/Lakifume/CVR-Map-Builder` — "Portable map editor for the
+fangame Castlevania Remembrance". MIT licence. Created 11 October 2026, 2 commits,
+
+version 1.0.0.
+
+Important: **the builder is not in this folder.** This repo contains only its
+output (`Maps/*.cvr`) and the game-side reader. The builder lives in its own
+repo. Any reuse means vendoring it, with its licence notice.
+
+| Part | Detail |
+| --- | --- |
+| Language and UI | Python + PySide6 (Qt) 6.10, packaged with PyInstaller 6.16 |
+| Size | `main.py` 38.5 KB (one `MainWindow` class), `content/` 10 modules, `helper.py` 3.0 KB |
+| Domain classes | `RoomStruct` (name, offsets, size, type, doors, music, time limit, save, no-gimmicks, endgame), `DoorStruct` (offset, direction) |
+| Enums | `ERoomType {Normal, Boss, Transition}`, `EDirection {Left, Right, Down, Up}` with opposites, `ERoomTheme` |
+| Widgets | `RoomItem` (11.2 KB, draws a room), `MainView` (zoom/pan), `RoomEditDialog`, `AreaEditDialog`, `ColorButton` |
+| Data | `data/base_map.json` 49 KB (the full room pool with doors and metadata), `data/road_map.json` 139 KB, `room_icon.json`, `area_color.json` (14 area codes) |
+| Assets | Anton font, 22 icons (room icons, save, edit, duplicate, delete, zoom) |
+
+### 2.2 What it does
+
+Two modes. **Developer mode** edits a JSON project (`*.json`) with full room
+data. **User mode** edits a `.cvr` patch: rooms can only be moved, and only
+transition rooms can be added, duplicated or deleted (the pool comes from
+`base_map.json`).
+
+Features: grid canvas with zoom, pan and rubber-band select; drag rooms; add,
+edit, duplicate, delete; room dialog for size, doors, music id, time limit, save
+flag, gimmick flag, endgame flag; area editor with per-area colours; save-room
+tagging; select by type and select save rooms; room search and area search;
+completion check that reports reachable rooms, covered surface and matched doors
+as percentages from a chosen origin; unsaved-changes prompt; `config.ini` state;
+error dialog with traceback.
+
+Rules it encodes, which are the real value: room adjacency and door matching
+(`is_room_adjacent`, `door_vertical_check`, `door_horizontal_check`), room-name
+grammar and index allocation (`get_room_name`, `get_available_room_index`),
+coverage metric, transition-room semantics, area colour table, room icon table.
+
+### 2.3 How good it is
+
+Good: it is focused, it works on the real format, and its geometry rules are
+correct and reusable. The room-name and door-matching logic is the part worth
+keeping. Icons and colours give the UI an identity.
+
+Not good enough to grow into the framework:
+
+- One 38 KB `MainWindow` that mixes UI, file IO, geometry and state. No seam for
+  a headless caller.
+- No tests, no CI, no undo/redo, no changelog, one author, two commits.
+- No validation beyond what a human sees: overlapping rooms, duplicate names,
+  rooms with no matching neighbour door, and missing level packages are not
+  checked.
+- Qt stylesheets and manual absolute positioning make "beautiful and easy to
+  change" expensive. There is no design system.
+- Desktop-only, no API, no MCP, no CLI. An agent cannot use it except by
+  simulating mouse input.
+- Developer mode and user mode are a single checkbox, which is easy to confuse.
+- The format has no version byte, so a future change to `.cvr` cannot be
+  detected by a reader.
+
+### 2.4 What to reuse
+
+| Reuse | How |
+| --- | --- |
+| `base_map.json`, `road_map.json` | Vendor into the core as read-only data, with the MIT notice. This is the room pool with doors, music ids and time limits, and it is ahead of the game content (it already knows 14 areas). |
+| Adjacency, door matching, coverage | Port to the core as tested functions. Same rules, same results. |
+| Room-name grammar, index allocation | Port and test against both `.cvr` files. |
+| `ERoomType`, `EDirection`, `ERoomTheme` | Port as core enums. |
+| `area_color.json`, `room_icon.json`, icons, Anton font | Reuse as UI assets. |
+| Supported Python | Keep the app runnable, pinned, unchanged, as a reference implementation. |
+
+Do not reuse: the Qt window structure, styling, file dialogs, config handling,
+or the developer/user mode split as-is.
+
+### 2.5 Recommendation: new UI, ported logic (a clear answer)
+
+**Build a new UI on a shared core. Port the builder's data and rules. Do not
+expand the Qt app, and do not rewrite the builder from scratch as a Qt app.**
+
+Reasons:
+
+1. The owner's requirement is that UI, MCP and headless use *the same tooling*.
+   Logic inside a Qt `MainWindow` cannot be called by an MCP server without
+   duplicating it. Only a separate core satisfies that.
+2. The UI must be "beautiful and built so the elements are easy to change". A
+   React app with design tokens and schema-driven forms is cheaper to restyle
+   than Qt stylesheets and fixed-size widgets.
+3. Agents need structured commands and schemas. Qt gives none.
+4. Tests are needed for a framework that will touch thousands of assets. A Qt
+   monolith resists testing; a core with a CLI is testable on day one.
+5. The builder is MIT and small; porting its ~1,000 lines of rules is days of
+   work, and the risky parts (format, adjacency) are already understood.
+6. Nothing is thrown away: the builder stays usable while the new UI is built,
+   and its data files ship inside the core.
+
+Cost of this choice: two tools exist for a while. Mitigation: freeze the builder
+after the new UI covers move/add/delete/save (phase 9), then archive it with a
+pointer to the framework.
+
+---
+
+## 3. Architecture of the framework
+
+### 3.1 One rule
+
+**Every capability is a command in the core.** The CLI, the HTTP API, the MCP
+server and the UI are four thin faces on that one set of commands. No logic in
+the UI. No logic in the MCP layer. No second implementation.
+
+```
+            +-----------------------+
+            |      Cvr.Core         |  formats, model, validation, commands
+            |  (C# .NET 8 library)  |  content index, diff, project store
+            +-----------+-----------+
+                        | commands (JSON in, JSON out)
+     +------------------+-------------------+--------------------+
+     |                  |                   |                    |
+ Cvr.Cli            Cvr.Host            Cvr.Mcp              ui/ (React)
+ `cvr ...`      HTTP + SSE, serves     stdio + HTTP        same API, browser
+ headless       the UI and the API     agent tools         design tokens
+                        |
+              tools/ue/CVRModBridge      Unreal editor plugin
+              (only where the engine is required)
+```
+
+The engine plugin is an **adapter**, not a second brain. It exists because
+`.uasset` and `.umap` writes and PaperZD imports are only reliable inside the
+editor. The core decides what to do and asks the plugin to do the engine part.
+If the plugin is absent, engine-only commands report "needs editor" and nothing
+else breaks.
+
+### 3.2 Concrete stack
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Core | C# 12 on .NET 8, `Cvr.Core` | One language from core to CLI to server to MCP. `UAssetAPI` reads and writes UE5 assets, which no mature JavaScript or Python library does. Single-file publish on Windows and Linux. |
+| CLI | `Cvr.Cli`, binary `cvr` | Headless entry point for agents and scripts; `--json`, stable exit codes, `--dry-run`. |
+| API | ASP.NET Core minimal API on `127.0.0.1:1747`, OpenAPI 3.1, SSE for changes | The UI, the MCP HTTP mode and external tools share it. Local only, no accounts, no cloud. |
+| MCP | Official C# `ModelContextProtocol` SDK, in the same process | Tools, resources and prompts map 1:1 to core commands. Stdio for desktop agents, streamable HTTP for remote ones. |
+| UI | React 18 + TypeScript + Vite + Tailwind + shadcn/ui | Best ecosystem for canvas editors and typed clients. Design tokens in one file; forms generated from the core's JSON Schema, so a new field needs no hand-written form. |
+| Map canvas | PixiJS (WebGL) | Thousands of room and tile quads stay smooth; supports level-of-detail. |
+| Graph views | React Flow | Randomizer and door graphs later, without new plumbing. |
+| State | TanStack Query + Zustand | Server state from the API; local view state only. |
+| Engine bridge | C++ editor plugin `CVRModBridge`, JSON-RPC over a local socket | Uses UE's own asset and PaperZD APIs, so mods cannot corrupt packages. |
+| Tests | xUnit + FluentAssertions, `WebApplicationFactory`, Vitest, Playwright (UI smoke only) | Fast core tests, contract tests on the API, few end-to-end tests. |
+
+Why not the alternatives:
+
+- **Python** (reuse the builder's language): no reliable `.uasset` writer; Qt UI
+  cannot be reused in a browser; the builder would still need a rewrite for the
+  agent interface.
+- **TypeScript everywhere**: same `.uasset` problem, so asset writes would need a
+  second backend anyway. Rejected for the core, kept for the UI.
+- **Svelte or Solid for the UI**: good options, but a smaller ecosystem for
+  canvas and graph editors, and fewer people and agents know them. React wins on
+  risk, not on raw speed. If the owner prefers Svelte, only `ui/` changes.
+- **Electron or Tauri desktop shell**: not needed at first. The host serves the
+  UI on localhost. Add a WebView2 or Tauri wrapper later if a double-click app is
+  wanted.
+
+### 3.3 Repository layout
+
+```
+tools/
+  Cvr.Core/            domain model, .cvr and JSON codecs, validation, commands,
+                       content index, mod project, diff, asset adapters
+  Cvr.Cli/             `cvr` command line
+  Cvr.Host/            local API, serves ui/dist, hosts MCP
+  Cvr.Mcp/             MCP tool, resource and prompt definitions
+  Cvr.Core.Tests/      unit and golden tests
+  Cvr.Host.Tests/      API contract tests
+  data/                vendored base_map.json, road_map.json, area_color.json,
+                       room_icon.json (MIT, Map Builder)
+  fixtures/            copies of MAP_000/001/Base and small synthetic layouts
+  ue/CVRModBridge/     Unreal 5.4 editor plugin (C++)
+research/              probes and measurements that answer open questions
+ui/                    React app
+  src/components/      one concern per component, no data fetching
+  src/features/        map, rooms, content browser, validation, mods
+  src/api/             generated client from OpenAPI
+  src/tokens.css       colours, spacing, type scale - the only style source
+docs/
+  ROADMAP.md           this file
+  FORMATS.md           every format, with byte layouts (written in phase 2)
+  AGENTS.md            how an agent drives the framework (phase 10)
+  RUNNING.md           how to build and run the game with mods (phase 6)
+  DECISIONS.md         owner decisions, recorded as they are made
+```
+
+That is the layout of the public repository, `CVR-Modding-Toolkit`. The game is
+not in it: the game is Lakifume's project, it contains Konami assets, and it is
+not ours to republish under MIT (D2). A toolkit checkout expects a game
+checkout next to it:
+
+```
+CVR-Modding-Toolkit/   this repository, public, MIT
+CVR/                   the game project, cloned separately, read only
+```
+
+The toolkit finds the game through a `--game` path and a host setting. Its
+tests use small fixtures copied from the game `Maps/` folder, so the two do not
+drift silently, and `cvr index build` records the game version it saw in
+`content-index.json`.
+
+### 3.4 Data model (core)
+
+- `Room`: name, area, index, type (Normal / Boss / Transition), grid origin,
+  width, height, doors (offset + direction), music id, time limit, save flag,
+  no-gimmicks flag, endgame flag. This is the Map Builder's `RoomStruct`, typed.
+- `Layout`: ordered room list, source (file or project), warnings. Serialises
+  to `.cvr` (position and save flag only) and to JSON (everything).
+- `ContentIndex`: rooms found in `Content/Level`, data table names, music ids,
+  asset kinds and counts, build stamp.
+- `ValidationReport`: errors and warnings with code, message, room, and byte
+  offset where relevant. Codes are stable strings (`ROOM_OVERLAP`,
+  `DOOR_UNMATCHED`, `ROOM_ASSET_MISSING`, ...).
+- `ModProject`: name, version, game version, files, load order, hashes.
+- `Command`: id, name, input, output, undo data. The API, the CLI and MCP all
+  call commands; the UI gets undo and redo from command history for free.
+
+### 3.5 Safety rules (non-negotiable)
+
+1. Never write into `Content/` or into a shipped pak. Mods are written to a mod
+   folder, then installed by an explicit action.
+2. Before overwriting any `.cvr`, write a `.bak` next to it and record a hash.
+3. Validate before write. A layout with errors is not written unless
+   `--force` is given, and then it is flagged in the report.
+4. `.cvr` writes preserve record order and are byte-exact for unchanged rooms.
+5. Every command is idempotent or has an explicit `--dry-run` that prints the
+   full diff.
+6. No network access from the core. No accounts, no telemetry.
+
+---
+
+## 4. Phases
+
+Markers: **[OWNER]** needs a decision from the owner. **[HUMAN]** needs a person
+at a keyboard. Every phase must land as one change with its tests green, and
+must not break the previous phase's tests.
+
+### Phase 1 — Foundation and first read
+
+Create `tools/` with the solution, `Cvr.Core`, `Cvr.Cli`, a test project, the
+fixtures and the vendored Map Builder data (with MIT notice).
+
+**Done when** `dotnet build` and `dotnet test` pass on Windows, `cvr --version`
+works, and `cvr layout info <game>/Maps/MAP_000.cvr --json` prints 118 rooms, 11
+save rooms and the area breakdown given in section 1.5.
+
+**Tests:** parse the three fixture files; assert record counts, first and last
+room, area counts, and that `MAP_Base` has zero rooms. One test asserts that a
+bad magic string fails with a clear message.
+
+### Phase 2 — `.cvr` read and write, byte-exact
+
+Full codec with errors that carry byte offsets. Write `docs/FORMATS.md` from the
+code. Reject names over 255 bytes and non-ASCII names.
+
+**Done when** read → write reproduces `MAP_000`, `MAP_001` and `MAP_Base` byte for
+byte, and malformed input (truncated record, absurd length, trailing garbage)
+produces a specific error, not a crash.
+
+**Tests:** round-trip on the three files; eight corruption cases; a property test
+that random valid layouts survive read → write.
+
+### Phase 3 — JSON project model and conversion
+
+Port `base_map.json` and `road_map.json` into the model. Implement the room-name
+grammar (`STR_000`, `Transition.5`, bare `Transition`) and index allocation.
+
+**Done when** the base map converts to a layout and back with no data loss, and a
+`.cvr` can be expanded into a full JSON project using base data.
+
+**Tests:** golden conversion of `base_map.json`; name grammar table test; index
+allocation for a room pool with gaps.
+
+### Phase 4 — Validation rules
+
+Rules: room footprint overlap, duplicate room name, unknown area code, room
+package missing from `Content/Level`, door with no matching neighbour door, more
+doors than the room perimeter allows, save flag on a non-Normal room, area with
+no start room, transition index collision.
+
+**Done when** `cvr layout validate <file>` prints a human report and
+`--json` prints `ValidationReport`, exits 1 on errors, and every rule has a
+fixture that triggers exactly it.
+
+**Tests:** one fixture per rule, plus a clean file that must report zero errors.
+
+### Phase 5 — Content index
+
+Scan `Content/Level`, `Content/DataTable`, `Content/System/Struct`,
+`Content/Sound` and produce `content-index.json`. Read asset names from package
+headers where cheap; fall back to file names.
+
+**Done when** `cvr index build` finishes in under five seconds, lists 27 DAC, 32
+UMZ, 49 MET, 1 STR and 3 END rooms, and marks rooms that a layout uses but the
+index does not have.
+
+**Tests:** counts against the real repo; a fixture with a missing area folder; a
+test that the index is deterministic across runs.
+
+### Phase 6 — Vertical slice: edit a layout, write it, load it in the game
+
+Commands `layout move`, `layout add`, `layout remove`, `layout save` (tag).
+Write with backup. Add `docs/RUNNING.md`.
+
+**Done when** moving `STR_000` to a new cell, writing `Maps/MAP_000.cvr` in a
+game folder, and starting the game shows the start room at the new place on the
+castle map. The folder is the one in 1.5.1, listed at `BeginPlay`, so no file
+name is hard-coded anywhere in the game.
+**[HUMAN]** play the game to confirm. This is the first real proof.
+
+**Tests:** golden written file; validation after edit; re-read equals in-memory
+model; backup file created and hashes logged.
+
+### Phase 7 — Local API server
+
+`cvr serve`: OpenAPI document, layouts, rooms, validate, index, diff, SSE change
+events, static UI mount, request ids, typed error shape.
+
+**Done when** the API starts on `127.0.0.1:1747`, its OpenAPI document validates,
+and every core command used by the UI has one operation. A test asserts parity:
+every operation maps to a command and every UI-used command has an operation.
+
+**Tests:** HTTP contract tests for success, 400 and 404 shapes; a concurrent
+write guard test; SSE event delivery.
+
+### Phase 8 — UI: read-only map view **[HUMAN]**
+
+React shell served by the host: canvas with area colours, room icons, doors, save
+marks, sizes, zoom and pan, selection, read-only inspector, status bar.
+
+**Done when** the UI opens `MAP_000`, draws all 118 rooms with correct areas and
+save marks, and an inspector shows the selected room's data. Design tokens are in
+one file and no component contains a hex colour.
+
+**Tests:** Vitest on geometry and reducers; `tsc --noEmit`; one Playwright smoke
+that loads the page and selects a room. **[HUMAN]** reviews the look.
+
+### Phase 9 — UI: editing
+
+Move, add, duplicate, delete, toggle save, edit room fields, edit areas, undo and
+redo, unsaved-change guard, keyboard shortcuts matching the builder.
+
+**Done when** a user can reproduce every user-mode action of the Map Builder and
+save a valid `.cvr` from the UI, with undo across ten steps.
+
+**Tests:** command history; conflict rejection when a cell is occupied; API
+round-trip of a UI edit; the written file passes validation.
+
+### Phase 10 — MCP server
+
+Tools for layout and room commands, plus validate, index, diff and save.
+Resources: format spec, area codes, current layout, index summary. Prompts: plan
+a layout change, audit a layout. Write `docs/AGENTS.md`.
+
+**Done when** an agent can open a layout, move three rooms, validate, read the
+report and save, over stdio and over HTTP, with no editor running.
+
+**Tests:** an MCP client harness calls every tool and checks its input and output
+schema; a parity test proves each tool maps to one core command; a golden script
+of ten agent steps produces the expected file.
+
+### Phase 11 — UI: validation, diff and content browser
+
+Validation list with click-to-select, diff between two layouts, read-only browser
+of rooms, items, enemies and audio from the index.
+
+**Done when** clicking an error selects the room and centres the canvas, and the
+diff view highlights moved, added and removed rooms.
+
+**Tests:** report rendering; diff algorithm unit tests; API tests for the index
+endpoints.
+
+### Phase 12 — Engine bridge spike: read a room **[OWNER]** **[HUMAN]**
+
+Decide and prove how room editing will work: editor Python script, editor
+plugin, or `UAssetAPI` writes. Prove by listing every actor in `DAC_000` with
+class, name and transform, writing the map back unchanged, and comparing bytes.
+
+**Done when** there is a one-page decision record in `docs/DECISIONS.md`, a
+working actor dump for one room, and a measured answer on whether writes preserve
+the package. If writes are not safe, room editing stays editor-only and phases 13
+and 14 change shape.
+
+**Tests:** golden actor list for one room; a read after write must be identical,
+or the loss must be documented and accepted.
+
+### Phase 13 — Editor plugin: rooms over RPC **[HUMAN]**
+
+`CVRModBridge` editor module: open room, list actors, move actor, add actor from
+class, delete actor, save room, cook preview. Core exposes these as optional
+capabilities and reports clearly when the plugin is not connected.
+
+**Done when** the core can move one existing object in `DAC_000`, save, and the
+game shows the change. **[HUMAN]** runs the editor and playtests.
+
+**Tests:** RPC contract tests against a fake server; one recorded end-to-end run
+on the owner's machine with a before/after screenshot.
+
+### Phase 14 — UI: room interior editing
+
+Place and edit existing actor kinds on a room canvas: doors, candles, platforms,
+spawners, breakables. Snap to the tile grid, show sprite previews, save through
+the plugin.
+
+**Done when** a user can add a candle, a platform and a room door to a room from
+the UI, save, and see them in the game.
+
+**Tests:** transform and snapping maths; undo; round-trip through the plugin;
+a guard that refuses to write when the plugin is disconnected.
+
+### Phase 15 — Custom content: sprites and animation
+
+Import a PNG sheet into a PaperZD flipbook or animation source through the
+plugin: frame size, frame rate, pivots, trimming. Wizard in the UI, command in
+the CLI, tool in MCP.
+
+**Done when** a new sprite sheet becomes a playable enemy visual and appears in
+the game, and re-running the import is idempotent.
+
+**Tests:** expected asset count and names after import; idempotent second run;
+rejection of a sheet whose size does not divide by the frame size.
+
+### Phase 16 — Custom content: audio and data rows
+
+Add music and sound cues; clone a DataTable row to add an item and an enemy, with
+required-column validation and conflict checks on ids.
+
+**Done when** a new item and a new enemy row load in the game and can be placed
+in a room, and a duplicate id is rejected with a clear message.
+
+**Tests:** row schema snapshot; duplicate key rejection; round-trip of a row
+through the plugin; a fixture table for each item kind.
+
+### Phase 17 — Mod packaging and install **[OWNER]**
+
+`mod.json` schema, `cvr mod pack`, `cvr mod install`, `cvr mod verify`,
+`cvr mod list`, uninstall, load order, hash manifest, and the loader contract the
+game must honour.
+
+**Done when** a mod folder containing a layout and a new room installs into a
+game copy, loads, and can be removed without a trace. Whether this needs a small
+Blueprint or C++ change to the game is the owner's call.
+
+**Tests:** pack and unpack round trip; hash verification catches a changed file;
+install writes only inside the mod folder; uninstall restores the previous state.
+
+### Phase 18 — Polish and distribution **[HUMAN]**
+
+Portable single-file Windows build, theming, onboarding, error texts, a sample
+mod, the docs pages, changelog and versioning.
+
+**Done when** a new user can install, open a layout, move a room, save, and run
+the game from the docs alone, and the packaged binary passes the smoke tests.
+
+**Tests:** packaged binary smoke; all docs links resolve; the sample mod
+validates and loads.
+
+Dependency note: phases 1–11 do not need the Unreal editor at all. Phase 12 is
+the gate to all asset work. Phases 15–17 can start in parallel with 13–14 once the
+plugin exists.
+
+---
+
+## 5. Decisions for the owner
+
+Each item has a recommendation. Record the answers in `docs/DECISIONS.md`.
+
+| # | Decision | Recommendation |
+| --- | --- | --- |
+| D1 | Grow the Qt Map Builder, or port its logic into a new core with a new UI? | New core, new React UI, port the rules and data. Keep the Qt app as a frozen reference. See 2.5. |
+| D2 | Tools inside this repo or a separate repo? | **Answered: a separate public repo.** `CVR-Modding-Toolkit`, MIT, code only. The game cannot be republished; the toolkit reads a game checkout by path. |
+| D3 | Accept a .NET 8 / C# toolchain for the core, CLI, API and MCP? | **Answered: yes**, and the SDK is now installed here (8.0.428, user profile, no admin). `UAssetAPI` 1.1.0 read the game packages on the first try, which settles the choice. |
+| D4 | Where does the game look for `Maps/*.cvr` at runtime? | **Answered from the assets, see 1.5.1:** the project directory plus `Maps`, listed by extension `CVR`, read at `BeginPlay`. Open part: which file is picked when several match (O1). |
+| D5 | Is the mod target only a `.cvr` layout, or also the room pool and the data tables? | Start with layouts only, then rooms, then tables. A layout mod needs no game change; the rest may need hooks. |
+| D6 | May the framework change the game itself (C++ hooks, a console command, a mod mount point, a loader for `Mods/`)? | Yes, small and versioned, but only from phase 17, and gated behind a feature flag. Without hooks, mods must replace files. |
+| D7 | Asset writes: editor plugin or `UAssetAPI` outside the editor? | Editor plugin for writes, `UAssetAPI` for reads and for CI checks. The plugin cannot corrupt a package the way a partial writer can. |
+| D8 | Licence for the new code? | MIT for the tools, to match the Map Builder, with a clear notice that no Konami assets may be redistributed. |
+| D9 | Priority after maps? | Sprites and enemies first (the biggest content cost), then items and audio, then text and UI. Confirm or reorder. |
+| D10 | Desktop app, or browser on localhost? | Browser on localhost first. Add a WebView2/Tauri wrapper in phase 18 if a double-click app is wanted. |
+| D11 | Do you want a second copy of the project for automated tests? | Yes, at least for the editor plugin phases. Tests must never touch your working project. |
+
+Two things I cannot decide and that block exact work:
+
+1. **How the game chooses a layout when the folder holds several** (D4, O1). The
+   folder, the extension, the header and the read call are known (1.5.1); the
+   choice is not, and `MAP_Base.cvr` sits in the same pool with zero rooms. Until
+   it is measured, the framework edits one named file and does not promise which
+   run will use it.
+2. **Whether room and asset edits may require Reopen in the editor.** The plugin
+can save a level, but the running game will not hot-reload it. Phase 14 assumes a
+restart or a map reload.
+
+---
+
+## 6. Work that needs a person at a keyboard
+
+These items cannot be done by an agent, a CLI or a test:
+
+| Item | Phase | Why |
+| --- | --- | --- |
+| Play the game with a moved layout | 6 | Only a player can see the start room and the map behaviour. |
+| Judge the UI look and feel | 8, 14, 18 | "Beautiful" is a human call. |
+| Place rooms by hand and judge the map flow | 9, 14 | Layout quality is design, not validation. |
+| Run the Unreal editor for room and asset work | 12–16 | The plugin needs the editor open. |
+| Import a sprite sheet and fix animation settings | 15 | PaperZD frame pivots and graph edits need eyes. |
+| Playtest a new item, enemy and audio | 16 | Balance and sound are human checks. |
+| Approve any use of Konami art | 15–17 | Licence compliance is the owner's call. |
+| Decide the mod load order policy | 17 | It is a product decision. |
+
+---
+
+## 7. Unknowns and risks
+
+| # | Risk | What we know | Impact | Plan |
+| --- | --- | --- | --- |
+| R1 | The layout loader is Blueprint graph and only partly decoded | UAssetAPI reads it (1.5.1): folder, extension, header and the read call are proven. The choice rule and the parser's tolerance are not. | The framework may accept or reject files differently from the game, and cannot predict which layout a run uses. | Phase 6 measures the choice with one added file; the core validates strictly and records assumptions in `FORMATS.md`. |
+| R2 | `.uasset` and `.umap` are binary, versioned packages | 10,539 binary packages; no text export, no source assets | No diffs, no merges, silent corruption if written wrong. | Never write packages outside the editor. Read with `UAssetAPI`. Keep mods as overlays. |
+| R3 | UE 5.4 package layout changes between engine versions | Pinned at 5.4 | A reader upgrade can break parsing. | Pin the engine version in `mod.json`; test reads against a fixture pack; fail loudly. |
+| R4 | Room interiors have no schema | Rooms are hand-built levels with unknown actor classes and counts | Automatic room editing is the hardest part. | Phase 12 spike is a gate. If unsafe, editing stays manual in the editor and the framework only inspects and validates rooms. |
+| R5 | PaperZD animation graphs are not a document format | Flipbooks and animation sources are assets with graphs | "Any content" cannot include new animation logic without the editor. | Plugin does the import; graphs stay hand-edited in phase 15. |
+| R6 | `base_map.json` will drift from the game | It already lists 14 areas while the game ships 5 | Bad layouts, wrong door matching. | Validation checks every room against the content index; the index is rebuilt per phase. |
+| R7 | No tests, no CI, no build scripts in the game repo | `Build/` has icons only | Cannot prove a change, cannot reproduce a build, cannot automate packaging. | The framework brings its own tests; a packaging doc and a reproducible build are phase 17 work only if wanted. |
+| R8 | Save compatibility | `BP_GameSave` and `BP_SystemSave` reference asset names | Removing or renaming content breaks saves. | Stable ids, validation warnings, never delete assets automatically. |
+| R9 | Konami asset policy | README must stay non-profit | Publishing mods with game assets would break the policy. | Tools ship no assets. Sample mods use generated placeholders. |
+| R10 | Text scope is unclear | README says no dialogues; `ST_ScenarioText` and rich text tables exist | Effort estimate for text modding is uncertain. | Read `ST_ScenarioText` in phase 5; plan text support after the owner confirms. |
+| R11 | Performance of a browser map view | One layout has ~120 rooms, a full castle could be thousands of tiles | Sluggish UI. | PixiJS, level-of-detail, culling; measured in phase 8 with a 1,000-room synthetic map. |
+| R12 | Two tools during the transition | Builder is usable today | Split attention, divergent rules. | Freeze the builder at phase 9 parity; one source of truth is the core. |
+
+### 7.1 Open questions
+
+| # | Question | How it gets answered |
+| --- | --- | --- |
+| O1 | Which file does the game pick when `Maps/` holds several `.cvr` files, and is `MAP_Base.cvr` excluded? | Phase 6: add one copy with a room moved, run the game twice, and watch whether the moved room appears. A layout that is used is a pool entry; one that is never used is a saved index. |
+| O2 | Does the game reject a layout with a record it cannot place, or skip that record? | Phase 6 with a fixture that has one unknown room name. |
+
+---
+
+## 8. Goal coverage
+
+The owner's goals, and where each one lands.
+
+| Goal (owner's words) | Where it is delivered |
+| --- | --- |
+| "a modding framework for it, that is easily accessible to both people and agents" | Core + CLI (phase 1), API (7), UI (8–9), MCP (10) |
+| "modding tools with a UI, for humans, but also agent connection via MCP" | Phases 8, 9, 10, 11, 14 |
+| "a headless framework for AI agents to use to mod the game" | Phases 1–7 and 10: every action is a command with JSON in and out |
+| "a full custom content pipeline, easy to use for anyone, especially with agent tools" | Phases 15, 16, 17 |
+| "should eventually support custom content of ANY kind, and game modifications of any kind" | Phase 12 gate, then 13–16; text and UI in a later phase after D9 |
+| "User friendly map and modding tools for castlevania remembrance" | Phases 6–11, 14, 18 |
+
+What done looks like, in one sentence: a person opens one app, sees the castle,
+moves rooms and objects, adds an enemy with its own sprite, saves, presses Play,
+and an agent can do the same work through MCP with the same commands and the same
+validation.
+
+
+
+
+---
+
