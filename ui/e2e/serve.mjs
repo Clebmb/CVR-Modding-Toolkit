@@ -47,6 +47,10 @@ await writeFile(join(game, "Content/Level/Transition/Transition.umap"), "");
 await mkdir(join(game, "Config"), { recursive: true });
 await writeFile(join(game, "Config/DefaultGame.ini"), "ProjectVersion=0.5.1.0\n");
 
+// The workspace file and the saved imports live here, never in your own folder.
+const state = join(root, "state");
+await mkdir(state, { recursive: true });
+
 /*
  * A .NET installed into the user's folder needs DOTNET_ROOT, and the tests may
  * run from a shell that has none. Point the child at the usual place when the
@@ -60,7 +64,7 @@ const env = {
   PATH: [dotnetRoot, process.env.PATH].filter(Boolean).join(";"),
 };
 
-const server = spawn(exe, ["serve", "--game", game, "--port", String(PORT), "--no-open"], {
+const server = spawn(exe, ["serve", "--game", game, "--port", String(PORT), "--no-open", "--state", state], {
   stdio: "inherit",
   env,
 });

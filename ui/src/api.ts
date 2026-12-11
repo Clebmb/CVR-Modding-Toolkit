@@ -43,5 +43,6 @@ export const api = {
   diff: (path?: string) => call<DiffResult>("/api/diff", { path: path ?? null }),
   setSave: (room: string, save: boolean) => call<AppState>("/api/save", { room, save }),
   revert: () => call<AppState>("/api/revert", {}),
+  reimport: () => call<AppState>("/api/reimport", {}),
   write: (path: string, force: boolean) => call<WriteResult>("/api/write", { path, force }),
 };

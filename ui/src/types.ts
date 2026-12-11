@@ -20,11 +20,40 @@ export type Room = {
   findings: Finding[];
 };
 
+export type ImportRecord = {
+  sourcePath: string;
+  sourceBytes: number;
+  sourceSha256: string;
+  toolkitVersion: string;
+  importedAt: string;
+  milliseconds: number;
+};
+
+export type ImportState = {
+  fromCache: boolean;
+  stale: boolean;
+  staleReason: string | null;
+  record: ImportRecord | null;
+  cachePath: string;
+  cacheBytes: number;
+  milliseconds: number;
+};
+
+export type WorkspaceInfo = {
+  path: string;
+  bytes: number;
+  savedAt: string | null;
+  error: string | null;
+  restored: boolean;
+};
+
 export type Layout = {
   name: string;
   path: string;
   suggestedOutput: string;
   dirty: boolean;
+  seed: string | null;
+  import: ImportState | null;
   rooms: number;
   saveRooms: number;
   areas: { code: string; rooms: number; hex: string }[];
@@ -86,6 +115,7 @@ export type AppState = {
   index: IndexState | null;
   areas: Area[];
   history: History | null;
+  workspace: WorkspaceInfo | null;
   layout: Layout | null;
 };
 

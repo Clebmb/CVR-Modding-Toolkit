@@ -157,3 +157,42 @@ test("the keyboard moves a room by one cell and takes it back", async ({ page })
 
   await expect(page.locator("#move-x")).toHaveValue(String(beforeX));
 });
+
+test("everything the page keeps survives a reload", async ({ page }) => {
+  const before = await rooms(page);
+
+  await page.locator('[data-room="DAC_005"]').click();
+  await page.fill("#move-x", "24");
+  await page.fill("#move-z", "-6");
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+
+  await expect(page.locator("#move-x")).toHaveValue("24");
+
+  await page.reload();
+
+  // The open layout, the edit in progress and the selection are back.
+  await expect(page.locator("[data-room]")).toHaveCount(before.length);
+  await expect(page.locator(".map__title")).toContainText("MAP_000.cvr");
+  await expect(page.locator("#move-x")).toHaveValue("24");
+  await expect(page.locator("#move-z")).toHaveValue("-6");
+
+  // The game folder, the index and the import stamp are back.
+  await expect(page.locator("#game-folder")).not.toHaveValue("");
+  await expect(page.locator(".chip--live")).toContainText("packages");
+  await expect(page.locator("[data-import]")).toContainText("toolkit");
+  await expect(page.locator("[data-import]")).toContainText("sha256");
+
+  // The page says where its state lives, and what it does not keep.
+  await expect(page.locator("[data-workspace]")).toContainText("workspace.json");
+  await expect(page.locator("[data-workspace]")).toContainText("Not kept: the");
+  await expect(page.locator("[data-workspace]")).toContainText("undo history");
+
+  // The server agrees: the edit is still in place after the reload.
+  const state = await (await page.request.get("/api/state")).json();
+
+  expect(state.layout.dirty).toBe(true);
+  expect(state.layout.import.record.toolkitVersion.length).toBeGreaterThan(0);
+
+  // Put the layout back, so the next test starts clean.
+  await page.request.post("/api/revert", { data: {} });
+});

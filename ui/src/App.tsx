@@ -10,10 +10,10 @@ export function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [maps, setMaps] = useState<MapSummary[]>([]);
   const [folder, setFolder] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => readMemory()?.selected ?? null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [writePath, setWritePath] = useState("");
+  const [writePath, setWritePath] = useState(() => readMemory()?.writePath ?? "");
   const [force, setForce] = useState(false);
   const [lastWrite, setLastWrite] = useState<WriteResult | null>(null);
   const [pos, setPos] = useState({ x: 0, z: 0 });
@@ -53,7 +53,7 @@ export function App() {
 
   useEffect(() => {
     if (layout) {
-      setWritePath(layout.suggestedOutput);
+      setWritePath((current) => (current.length > 0 ? current : layout.suggestedOutput));
       setAddPos({ x: Math.round(layout.roomList.reduce((left, item) => Math.max(left, item.x), 0)) + 2, z: 0 });
     }
   }, [layoutName]);
@@ -61,6 +61,11 @@ export function App() {
   useEffect(() => {
     if (room) setPos({ x: room.x, z: room.z });
   }, [room?.name, room?.x, room?.z]);
+
+  // The selection and the write path belong to the person, so they outlive a reload.
+  useEffect(() => {
+    writeMemory({ selected, writePath });
+  }, [selected, writePath]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -214,6 +219,10 @@ export function App() {
 
   function redo() {
     void run(() => api.redo(), "Change put back");
+  }
+
+  function reimport() {
+    void run(() => api.reimport(), "The layout was read again and a new import was saved");
   }
 
   async function compare() {
@@ -634,6 +643,68 @@ export function App() {
 
             <div className="note">Nothing is written until you press this button. An existing file is kept as .bak.</div>
           </div>
+
+          <div className="section">
+            <div className="section__title">
+              <span>Import and storage</span>
+              {layout && (
+                <button
+                  className="btn btn--ghost btn--sm"
+                  onClick={reimport}
+                  disabled={busy}
+                  title="Read the layout file again and save a new import"
+                >
+                  Import again
+                </button>
+              )}
+            </div>
+
+            {layout?.import ? (
+              <div
+                className={layout.import.stale ? "note note--stale" : "note"}
+                data-import={layout.import.fromCache ? "cache" : "read"}
+              >
+                <div>
+                  {layout.import.fromCache ? "Read from the saved copy" : "Read from the file"} in {layout.import.milliseconds} ms
+                </div>
+                {layout.import.record && (
+                  <div className="mono">
+                    {fileName(layout.import.record.sourcePath)} · {layout.import.record.sourceBytes} B · sha256{" "}
+                    {layout.import.record.sourceSha256.slice(0, 12)}… · toolkit {layout.import.record.toolkitVersion}
+                  </div>
+                )}
+                {layout.import.cachePath.length > 0 && (
+                  <div className="mono">saved copy {formatBytes(layout.import.cacheBytes)} · {fileName(layout.import.cachePath)}</div>
+                )}
+                {layout.import.stale && (
+                  <div className="status status--error">
+                    {layout.import.staleReason ?? "the saved copy is out of date"}. Press Import again to replace it.
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="note" data-import="none">
+                No saved copy of this layout yet.
+              </div>
+            )}
+
+            <div className="note" data-workspace={state?.workspace ? "true" : "false"}>
+              {state?.workspace?.error ? (
+                <div className="status status--error">{state.workspace.error}</div>
+              ) : (
+                <div>
+                  Workspace {formatBytes(state?.workspace?.bytes ?? 0)}
+                  {state?.workspace?.savedAt ? ` · saved ${clock(state.workspace.savedAt)}` : ""}
+                </div>
+              )}
+              {state?.workspace && <div className="mono">{state.workspace.path}</div>}
+              <div>{layout?.seed ? `seed ${layout.seed}` : "No seed text on this layout."}</div>
+              <div>
+                Kept across a reload: the game folder, the open layout, the edits, the seed text and the index. Not kept: the
+                undo history and the plugin state, because the editor plugin arrives in phase 13.
+              </div>
+            </div>
+          </div>
         </aside>
       </div>
 
@@ -698,6 +769,43 @@ function Crest() {
 function fileName(path: string): string {
   const parts = path.split(/[\\/]/);
   return parts[parts.length - 1] || path;
+}
+
+type PageMemory = { selected: string | null; writePath: string };
+
+const memoryKey = "cvr.page.v1";
+
+function readMemory(): PageMemory | null {
+  try {
+    const text = window.localStorage.getItem(memoryKey);
+    if (!text) return null;
+
+    const parsed = JSON.parse(text) as Partial<PageMemory>;
+
+    return {
+      selected: typeof parsed.selected === "string" ? parsed.selected : null,
+      writePath: typeof parsed.writePath === "string" ? parsed.writePath : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeMemory(memory: PageMemory) {
+  try {
+    window.localStorage.setItem(memoryKey, JSON.stringify(memory));
+  } catch {
+    // Storage can be off, in a private window or by policy. The page then keeps these in memory only.
+  }
+}
+
+function formatBytes(bytes: number): string {
+  return bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} B`;
+}
+
+function clock(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleTimeString();
 }
 
 function describe(error: unknown): string {
