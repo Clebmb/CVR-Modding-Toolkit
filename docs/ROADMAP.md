@@ -681,8 +681,10 @@ through the plugin; a fixture table for each item kind.
 game must honour.
 
 **Done when** a mod folder containing a layout and a new room installs into a
-game copy, loads, and can be removed without a trace. Whether this needs a small
-Blueprint or C++ change to the game is the owner's call.
+game copy, loads, and can be removed without a trace. A layout alone needs no
+game change: the file goes into `Maps/` and the folder listing picks it up
+(1.5.1). Rooms, sprites, items, audio and text do need a loader, so the owner's
+call on game hooks stays open for those.
 
 **Tests:** pack and unpack round trip; hash verification catches a changed file;
 install writes only inside the mod folder; uninstall restores the previous state.
