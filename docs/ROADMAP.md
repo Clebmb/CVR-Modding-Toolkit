@@ -516,16 +516,29 @@ allocation for a room pool with gaps.
 
 ### Phase 4 — Validation rules
 
-Rules: room footprint overlap, duplicate room name, unknown area code, room
-package missing from `Content/Level`, door with no matching neighbour door, more
-doors than the room perimeter allows, save flag on a non-Normal room, area with
-no start room, transition index collision.
+Rules: room footprint overlap, duplicate room name, unknown or reserved area
+code, door with no matching neighbour door, more doors than the room perimeter
+allows, save flag on a non-Normal room, no start room, transition index collision
+(which shows up as a duplicate name), room count per area against the shipped
+map, and rooms the base map has no data for.
 
 **Done when** `cvr layout validate <file>` prints a human report and
 `--json` prints `ValidationReport`, exits 1 on errors, and every rule has a
 fixture that triggers exactly it.
 
+**Done:** `tools/Cvr.Core/Validation` (`Finding`, `ValidationReport`,
+`ValidationInput`, `LayoutValidator`) with 15 stable codes, 7 errors and 8
+warnings, and `cvr layout validate <file.cvr|project.json> [--json]`. Counts and
+reserved codes are aggregated per area, so the base map being ahead of the game
+reads as warnings with numbers. `MAP_000` is clean, `MAP_001` has 9 warnings,
+`MAP_Base` has the empty-layout warning.
+
+The rule "room package missing from `Content/Level`" waits for phase 5: it needs
+the content index to say which rooms exist. `NO_BASE_DATA` covers what the base
+map knows today.
+
 **Tests:** one fixture per rule, plus a clean file that must report zero errors.
+Also the three shipped maps, asserting their exact findings.
 
 ### Phase 5 — Content index
 
