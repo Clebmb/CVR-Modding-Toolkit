@@ -49,10 +49,43 @@ export type Area = {
   rooms: number;
 };
 
+export type History = {
+  canUndo: boolean;
+  canRedo: boolean;
+  undoLabel: string | null;
+  redoLabel: string | null;
+  steps: number;
+  undone: number;
+};
+
+export type DiffChangeKind = "added" | "removed" | "moved" | "changed";
+
+export type DiffChange = {
+  kind: DiffChangeKind;
+  room: string;
+  fromX: number | null;
+  fromZ: number | null;
+  toX: number | null;
+  toZ: number | null;
+  fields: string[];
+  text: string;
+};
+
+export type DiffResult = {
+  against: string;
+  total: number;
+  added: number;
+  removed: number;
+  moved: number;
+  changed: number;
+  changes: DiffChange[];
+};
+
 export type AppState = {
   game: string | null;
   index: IndexState | null;
   areas: Area[];
+  history: History | null;
   layout: Layout | null;
 };
 

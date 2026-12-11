@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
+import { shortcutFor } from "./keyboard";
 import { MapView } from "./MapView";
-import type { AppState, MapSummary, Room, WriteResult } from "./types";
+import type { AppState, DiffResult, MapSummary, Room, WriteResult } from "./types";
 
 type Notice = { kind: "ok" | "error" | "info"; text: string };
 
@@ -18,8 +19,10 @@ export function App() {
   const [pos, setPos] = useState({ x: 0, z: 0 });
   const [addArea, setAddArea] = useState("DAC");
   const [addPos, setAddPos] = useState({ x: 0, z: 0 });
+  const [diff, setDiff] = useState<DiffResult | null>(null);
 
   const layout = state?.layout ?? null;
+  const history = state?.history ?? null;
   const layoutName = layout?.name ?? null;
   const room = useMemo(() => layout?.roomList.find((item) => item.name === selected) ?? null, [layout, selected]);
 
@@ -59,6 +62,61 @@ export function App() {
     if (room) setPos({ x: room.x, z: room.z });
   }, [room?.name, room?.x, room?.z]);
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const action = shortcutFor({
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        target: event.target as HTMLElement | null,
+      });
+
+      if (!action || busy) return;
+
+      switch (action.kind) {
+        case "undo":
+          if (!history?.canUndo) return;
+          event.preventDefault();
+          undo();
+          break;
+        case "redo":
+          if (!history?.canRedo) return;
+          event.preventDefault();
+          redo();
+          break;
+        case "duplicate":
+          if (!room) return;
+          event.preventDefault();
+          duplicate(room);
+          break;
+        case "remove":
+          if (!room) return;
+          event.preventDefault();
+          void run(() => api.remove(room.name), `${room.name} removed`);
+          setSelected(null);
+          break;
+        case "clear":
+          setSelected(null);
+          break;
+        case "nudge": {
+          if (!room) return;
+
+          event.preventDefault();
+          const x = room.x + action.dx;
+          const z = room.z + action.dz;
+          void run(() => api.move(room.name, x, z), `${room.name} moved to (${x}, ${z})`);
+          break;
+        }
+      }
+    }
+
+    window.addEventListener("keydown", onKey);
+
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   async function connect() {
     if (folder.trim().length === 0) return;
 
@@ -97,6 +155,7 @@ export function App() {
       setState(next);
       setSelected(null);
       setLastWrite(null);
+      setDiff(null);
       setNotice({ kind: "ok", text: `Opened ${name}` });
     } catch (error) {
       setNotice({ kind: "error", text: describe(error) });
@@ -142,6 +201,38 @@ export function App() {
     void run(() => api.revert(), "Loaded from disk again");
     setSelected(null);
     setLastWrite(null);
+    setDiff(null);
+  }
+
+  function duplicate(target: Room) {
+    void run(() => api.duplicate(target.name), `${target.name} duplicated`);
+  }
+
+  function undo() {
+    void run(() => api.undo(), "Change taken back");
+  }
+
+  function redo() {
+    void run(() => api.redo(), "Change put back");
+  }
+
+  async function compare() {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.diff();
+      setDiff(result);
+      setNotice({
+        kind: result.total === 0 ? "ok" : "info",
+        text: result.total === 0 ? "The layout matches the file on disk." : `${result.total} difference(s) against the file on disk.`,
+      });
+    } catch (error) {
+      setDiff(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function write() {
@@ -151,6 +242,7 @@ export function App() {
     try {
       const result = await api.write(writePath, force);
       setLastWrite(result);
+      setDiff(null);
       setNotice({ kind: "ok", text: `Wrote ${result.bytes} bytes to ${result.path}` });
 
       const next = await api.state();
@@ -281,6 +373,31 @@ export function App() {
                   {layout.rooms} rooms · {layout.saveRooms} save rooms · {counts.errors} errors · {counts.warnings} warnings
                 </div>
               </div>
+
+              <div className="map__actions">
+                <button
+                  className="icon-btn"
+                  title={history?.undoLabel ? `Undo: ${history.undoLabel} (Ctrl+Z)` : "Nothing to undo"}
+                  aria-label="Undo"
+                  disabled={busy || !history?.canUndo}
+                  onClick={undo}
+                >
+                  ↶
+                </button>
+                <button
+                  className="icon-btn"
+                  title={history?.redoLabel ? `Redo: ${history.redoLabel} (Ctrl+Y)` : "Nothing to redo"}
+                  aria-label="Redo"
+                  disabled={busy || !history?.canRedo}
+                  onClick={redo}
+                >
+                  ↷
+                </button>
+                <span className="map__actions__split" />
+                <button className="btn btn--sm btn--ghost" onClick={() => void compare()} disabled={busy}>
+                  Compare with disk
+                </button>
+              </div>
             </>
           ) : (
             <div className="empty">
@@ -356,9 +473,16 @@ export function App() {
                   <button className="btn btn--sm" onClick={() => toggleSave(room)} disabled={busy}>
                     {room.save ? "Clear save flag" : "Set save flag"}
                   </button>
-                  <button className="btn btn--danger btn--sm" onClick={() => remove(room)} disabled={busy}>
+                  <button className="btn btn--sm" onClick={() => duplicate(room)} disabled={busy} title="Copy this room beside itself (Ctrl+D)">
+                    Duplicate
+                  </button>
+                  <button className="btn btn--danger btn--sm" onClick={() => remove(room)} disabled={busy} title="Remove this room (Delete)">
                     Remove
                   </button>
+                </div>
+
+                <div className="hint">
+                  Arrows move the room · Ctrl+Z undo · Ctrl+Y redo · Delete removes · Ctrl+D duplicates
                 </div>
 
                 {room.findings.length > 0 && (
@@ -380,6 +504,38 @@ export function App() {
               <div className="note">Select a room on the map, or in the findings list.</div>
             )}
           </div>
+
+          {diff && (
+            <div className="section">
+              <div className="section__title">
+                <span>Differences</span>
+                <button className="btn btn--ghost btn--sm" onClick={() => setDiff(null)} aria-label="Close the difference list">
+                  Close
+                </button>
+              </div>
+
+              <div className={diff.total === 0 ? "note note--ok" : "note"}>
+                {diff.total === 0
+                  ? "This layout matches the file on disk."
+                  : `${diff.total} difference(s) against ${fileName(diff.against)}`}
+              </div>
+
+              {diff.changes.length > 0 && (
+                <div className="diff">
+                  {diff.changes.map((change, index) => (
+                    <button
+                      key={`${change.kind}-${change.room}-${index}`}
+                      className={`diff__row diff__row--${change.kind}`}
+                      onClick={() => setSelected(change.room)}
+                    >
+                      <span className="diff__kind">{change.kind}</span>
+                      <span className="diff__text">{change.text}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="section">
             <div className="section__title">
@@ -537,6 +693,11 @@ function Crest() {
       <path d="M10 20v-5h4v5" />
     </svg>
   );
+}
+
+function fileName(path: string): string {
+  const parts = path.split(/[\\/]/);
+  return parts[parts.length - 1] || path;
 }
 
 function describe(error: unknown): string {

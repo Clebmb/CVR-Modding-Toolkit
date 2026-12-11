@@ -1,0 +1,69 @@
+/*
+ * A game folder for the page tests: one real layout, copied from the repo's
+ * fixtures, and the few files the content index looks for. It is made in the
+ * system temp folder and deleted when the tests end, so the tests never read or
+ * write your own copy of the game.
+ *
+ * The server is the built CLI, so the tests prove the same binary a person runs.
+ */
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, "../..");
+
+const PORT = 1749;
+
+const exe =
+  process.env.CVR_EXE ??
+  [
+    join(repo, "tools/Cvr.Cli/bin/Debug/net8.0/cvr.exe"),
+    join(repo, "tools/Cvr.Cli/bin/Release/net8.0/cvr.exe"),
+  ].find((path) => existsSync(path));
+
+if (!exe) {
+  console.error("serve.mjs: build the CLI first: dotnet build tools/Cvr.sln");
+  process.exit(1);
+}
+
+const root = await mkdtemp(join(tmpdir(), "cvr-page-"));
+const game = join(root, "game");
+
+await mkdir(join(game, "Maps"), { recursive: true });
+await copyFile(join(repo, "tools/fixtures/MAP_000.cvr"), join(game, "Maps/MAP_000.cvr"));
+
+for (const area of ["DAC", "MET", "UMZ", "END", "STR"]) {
+  await mkdir(join(game, "Content/Level", area), { recursive: true });
+  await writeFile(join(game, "Content/Level", area, `${area}_000.umap`), "");
+}
+
+await mkdir(join(game, "Content/Level/Transition"), { recursive: true });
+await writeFile(join(game, "Content/Level/Transition/Transition.umap"), "");
+
+await mkdir(join(game, "Config"), { recursive: true });
+await writeFile(join(game, "Config/DefaultGame.ini"), "ProjectVersion=0.5.1.0\n");
+
+const server = spawn(exe, ["serve", "--game", game, "--port", String(PORT), "--no-open"], {
+  stdio: "inherit",
+});
+
+let done = false;
+
+async function stop(code = 0) {
+  if (done) return;
+  done = true;
+
+  server.kill();
+  await rm(root, { recursive: true, force: true }).catch(() => {});
+
+  process.exit(code);
+}
+
+process.on("SIGTERM", () => void stop(0));
+process.on("SIGINT", () => void stop(0));
+
+server.on("exit", (code) => void stop(code ?? 0));

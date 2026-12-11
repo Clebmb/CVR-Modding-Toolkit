@@ -1,4 +1,4 @@
-import type { AppState, MapsResult, WriteResult } from "./types";
+import type { AppState, DiffResult, MapsResult, WriteResult } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -37,6 +37,10 @@ export const api = {
   move: (room: string, x: number, z: number) => call<AppState>("/api/move", { room, x, z }),
   add: (area: string, x: number, z: number) => call<AppState>("/api/add", { area, x, z }),
   remove: (room: string) => call<AppState>("/api/remove", { room }),
+  duplicate: (room: string) => call<AppState>("/api/duplicate", { room }),
+  undo: () => call<AppState>("/api/undo", {}),
+  redo: () => call<AppState>("/api/redo", {}),
+  diff: (path?: string) => call<DiffResult>("/api/diff", { path: path ?? null }),
   setSave: (room: string, save: boolean) => call<AppState>("/api/save", { room, save }),
   revert: () => call<AppState>("/api/revert", {}),
   write: (path: string, force: boolean) => call<WriteResult>("/api/write", { path, force }),

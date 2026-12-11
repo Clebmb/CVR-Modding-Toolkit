@@ -1,4 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  boundsOf,
+  gridVisible,
+  homeView,
+  labelsVisible,
+  viewBox,
+  viewportRect,
+  zoomed,
+  type View,
+} from "./mapGeometry";
 import type { Room } from "./types";
 
 type Props = {
@@ -7,50 +17,23 @@ type Props = {
   onSelect: (name: string | null) => void;
 };
 
-type View = { zoom: number; cx: number; cy: number };
-
-const MIN_ZOOM = 0.6;
-const MAX_ZOOM = 12;
-
 export function MapView({ rooms, selected, onSelect }: Props) {
-  const bounds = useMemo(() => {
-    let minX = Infinity;
-    let minZ = Infinity;
-    let maxX = -Infinity;
-    let maxZ = -Infinity;
-
-    for (const room of rooms) {
-      minX = Math.min(minX, room.x);
-      minZ = Math.min(minZ, room.z);
-      maxX = Math.max(maxX, room.x + room.width);
-      maxZ = Math.max(maxZ, room.z + room.height);
-    }
-
-    if (!Number.isFinite(minX)) return { minX: 0, minZ: 0, maxX: 8, maxZ: 6 };
-
-    return { minX, minZ, maxX, maxZ };
-  }, [rooms]);
-
-  const width = Math.max(8, bounds.maxX - bounds.minX + 4);
-  const height = Math.max(6, bounds.maxZ - bounds.minZ + 4);
-  const home = { cx: (bounds.minX + bounds.maxX) / 2, cy: (bounds.minZ + bounds.maxZ) / 2 };
-
-  const [view, setView] = useState<View>({ zoom: 1, cx: home.cx, cy: home.cy });
+  const bounds = useMemo(() => boundsOf(rooms), [rooms]);
+  const home = useMemo(() => homeView(bounds), [bounds]);
+  const [view, setView] = useState<View>(home);
   const svg = useRef<SVGSVGElement | null>(null);
   const drag = useRef<{ px: number; py: number; cx: number; cy: number } | null>(null);
   const moved = useRef(false);
 
   useEffect(() => {
-    setView({ zoom: 1, cx: home.cx, cy: home.cy });
+    setView(home);
   }, [home.cx, home.cy]);
 
-  const vw = width / view.zoom;
-  const vh = height / view.zoom;
-  const box = `${view.cx - vw / 2} ${view.cy - vh / 2} ${vw} ${vh}`;
-  const showLabels = view.zoom >= 1;
+  const frame = viewportRect(bounds, view);
+  const showLabels = labelsVisible(view);
 
   function zoomBy(factor: number) {
-    setView((current) => ({ ...current, zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current.zoom * factor)) }));
+    setView((current) => zoomed(current, factor));
   }
 
   function onPointerDown(event: React.PointerEvent<SVGSVGElement>) {
@@ -65,28 +48,29 @@ export function MapView({ rooms, selected, onSelect }: Props) {
     const element = svg.current;
     if (!start || !element) return;
 
-    const rect = element.getBoundingClientRect();
-    const perPixel = vw / rect.width;
-
     if (Math.abs(event.clientX - start.px) + Math.abs(event.clientY - start.py) > 4) moved.current = true;
 
-    setView((current) => ({
-      zoom: current.zoom,
-      cx: start.cx - (event.clientX - start.px) * perPixel,
-      cy: start.cy - (event.clientY - start.py) * perPixel,
-    }));
+    const rect = element.getBoundingClientRect();
+
+    setView({
+      zoom: view.zoom,
+      cx: start.cx - (event.clientX - start.px) * (frame.width / Math.max(1, rect.width)),
+      cy: start.cy - (event.clientY - start.py) * (frame.height / Math.max(1, rect.height)),
+    });
   }
 
   function onPointerUp() {
     drag.current = null;
   }
 
-  const firstX = Math.floor(bounds.minX) - 1;
-  const firstZ = Math.floor(bounds.minZ) - 1;
-  const lastX = Math.ceil(bounds.maxX) + 1;
-  const lastZ = Math.ceil(bounds.maxZ) + 1;
+  // The cell grid covers what is on screen, not only the rooms, so it never
+  // leaves a lighter rectangle around the castle.
+  const firstX = Math.floor(frame.x);
+  const firstZ = Math.floor(frame.y);
+  const lastX = Math.ceil(frame.x + frame.width);
+  const lastZ = Math.ceil(frame.y + frame.height);
   const lines: React.ReactNode[] = [];
-  const grid = view.zoom >= 0.85 && lastX - firstX < 400 && lastZ - firstZ < 400;
+  const grid = gridVisible(bounds, view);
 
   if (grid) {
     for (let x = firstX; x <= lastX; x++) {
@@ -101,7 +85,7 @@ export function MapView({ rooms, selected, onSelect }: Props) {
     <div className="map">
       <svg
         ref={svg}
-        viewBox={box}
+        viewBox={viewBox(bounds, view)}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -117,8 +101,24 @@ export function MapView({ rooms, selected, onSelect }: Props) {
           onSelect(null);
         }}
       >
+        <defs>
+          <pattern id="cvr-dots" width="1" height="1" patternUnits="userSpaceOnUse">
+            <circle cx="0.5" cy="0.5" r="0.038" fill="rgba(255,255,255,0.13)" />
+          </pattern>
+        </defs>
+
+        <rect
+          data-map-background="true"
+          x={frame.x}
+          y={frame.y}
+          width={frame.width}
+          height={frame.height}
+          fill="url(#cvr-dots)"
+          pointerEvents="none"
+        />
+
         {grid && (
-          <g stroke="rgba(255,255,255,0.045)" strokeWidth={1} vectorEffect="non-scaling-stroke">
+          <g stroke="rgba(255,255,255,0.035)" strokeWidth={1} vectorEffect="non-scaling-stroke">
             {lines}
           </g>
         )}
@@ -159,6 +159,7 @@ export function MapView({ rooms, selected, onSelect }: Props) {
                 strokeDasharray={hasError || hasWarning ? "4 2" : undefined}
                 vectorEffect="non-scaling-stroke"
               />
+              <title>{`${room.name} · ${room.area} · cell ${room.x}, ${room.z}`}</title>
 
               {room.save && <circle cx={room.x + room.width - 0.22} cy={room.z + 0.22} r={0.1} fill="var(--green)" />}
 
@@ -181,7 +182,7 @@ export function MapView({ rooms, selected, onSelect }: Props) {
         </button>
         <button
           className="icon-btn"
-          onClick={() => setView({ zoom: 1, cx: home.cx, cy: home.cy })}
+          onClick={() => setView(home)}
           title="Fit the map"
           aria-label="Fit the map"
         >
