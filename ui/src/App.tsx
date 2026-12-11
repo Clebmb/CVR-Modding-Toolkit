@@ -261,7 +261,7 @@ export function App() {
   }
 
   return (
-    <div className="shell">
+    <div className="shell" data-busy={busy ? "true" : "false"}>
       <header className="header">
         <div className="brand">
           <Crest />

@@ -9,7 +9,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,8 +47,22 @@ await writeFile(join(game, "Content/Level/Transition/Transition.umap"), "");
 await mkdir(join(game, "Config"), { recursive: true });
 await writeFile(join(game, "Config/DefaultGame.ini"), "ProjectVersion=0.5.1.0\n");
 
+/*
+ * A .NET installed into the user's folder needs DOTNET_ROOT, and the tests may
+ * run from a shell that has none. Point the child at the usual place when the
+ * variable is missing, so `npm run test:e2e` works on its own.
+ */
+const dotnetRoot = process.env.DOTNET_ROOT ?? join(homedir(), ".dotnet");
+
+const env = {
+  ...process.env,
+  DOTNET_ROOT: dotnetRoot,
+  PATH: [dotnetRoot, process.env.PATH].filter(Boolean).join(";"),
+};
+
 const server = spawn(exe, ["serve", "--game", game, "--port", String(PORT), "--no-open"], {
   stdio: "inherit",
+  env,
 });
 
 let done = false;

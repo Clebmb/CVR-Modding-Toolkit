@@ -1,4 +1,35 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+type Room = { name: string; x: number; z: number; width: number; height: number };
+
+/** The rooms as the server sees them right now. */
+async function rooms(page: Page): Promise<Room[]> {
+  const state = await (await page.request.get("/api/state")).json();
+  return state.layout.roomList as Room[];
+}
+
+
+/** The first direction the room can move in, tried on the page itself. */
+async function firstFreeMove(page: Page, room: Room): Promise<{ key: string; dx: number; dz: number } | null> {
+  const candidates = [
+    { key: "ArrowRight", dx: 1, dz: 0 },
+    { key: "ArrowLeft", dx: -1, dz: 0 },
+    { key: "ArrowUp", dx: 0, dz: -1 },
+    { key: "ArrowDown", dx: 0, dz: 1 },
+  ];
+
+  for (const candidate of candidates) {
+    await page.keyboard.press(candidate.key);
+    await expect(page.locator(".shell")).toHaveAttribute("data-busy", "false");
+
+    const x = Number(await page.locator("#move-x").inputValue());
+    const z = Number(await page.locator("#move-z").inputValue());
+
+    if (x === room.x + candidate.dx && z === room.z + candidate.dz) return candidate;
+  }
+
+  return null;
+}
 
 /**
  * The page tests run against the built server and a test game folder, made by
@@ -64,18 +95,63 @@ test("duplicate adds a room, compare lists it, and undo takes it away", async ({
   await expect(page.locator("[data-room]")).toHaveCount(118);
 });
 
+test("a move onto a room that is already there is refused with a clear message", async ({ page }) => {
+  const all = await rooms(page);
+  const target = all.find((room) => room.name === "DAC_005")!;
+  const mover = all.find((room) => room.name === "STR_000")!;
+
+  await page.locator('[data-room="STR_000"]').click();
+  await page.fill("#move-x", String(target.x));
+  await page.fill("#move-z", String(target.z));
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+
+  await expect(page.locator(".footer")).toContainText(`cell (${target.x}, ${target.z}) is taken by`);
+  await expect(page.locator(".footer")).toContainText("move that room first, or pick a free cell");
+  await expect(page.locator(".footer .status--error").first()).toBeVisible();
+
+  // Nothing changed: the room is still drawn where it was, and there is nothing to undo.
+  const rect = page.locator('[data-room="STR_000"] rect').first();
+
+  await expect(rect).toHaveAttribute("x", String(mover.x));
+  await expect(rect).toHaveAttribute("y", String(mover.z));
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+test("ten changes can be taken back one at a time", async ({ page }) => {
+  const start = await page.locator("[data-room]").count();
+  await page.locator('[data-room="DAC_005"]').click();
+
+  for (let step = 0; step < 10; step++) {
+    await page.getByRole("button", { name: "Duplicate" }).click();
+    await expect(page.locator("[data-room]")).toHaveCount(start + step + 1);
+    await expect(page.locator(".shell")).toHaveAttribute("data-busy", "false");
+  }
+
+  for (let step = 10; step >= 1; step--) {
+    await page.keyboard.press("Control+z");
+    await expect(page.locator("[data-room]")).toHaveCount(start + step - 1);
+    await expect(page.locator(".shell")).toHaveAttribute("data-busy", "false");
+  }
+
+  await expect(page.locator("[data-room]")).toHaveCount(start);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
 test("the keyboard moves a room by one cell and takes it back", async ({ page }) => {
+  const all = await rooms(page);
+  const room = all.find((candidate) => candidate.name === "DAC_005")!;
+
   await page.locator('[data-room="DAC_005"]').click();
+  await expect(page.locator(".room-name")).toHaveText("DAC_005");
 
-  const beforeX = Number(await page.locator("#move-x").inputValue());
-  const beforeZ = Number(await page.locator("#move-z").inputValue());
+  const beforeX = room.x;
+  const beforeZ = room.z;
+  const moved = await firstFreeMove(page, room);
 
-  await page.locator(".map").click({ position: { x: 5, y: 5 } });
-  await page.locator('[data-room="DAC_005"]').click();
-  await page.keyboard.press("ArrowRight");
+  expect(moved, "DAC_005 has a free cell beside it").not.toBeNull();
 
-  await expect(page.locator(".footer")).toContainText(`DAC_005 moved to (${beforeX + 1}, ${beforeZ})`);
-  await expect(page.locator("#move-x")).toHaveValue(String(beforeX + 1));
+  await expect(page.locator("#move-x")).toHaveValue(String(beforeX + moved!.dx));
+  await expect(page.locator("#move-z")).toHaveValue(String(beforeZ + moved!.dz));
 
   await page.keyboard.press("Control+z");
 
