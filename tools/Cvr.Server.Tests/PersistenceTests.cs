@@ -1,0 +1,254 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Cvr.Core.Content;
+using Cvr.Core.Editing;
+using Cvr.Core.Formats;
+using Cvr.Core.Model;
+using Cvr.Server;
+using Microsoft.AspNetCore.Builder;
+using Xunit;
+
+namespace Cvr.Server.Tests;
+
+/// <summary>
+/// One server on one temporary folder: a game folder with the fixture layout, a
+/// page folder, and a state folder that holds the workspace file and the imports.
+/// Starting a second world on the same state folder is how a restart is tested.
+/// </summary>
+public sealed class World : IAsyncDisposable
+{
+    private readonly WebApplication _app;
+
+    public World(string root, bool createGame = true)
+    {
+        Root = root;
+        State = Path.Combine(root, "state");
+        Game = Path.Combine(root, "game");
+
+        if (createGame)
+        {
+            Directory.CreateDirectory(Path.Combine(Game, "Maps"));
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "fixtures", "MAP_000.cvr"), MapFile, overwrite: true);
+            Directory.CreateDirectory(Path.Combine(Game, "Content", "Level", "STR"));
+            File.WriteAllBytes(Path.Combine(Game, "Content", "Level", "STR", "STR_000.umap"), new byte[16]);
+            Directory.CreateDirectory(Path.Combine(Game, "Config"));
+            File.WriteAllText(Path.Combine(Game, "Config", "DefaultGame.ini"), "ProjectVersion=0.5.1.0\n");
+        }
+
+        string ui = Path.Combine(root, "ui");
+        Directory.CreateDirectory(ui);
+        File.WriteAllText(Path.Combine(ui, "index.html"), "<!doctype html><title>test</title>");
+
+        _app = CvrServer.Create(new ServerOptions(AreaRegistry.Load(Data("area_color.json"), Data("shipped-areas.json")), RoomPool.Load(Data("base_map.json"), AreaRegistry.Load(Data("area_color.json"), Data("shipped-areas.json"))), null, ui, 0, State));
+        _app.StartAsync().GetAwaiter().GetResult();
+
+        Client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
+    }
+
+    public string Root { get; }
+
+    public string State { get; }
+
+    public string Game { get; }
+
+    public string MapFile => Path.Combine(Game, "Maps", "MAP_000.cvr");
+
+    public HttpClient Client { get; }
+
+    public string WorkspaceFile => Path.Combine(State, "workspace.json");
+
+    public Task<JsonElement> Connect() => Post("/api/game", new { folder = Game });
+
+    public async Task<JsonElement> Post(string path, object body) => await Read(await Client.PostAsJsonAsync(path, body));
+
+    public async Task<JsonElement> Get(string path) => await Read(await Client.GetAsync(path));
+
+    public static JsonElement Room(JsonElement state, string name) =>
+        state.GetProperty("layout").GetProperty("roomList").EnumerateArray().First(room => room.GetProperty("name").GetString() == name);
+
+    public static async Task<JsonElement> Read(HttpResponseMessage response)
+    {
+        string text = await response.Content.ReadAsStringAsync();
+
+        return JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Client.Dispose();
+        await _app.StopAsync();
+        await _app.DisposeAsync();
+    }
+
+    private static string Data(string name) => Path.Combine(AppContext.BaseDirectory, "data", name);
+}
+
+public class PersistenceTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "cvr-p11-" + Guid.NewGuid().ToString("n"));
+
+    [Fact]
+    public async Task A_layout_is_read_once_and_the_next_open_uses_the_saved_copy()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+
+        JsonElement first = await world.Post("/api/open", new { name = "MAP_000.cvr" });
+        JsonElement import = first.GetProperty("layout").GetProperty("import");
+
+        Assert.False(import.GetProperty("fromCache").GetBoolean());
+        Assert.False(import.GetProperty("stale").GetBoolean());
+        Assert.Equal(64, import.GetProperty("record").GetProperty("sourceSha256").GetString()!.Length);
+        Assert.Equal(2040, import.GetProperty("record").GetProperty("sourceBytes").GetInt64());
+
+        string cachePath = import.GetProperty("cachePath").GetString()!;
+        Assert.True(File.Exists(cachePath));
+        Assert.True(new FileInfo(cachePath).Length > 0);
+        Assert.True(import.GetProperty("cacheBytes").GetInt64() > 0);
+
+        JsonElement second = await world.Post("/api/open", new { name = "MAP_000.cvr" });
+        JsonElement reimport = second.GetProperty("layout").GetProperty("import");
+
+        Assert.True(reimport.GetProperty("fromCache").GetBoolean());
+        Assert.False(reimport.GetProperty("stale").GetBoolean());
+        Assert.Equal(import.GetProperty("record").GetProperty("sourceSha256").GetString(), reimport.GetProperty("record").GetProperty("sourceSha256").GetString());
+        Assert.Equal(118, second.GetProperty("layout").GetProperty("rooms").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_changed_source_is_reported_stale_and_a_reimport_clears_it()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+        await world.Post("/api/open", new { name = "MAP_000.cvr" });
+
+        // Change the source the way the game would: another valid layout with one room moved.
+        Layout layout = CvrLayoutReader.Read(world.MapFile);
+        Project project = ProjectConverter.FromLayout(layout, Registry(), Pool()).Project;
+        CvrLayoutWriter.Write(ProjectConverter.ToLayout(LayoutEditor.Move(project, "STR_000", 70, 40)), world.MapFile);
+
+        JsonElement opened = await world.Post("/api/open", new { name = "MAP_000.cvr" });
+        JsonElement import = opened.GetProperty("layout").GetProperty("import");
+
+        Assert.True(import.GetProperty("stale").GetBoolean());
+        Assert.False(import.GetProperty("fromCache").GetBoolean());
+        Assert.Contains("source file changed", import.GetProperty("staleReason").GetString(), StringComparison.Ordinal);
+        Assert.Equal(70, World.Room(opened, "STR_000").GetProperty("x").GetInt32());
+
+        JsonElement fresh = await world.Post("/api/reimport", new { });
+        JsonElement after = fresh.GetProperty("layout").GetProperty("import");
+
+        Assert.False(after.GetProperty("stale").GetBoolean());
+        Assert.Null(after.GetProperty("staleReason").GetString());
+        Assert.Equal(import.GetProperty("record").GetProperty("sourceSha256").GetString(), after.GetProperty("record").GetProperty("sourceSha256").GetString());
+    }
+
+    [Fact]
+    public async Task A_changed_toolkit_version_makes_the_saved_copy_stale()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+
+        JsonElement first = await world.Post("/api/open", new { name = "MAP_000.cvr" });
+        string cachePath = first.GetProperty("layout").GetProperty("import").GetProperty("cachePath").GetString()!;
+
+        JsonNode file = JsonNode.Parse(File.ReadAllText(cachePath))!;
+        file["record"]!["toolkitVersion"] = "0.0.0-old";
+        File.WriteAllText(cachePath, file.ToJsonString());
+
+        JsonElement opened = await world.Post("/api/open", new { name = "MAP_000.cvr" });
+        JsonElement import = opened.GetProperty("layout").GetProperty("import");
+
+        Assert.True(import.GetProperty("stale").GetBoolean());
+        Assert.Contains("the toolkit changed from 0.0.0-old", import.GetProperty("staleReason").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_workspace_brings_back_the_folder_the_layout_and_the_edits()
+    {
+        string state;
+
+        await using (var first = new World(_root))
+        {
+            await first.Connect();
+            await first.Post("/api/open", new { name = "MAP_000.cvr" });
+            await first.Post("/api/move", new { room = "STR_000", x = 70, z = 40 });
+            state = first.State;
+
+            Assert.True(File.Exists(first.WorkspaceFile));
+            Assert.True(new FileInfo(first.WorkspaceFile).Length > 0);
+        }
+
+        await using var second = new World(_root, createGame: false);
+        JsonElement restored = await second.Get("/api/state");
+
+        Assert.Equal(Path.Combine(_root, "game"), restored.GetProperty("game").GetString());
+        Assert.Equal("MAP_000.cvr", restored.GetProperty("layout").GetProperty("name").GetString());
+        Assert.True(restored.GetProperty("layout").GetProperty("dirty").GetBoolean());
+        Assert.Equal(70, World.Room(restored, "STR_000").GetProperty("x").GetInt32());
+        Assert.Equal(40, World.Room(restored, "STR_000").GetProperty("z").GetInt32());
+        Assert.Equal(118, restored.GetProperty("layout").GetProperty("rooms").GetInt32());
+
+        JsonElement workspace = restored.GetProperty("workspace");
+        Assert.Equal(Path.Combine(state, "workspace.json"), workspace.GetProperty("path").GetString());
+        Assert.True(workspace.GetProperty("bytes").GetInt64() > 0);
+        Assert.False(string.IsNullOrEmpty(workspace.GetProperty("savedAt").GetString()));
+        Assert.Null(workspace.GetProperty("error").GetString());
+        Assert.True(workspace.GetProperty("restored").GetBoolean());
+    }
+
+    [Fact]
+    public async Task The_seed_text_survives_a_restart()
+    {
+        await using (var first = new World(_root))
+        {
+            await first.Connect();
+            await first.Post("/api/open", new { name = "MAP_000.cvr" });
+            await first.Post("/api/move", new { room = "STR_000", x = 70, z = 40 });
+
+            JsonNode file = JsonNode.Parse(File.ReadAllText(first.WorkspaceFile))!;
+            file["seed"] = "MAP_000.CVR";
+            File.WriteAllText(first.WorkspaceFile, file.ToJsonString());
+        }
+
+        await using var second = new World(_root, createGame: false);
+        JsonElement restored = await second.Get("/api/state");
+
+        Assert.Equal("MAP_000.CVR", restored.GetProperty("layout").GetProperty("seed").GetString());
+        Assert.Equal(70, World.Room(restored, "STR_000").GetProperty("x").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_workspace_that_cannot_be_written_is_reported_not_hidden()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+
+        File.Delete(world.WorkspaceFile);
+        Directory.CreateDirectory(world.WorkspaceFile);
+
+        JsonElement opened = await world.Post("/api/open", new { name = "MAP_000.cvr" });
+        JsonElement workspace = opened.GetProperty("workspace");
+
+        Assert.False(string.IsNullOrEmpty(workspace.GetProperty("error").GetString()));
+        Assert.Contains("workspace file could not be written", workspace.GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+            // A temp folder that stays behind is not worth failing a test for.
+        }
+    }
+
+    private static AreaRegistry Registry() => AreaRegistry.Load(Path.Combine(AppContext.BaseDirectory, "data", "area_color.json"), Path.Combine(AppContext.BaseDirectory, "data", "shipped-areas.json"));
+
+    private static RoomPool Pool() => RoomPool.Load(Path.Combine(AppContext.BaseDirectory, "data", "base_map.json"), Registry());
+}

@@ -35,10 +35,16 @@ public static class CvrServer
         var session = new ServerSession(options.Registry, options.Pool, options.CacheFolder);
         var hub = new EventHub();
 
-        if (!string.IsNullOrWhiteSpace(options.GameFolder))
+        // The workspace file may have restored a session already. A game folder on
+        // the command line wins only when it is a different folder.
+        if (!string.IsNullOrWhiteSpace(options.GameFolder)
+            && !string.Equals(session.GameFolder, System.IO.Path.GetFullPath(options.GameFolder), StringComparison.OrdinalIgnoreCase))
         {
             session.Connect(options.GameFolder);
+        }
 
+        if (session.GameFolder is not null && session.LayoutName is null)
+        {
             // Open the first shipped layout, so the page has something to draw at once.
             try
             {
@@ -115,6 +121,9 @@ public static class CvrServer
 
         app.MapPost("/api/revert", (HttpContext context, ServerSession s, EventHub h) =>
             Handle(context, () => { object state = s.Revert(); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/reimport", (HttpContext context, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Reimport(); h.Publish("layout-opened"); return state; }));
 
         app.MapPost("/api/write", async (HttpContext context, WriteRequest body, ServerSession s, EventHub h) =>
         {
@@ -211,7 +220,7 @@ public static class CvrServer
         paths = new Dictionary<string, object>
         {
             ["/api/health"] = Get("Liveness and version."),
-            ["/api/state"] = Get("Game folder, content index, areas and the open layout."),
+            ["/api/state"] = Get("Game folder, content index, areas, the workspace file and the open layout."),
             ["/api/areas"] = Get("The 14 area codes with their colours."),
             ["/api/index"] = Get("Content index summary and the rooms it has no package for."),
             ["/api/maps"] = Get("Every layout in the game folder's Maps folder."),
@@ -226,6 +235,7 @@ public static class CvrServer
             ["/api/diff"] = Post("Compare the open layout with a file on disk.", "path"),
             ["/api/save"] = Post("Set or clear the save room flag.", "room", "save"),
             ["/api/revert"] = Post("Load the open layout from disk again."),
+            ["/api/reimport"] = Post("Read the open layout again and save a fresh import."),
             ["/api/write"] = Post("Write the open layout to a path.", "path", "force"),
             ["/api/events"] = Get("Server-sent events: layout-changed, layout-written, layout-opened, game-connected."),
         },

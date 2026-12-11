@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cvr.Core.Content;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
@@ -29,22 +30,43 @@ public sealed class SessionException : Exception
 /// and one open layout with its history. Every change goes through here, so two
 /// requests cannot edit the same layout at once.
 /// </summary>
+/// <remarks>
+/// Two files outlive the process, both under the toolkit's own folder: the
+/// workspace file, which carries the session across a restart, and one saved
+/// import per layout, so reopening a map does not convert it again.
+/// </remarks>
 public sealed class ServerSession
 {
     private readonly AreaRegistry _registry;
     private readonly RoomPool _pool;
     private readonly string? _cacheFolder;
+    private readonly WorkspaceStore? _workspace;
+    private readonly ImportCache? _imports;
     private readonly object _gate = new();
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
     private LayoutHistory? _history;
     private Project? _baseline;
+    private ImportState? _import;
+    private string? _seed;
+    private string? _seedLayout;
+    private string? _workspaceError;
+    private bool _restoring;
+    private bool _restored;
 
-    public ServerSession(AreaRegistry registry, RoomPool pool, string? cacheFolder = null)
+    public ServerSession(AreaRegistry registry, RoomPool pool, string? cacheFolder = null, string? stateFolder = null)
     {
         _registry = registry;
         _pool = pool;
         _cacheFolder = cacheFolder;
+
+        string state = stateFolder ?? cacheFolder ?? System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CvrModdingToolkit");
+
+        _workspace = new WorkspaceStore(System.IO.Path.Combine(state, "workspace.json"));
+        _imports = new ImportCache(System.IO.Path.Combine(state, "imports"));
+
+        Restore();
     }
 
     public string? GameFolder { get; private set; }
@@ -60,6 +82,12 @@ public sealed class ServerSession
 
     /// <summary>True when the open layout differs from the file it came from.</summary>
     public bool Dirty => _history is not null && !ReferenceEquals(_history.Current, _baseline);
+
+    /// <summary>Where the toolkit keeps the workspace file and the saved imports.</summary>
+    public string? WorkspacePath => _workspace?.Path;
+
+    /// <summary>The seed text of the open layout, when the project carries one.</summary>
+    public string? Seed => Project?.Seed ?? _seed;
 
     /// <summary>Connect a game folder. The index comes from the cache when it still matches.</summary>
     public object Connect(string folder)
@@ -94,8 +122,12 @@ public sealed class ServerSession
             Content = content;
             _history = null;
             _baseline = null;
+            _import = null;
             LayoutName = null;
             LayoutPath = null;
+            _seed = null;
+            _seedLayout = null;
+            PersistLocked();
         }
 
         return State();
@@ -126,8 +158,23 @@ public sealed class ServerSession
         return new { folder, maps };
     }
 
-    /// <summary>Open one layout from the game folder and start a fresh history.</summary>
-    public object Open(string name)
+    /// <summary>Open one layout. A saved import is used when it still matches the source.</summary>
+    public object Open(string name) => Open(name, reimport: false);
+
+    /// <summary>Read the open layout again and save a fresh import, on an explicit request.</summary>
+    public object Reimport()
+    {
+        string name;
+
+        lock (_gate)
+        {
+            name = LayoutName ?? throw new SessionException("no_layout", "open a layout first.");
+        }
+
+        return Open(name, reimport: true);
+    }
+
+    private object Open(string name, bool reimport)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
@@ -143,20 +190,75 @@ public sealed class ServerSession
             throw new SessionException("layout_not_found", $"no layout at '{path}'", 404);
         }
 
-        Layout layout = CvrLayoutReader.Read(path);
-        ConversionReport conversion = ProjectConverter.FromLayout(layout, _registry, _pool);
+        string folder = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+        var watch = Stopwatch.StartNew();
+        byte[] bytes = File.ReadAllBytes(path);
+        string sha = ImportCache.Hash(bytes);
+        string version = Toolkit.Version();
+        CachedImport? cached = reimport ? null : _imports?.Read(folder, name);
+        ImportState import;
+        Project project;
 
-        if (!conversion.CanWrite)
+        if (cached is not null && cached.Record.SourceSha256 == sha && cached.Record.SourceBytes == bytes.Length && cached.Record.ToolkitVersion == version)
         {
-            throw new SessionException("layout_unreadable", $"'{name}' has rooms this build cannot place.");
+            project = ImportCache.ReadProject(cached, _registry);
+            watch.Stop();
+            import = new ImportState(true, false, null, cached.Record, cached.Path, cached.Bytes, (int)watch.ElapsedMilliseconds);
+        }
+        else
+        {
+            string? stale = cached is null
+                ? null
+                : cached.Record.SourceSha256 != sha || cached.Record.SourceBytes != bytes.Length
+                    ? "the source file changed since the import"
+                    : $"the toolkit changed from {cached.Record.ToolkitVersion} to {version}";
+
+            Layout layout = CvrLayoutReader.Read(path);
+            ConversionReport conversion = ProjectConverter.FromLayout(layout, _registry, _pool);
+
+            if (!conversion.CanWrite)
+            {
+                throw new SessionException("layout_unreadable", $"'{name}' has rooms this build cannot place.");
+            }
+
+            project = conversion.Project;
+            watch.Stop();
+
+            var record = new ImportRecord(path, bytes.Length, sha, version, DateTimeOffset.UtcNow.ToString("o"), (int)watch.ElapsedMilliseconds);
+            string cachePath = _imports?.PathFor(folder, name) ?? string.Empty;
+            long cacheBytes = 0;
+
+            try
+            {
+                if (_imports is not null)
+                {
+                    _imports.Write(folder, name, record, ProjectJson.Write(project));
+                    cacheBytes = File.Exists(cachePath) ? new FileInfo(cachePath).Length : 0;
+                }
+            }
+            catch (IOException error)
+            {
+                _workspaceError = $"the import could not be saved: {error.Message}";
+            }
+
+            import = new ImportState(false, stale is not null, stale, record, cachePath, cacheBytes, (int)watch.ElapsedMilliseconds);
         }
 
         lock (_gate)
         {
+            string? seed = string.Equals(_seedLayout, name, StringComparison.OrdinalIgnoreCase) ? _seed : null;
+
+            if (seed is not null && project.Seed is null)
+            {
+                project = WithSeed(project, seed);
+            }
+
             LayoutName = name;
             LayoutPath = path;
-            _history = new LayoutHistory(conversion.Project);
+            _history = new LayoutHistory(project);
             _baseline = _history.Current;
+            _import = import;
+            PersistLocked();
         }
 
         return State();
@@ -202,6 +304,8 @@ public sealed class ServerSession
                 throw new SessionException("nothing_to_undo", "there is no change to undo.");
             }
 
+            PersistLocked();
+
             return State();
         }
     }
@@ -217,6 +321,8 @@ public sealed class ServerSession
             {
                 throw new SessionException("nothing_to_redo", "there is no change to redo.");
             }
+
+            PersistLocked();
 
             return State();
         }
@@ -356,6 +462,8 @@ public sealed class ServerSession
                 {
                     _baseline = project;
                 }
+
+                PersistLocked();
             }
 
             return new
@@ -385,6 +493,7 @@ public sealed class ServerSession
                 index = IndexState(),
                 areas = AreasState(),
                 history = HistoryState(),
+                workspace = WorkspaceState(),
                 layout = Project is null ? null : LayoutState(),
             };
         }
@@ -443,6 +552,21 @@ public sealed class ServerSession
         };
     }
 
+    /// <summary>The workspace file: where it is, how big, when it was written, and any problem.</summary>
+    public object? WorkspaceState()
+    {
+        if (_workspace is null) return null;
+
+        WorkspaceFile? file = _workspace.Load();
+
+        return new WorkspaceInfo(
+            _workspace.Path,
+            _workspace.Bytes,
+            file?.SavedAt,
+            _workspaceError,
+            _restored);
+    }
+
     public object AreasState() => _registry.Areas.Select(area => new
     {
         code = area.Code,
@@ -481,6 +605,8 @@ public sealed class ServerSession
             {
                 throw new SessionException("bad_edit", error.Message);
             }
+
+            PersistLocked();
 
             return State();
         }
@@ -530,12 +656,48 @@ public sealed class ServerSession
             path = LayoutPath,
             suggestedOutput = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cvr-mods", LayoutName ?? "layout.cvr"),
             dirty = Dirty,
+            seed = Seed,
+            import = Import(),
             rooms = project.RoomCount,
             saveRooms = project.SaveRoomCount,
             areas = project.Areas.Select(area => new { code = area.Area, rooms = area.Rooms, hex = _registry.Find(area.Area)?.Hex ?? "#7a7a8a" }).ToArray(),
             roomList = rooms,
             findings = findings.Select(Describe).ToArray(),
         };
+    }
+
+    /// <summary>The import stamp of the open layout, or null when there is none to show.</summary>
+    private ImportState? Import()
+    {
+        if (_import is not null) return _import;
+        if (_imports is null || GameFolder is null || LayoutName is null || LayoutPath is null) return null;
+
+        CachedImport? cached = _imports.Read(GameFolder, LayoutName);
+
+        if (cached is null) return null;
+
+        string? stale = null;
+
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(LayoutPath);
+            string sha = ImportCache.Hash(bytes);
+
+            if (cached.Record.SourceSha256 != sha || cached.Record.SourceBytes != bytes.Length)
+            {
+                stale = "the source file changed since the import";
+            }
+            else if (cached.Record.ToolkitVersion != Toolkit.Version())
+            {
+                stale = $"the toolkit changed from {cached.Record.ToolkitVersion} to {Toolkit.Version()}";
+            }
+        }
+        catch (IOException error)
+        {
+            stale = $"the source file cannot be read: {error.Message}";
+        }
+
+        return _import = new ImportState(false, stale is not null, stale, cached.Record, cached.Path, cached.Bytes, 0);
     }
 
     private static object Describe(Finding finding) => new
@@ -558,5 +720,96 @@ public sealed class ServerSession
         }
 
         return folder;
+    }
+
+    private static Project WithSeed(Project project, string seed) => new(project.Rooms, project.SourceLayout, seed);
+
+    /// <summary>Write the session to the workspace file. Called with the gate held.</summary>
+    private void PersistLocked()
+    {
+        if (_workspace is null || _restoring) return;
+
+        Project? project = _history?.Current;
+
+        try
+        {
+            _workspace.Save(new WorkspaceFile(
+                WorkspaceStore.FormatVersion,
+                GameFolder,
+                LayoutName,
+                Dirty,
+                project?.Seed ?? _seed,
+                project is null ? null : ProjectJson.Write(project),
+                DateTimeOffset.UtcNow.ToString("o")));
+
+            _workspaceError = null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            _workspaceError = $"the workspace file could not be written: {error.Message}";
+        }
+    }
+
+    /// <summary>Bring back the session the last run left behind, item by item.</summary>
+    private void Restore()
+    {
+        WorkspaceFile? file = _workspace?.Load();
+
+        if (file is null || string.IsNullOrWhiteSpace(file.GameFolder))
+        {
+            return;
+        }
+
+        _restoring = true;
+
+        try
+        {
+            if (!Directory.Exists(file.GameFolder))
+            {
+                return;
+            }
+
+            Connect(file.GameFolder);
+
+            if (string.IsNullOrWhiteSpace(file.LayoutName))
+            {
+                return;
+            }
+
+            _seed = file.Seed;
+            _seedLayout = file.LayoutName;
+
+            if (file.Dirty && !string.IsNullOrWhiteSpace(file.Project))
+            {
+                Project project = ProjectJson.ReadText(file.Project, _registry, file.LayoutName);
+
+                if (_seed is not null && project.Seed is null)
+                {
+                    project = WithSeed(project, _seed);
+                }
+
+                lock (_gate)
+                {
+                    LayoutName = file.LayoutName;
+                    LayoutPath = System.IO.Path.Combine(MapsFolder(), file.LayoutName);
+                    _history = new LayoutHistory(project);
+                    _baseline = null;
+                }
+            }
+            else
+            {
+                Open(file.LayoutName);
+            }
+
+            _restored = true;
+        }
+        catch (Exception error) when (error is SessionException or IOException or ProjectFormatException or LayoutFormatException)
+        {
+            _workspaceError = $"the last session could not be restored: {error.Message}";
+        }
+        finally
+        {
+            _restoring = false;
+        }
     }
 }
