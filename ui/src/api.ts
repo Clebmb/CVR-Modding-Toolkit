@@ -1,0 +1,43 @@
+import type { AppState, MapsResult, WriteResult } from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function call<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  const text = await response.text();
+  const payload = text.length > 0 ? JSON.parse(text) : null;
+
+  if (!response.ok) {
+    const error = payload?.error;
+    throw new ApiError(error?.code ?? "http_error", error?.message ?? `request failed with ${response.status}`, response.status);
+  }
+
+  return payload as T;
+}
+
+export const api = {
+  state: () => call<AppState>("/api/state"),
+  maps: () => call<MapsResult>("/api/maps"),
+  connect: (folder: string) => call<AppState>("/api/game", { folder }),
+  open: (name: string) => call<AppState>("/api/open", { name }),
+  move: (room: string, x: number, z: number) => call<AppState>("/api/move", { room, x, z }),
+  add: (area: string, x: number, z: number) => call<AppState>("/api/add", { area, x, z }),
+  remove: (room: string) => call<AppState>("/api/remove", { room }),
+  setSave: (room: string, save: boolean) => call<AppState>("/api/save", { room, save }),
+  revert: () => call<AppState>("/api/revert", {}),
+  write: (path: string, force: boolean) => call<WriteResult>("/api/write", { path, force }),
+};

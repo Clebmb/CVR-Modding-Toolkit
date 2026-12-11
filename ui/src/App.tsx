@@ -1,0 +1,545 @@
+import { useEffect, useMemo, useState } from "react";
+import { ApiError, api } from "./api";
+import { MapView } from "./MapView";
+import type { AppState, MapSummary, Room, WriteResult } from "./types";
+
+type Notice = { kind: "ok" | "error" | "info"; text: string };
+
+export function App() {
+  const [state, setState] = useState<AppState | null>(null);
+  const [maps, setMaps] = useState<MapSummary[]>([]);
+  const [folder, setFolder] = useState("");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [writePath, setWritePath] = useState("");
+  const [force, setForce] = useState(false);
+  const [lastWrite, setLastWrite] = useState<WriteResult | null>(null);
+  const [pos, setPos] = useState({ x: 0, z: 0 });
+  const [addArea, setAddArea] = useState("DAC");
+  const [addPos, setAddPos] = useState({ x: 0, z: 0 });
+
+  const layout = state?.layout ?? null;
+  const layoutName = layout?.name ?? null;
+  const room = useMemo(() => layout?.roomList.find((item) => item.name === selected) ?? null, [layout, selected]);
+
+  const counts = useMemo(() => {
+    const findings = layout?.findings ?? [];
+    return {
+      errors: findings.filter((finding) => finding.level === "error").length,
+      warnings: findings.filter((finding) => finding.level === "warning").length,
+    };
+  }, [layout]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const next = await api.state();
+        setState(next);
+        setFolder(next.game ?? "");
+
+        if (next.game) {
+          const list = await api.maps();
+          setMaps(list.maps);
+        }
+      } catch (error) {
+        setNotice({ kind: "error", text: describe(error) });
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (layout) {
+      setWritePath(layout.suggestedOutput);
+      setAddPos({ x: Math.round(layout.roomList.reduce((left, item) => Math.max(left, item.x), 0)) + 2, z: 0 });
+    }
+  }, [layoutName]);
+
+  useEffect(() => {
+    if (room) setPos({ x: room.x, z: room.z });
+  }, [room?.name, room?.x, room?.z]);
+
+  async function connect() {
+    if (folder.trim().length === 0) return;
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const next = await api.connect(folder.trim());
+      setState(next);
+
+      const list = await api.maps();
+      setMaps(list.maps);
+
+      const first = list.maps.find((map) => map.name === "MAP_000.cvr") ?? list.maps[0];
+
+      if (first) {
+        const opened = await api.open(first.name);
+        setState(opened);
+        setSelected(null);
+      }
+
+      setNotice({ kind: "ok", text: `Connected ${next.game ?? folder}` });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function open(name: string) {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const next = await api.open(name);
+      setState(next);
+      setSelected(null);
+      setLastWrite(null);
+      setNotice({ kind: "ok", text: `Opened ${name}` });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function run(action: () => Promise<AppState>, message: string) {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const next = await action();
+      setState(next);
+      setNotice({ kind: "ok", text: message });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function move() {
+    if (!room) return;
+    void run(() => api.move(room.name, pos.x, pos.z), `${room.name} moved to (${pos.x}, ${pos.z})`);
+  }
+
+  function toggleSave(target: Room) {
+    void run(() => api.setSave(target.name, !target.save), target.save ? "Save flag cleared" : "Save flag set");
+  }
+
+  function remove(target: Room) {
+    void run(() => api.remove(target.name), `${target.name} removed`);
+    setSelected(null);
+  }
+
+  function add() {
+    void run(() => api.add(addArea, addPos.x, addPos.z), `Room added to ${addArea} at (${addPos.x}, ${addPos.z})`);
+  }
+
+  function revert() {
+    void run(() => api.revert(), "Loaded from disk again");
+    setSelected(null);
+    setLastWrite(null);
+  }
+
+  async function write() {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.write(writePath, force);
+      setLastWrite(result);
+      setNotice({ kind: "ok", text: `Wrote ${result.bytes} bytes to ${result.path}` });
+
+      const next = await api.state();
+      setState(next);
+
+      if (state?.game) {
+        const list = await api.maps();
+        setMaps(list.maps);
+      }
+    } catch (error) {
+      setLastWrite(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="shell">
+      <header className="header">
+        <div className="brand">
+          <Crest />
+          <div>
+            <div className="brand__title">CVR Modding Toolkit</div>
+            <div className="brand__sub">layout editor</div>
+          </div>
+        </div>
+
+        <div className="header__spacer" />
+
+        <div className="game">
+          <label htmlFor="game-folder">Game folder</label>
+          <input
+            id="game-folder"
+            type="text"
+            value={folder}
+            spellCheck={false}
+            placeholder="C:\Games\CVR"
+            onChange={(event) => setFolder(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void connect();
+            }}
+          />
+          <button className="btn" onClick={() => void connect()} disabled={busy}>
+            Connect
+          </button>
+        </div>
+
+        {state?.index && (
+          <span className="chip chip--live" title={state.index.game}>
+            <span className="chip__dot" />
+            <strong>{state.index.packages}</strong> packages
+            <span>· {state.index.buildStamp}</span>
+            {state.index.cached && <span>· cache {state.index.milliseconds} ms</span>}
+          </span>
+        )}
+      </header>
+
+      <div className="main">
+        <aside className="panel panel--scroll">
+          <div className="panel__head">
+            <span className="panel__title">Layouts</span>
+            <button
+              className="btn btn--ghost btn--sm"
+              disabled={busy || !state?.game}
+              onClick={() => {
+                void (async () => {
+                  try {
+                    const list = await api.maps();
+                    setMaps(list.maps);
+                  } catch (error) {
+                    setNotice({ kind: "error", text: describe(error) });
+                  }
+                })();
+              }}
+            >
+              Refresh
+            </button>
+          </div>
+
+          <div className="list">
+            {maps.length === 0 && <div className="note">Connect a game folder to list its layouts.</div>}
+
+            {maps.map((map) => (
+              <button
+                key={map.name}
+                className={`map-row${map.name === layoutName ? " is-active" : ""}`}
+                onClick={() => void open(map.name)}
+                disabled={busy}
+              >
+                <span>
+                  <span className="map-row__name">{map.name}</span>
+                  <br />
+                  <span className="map-row__meta">
+                    {map.rooms} rooms · {map.saveRooms} save
+                  </span>
+                </span>
+                <CountBadge errors={map.errors} warnings={map.warnings} />
+              </button>
+            ))}
+          </div>
+
+          {layout && (
+            <div className="legend">
+              <span className="panel__title">Areas in this layout</span>
+              {layout.areas.map((area) => (
+                <div className="legend__row" key={area.code}>
+                  <span className="swatch" style={{ background: area.hex }} />
+                  <span className="legend__code">{area.code}</span>
+                  <span className="legend__count">{area.rooms}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </aside>
+
+        <section className="panel panel--map">
+          {layout ? (
+            <>
+              <MapView rooms={layout.roomList} selected={selected} onSelect={setSelected} />
+
+              <div className="map__overlay">
+                <div className="map__title">
+                  {layout.name}
+                  {layout.dirty && <span className="dirty-dot" title="Edited, not written" />}
+                </div>
+                <div className="map__sub">
+                  {layout.rooms} rooms · {layout.saveRooms} save rooms · {counts.errors} errors · {counts.warnings} warnings
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="empty">
+              <div className="empty__card">
+                <h2>Open a castle layout</h2>
+                <p>
+                  Put your game folder above and press Connect. The page lists the files in <code>Maps</code>, draws a layout,
+                  and shows what the validator finds.
+                </p>
+                <p>For example: <code>C:\Games\CVR</code></p>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <aside className="panel panel--scroll">
+          <div className="section">
+            <div className="section__title">
+              <span>Room</span>
+              {layout && (
+                <button className="btn btn--ghost btn--sm" onClick={revert} disabled={busy || !layout.dirty}>
+                  Reload from disk
+                </button>
+              )}
+            </div>
+
+            {room ? (
+              <>
+                <div className="room-head">
+                  <span className="room-name">{room.name}</span>
+                  <span className="pill" style={{ color: room.hex, borderColor: room.hex }}>
+                    {room.area}
+                  </span>
+                  <span className="pill">{room.type}</span>
+                </div>
+
+                <dl className="kv">
+                  <dt>cell</dt>
+                  <dd>
+                    {room.x}, {room.z}
+                  </dd>
+                  <dt>size</dt>
+                  <dd>
+                    {room.width} × {room.height}
+                  </dd>
+                  <dt>music</dt>
+                  <dd>{room.music}</dd>
+                  <dt>save</dt>
+                  <dd>{room.save ? "yes" : "no"}</dd>
+                </dl>
+
+                <div className="field-row">
+                  <label htmlFor="move-x">x</label>
+                  <input
+                    id="move-x"
+                    type="number"
+                    value={pos.x}
+                    onChange={(event) => setPos({ ...pos, x: Number(event.target.value) })}
+                  />
+                  <label htmlFor="move-z">z</label>
+                  <input
+                    id="move-z"
+                    type="number"
+                    value={pos.z}
+                    onChange={(event) => setPos({ ...pos, z: Number(event.target.value) })}
+                  />
+                  <button className="btn btn--primary btn--sm" onClick={move} disabled={busy}>
+                    Move
+                  </button>
+                </div>
+
+                <div className="field-row">
+                  <button className="btn btn--sm" onClick={() => toggleSave(room)} disabled={busy}>
+                    {room.save ? "Clear save flag" : "Set save flag"}
+                  </button>
+                  <button className="btn btn--danger btn--sm" onClick={() => remove(room)} disabled={busy}>
+                    Remove
+                  </button>
+                </div>
+
+                {room.findings.length > 0 && (
+                  <div className="findings">
+                    {room.findings.map((finding, index) => (
+                      <div className={`finding finding--${finding.level}`} key={`${finding.code}-${index}`}>
+                        <span className="finding__level">{finding.level}</span>
+                        <span className="finding__body">
+                          <span className="finding__code">{finding.code}</span>
+                          <br />
+                          {finding.message}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="note">Select a room on the map, or in the findings list.</div>
+            )}
+          </div>
+
+          <div className="section">
+            <div className="section__title">
+              <span>Findings</span>
+              <CountBadge errors={counts.errors} warnings={counts.warnings} />
+            </div>
+
+            {!layout ? (
+              <div className="note">Open a layout first.</div>
+            ) : layout.findings.length === 0 ? (
+              <div className="note note--ok">No findings. This layout is clean.</div>
+            ) : (
+              <div className="findings">
+                {layout.findings.map((finding, index) => (
+                  <button
+                    key={`${finding.code}-${finding.room}-${index}`}
+                    className={`finding finding--${finding.level}`}
+                    onClick={() => {
+                      if (finding.room) setSelected(finding.room);
+                    }}
+                  >
+                    <span className="finding__level">{finding.level}</span>
+                    <span className="finding__body">
+                      <span className="finding__room">{finding.room || "layout"}</span>{" "}
+                      <span className="finding__code">{finding.code}</span>
+                      <br />
+                      {finding.message}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="section">
+            <div className="section__title">Add a room</div>
+
+            <div className="field-row">
+              <select value={addArea} onChange={(event) => setAddArea(event.target.value)} disabled={!layout || busy}>
+                {(state?.areas ?? []).map((area) => (
+                  <option key={area.code} value={area.code}>
+                    {area.code} {area.shipped ? `· ${area.rooms} rooms` : "· reserved"}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="add-x">x</label>
+              <input
+                id="add-x"
+                type="number"
+                value={addPos.x}
+                onChange={(event) => setAddPos({ ...addPos, x: Number(event.target.value) })}
+              />
+              <label htmlFor="add-z">z</label>
+              <input
+                id="add-z"
+                type="number"
+                value={addPos.z}
+                onChange={(event) => setAddPos({ ...addPos, z: Number(event.target.value) })}
+              />
+            </div>
+
+            <button className="btn btn--sm" onClick={add} disabled={!layout || busy}>
+              Add room
+            </button>
+            <div className="note">The name is the area code and the first free number, as the Map Builder does it.</div>
+          </div>
+
+          <div className="section">
+            <div className="section__title">Write the layout</div>
+
+            <input
+              type="text"
+              value={writePath}
+              spellCheck={false}
+              disabled={!layout || busy}
+              onChange={(event) => setWritePath(event.target.value)}
+            />
+
+            <label className="check">
+              <input type="checkbox" checked={force} onChange={(event) => setForce(event.target.checked)} />
+              Write even when the layout has errors
+            </label>
+
+            <button className="btn btn--primary" onClick={() => void write()} disabled={!layout || busy}>
+              Write .cvr
+            </button>
+
+            {lastWrite && (
+              <div className="note note--ok">
+                {lastWrite.bytes} bytes · sha256 {lastWrite.sha256.slice(0, 16)}…
+                <div className="mono">{lastWrite.path}</div>
+                {lastWrite.backup && <div className="mono">kept {lastWrite.backup.path}</div>}
+                {lastWrite.writtenIntoGameFolder && <div>This file is inside the game's Maps folder.</div>}
+              </div>
+            )}
+
+            <div className="note">Nothing is written until you press this button. An existing file is kept as .bak.</div>
+          </div>
+        </aside>
+      </div>
+
+      <footer className="footer">
+        <span>
+          <strong>{layout?.rooms ?? 0}</strong> rooms
+        </span>
+        <span>
+          <strong>{layout?.saveRooms ?? 0}</strong> save rooms
+        </span>
+        <span className={counts.errors > 0 ? "status status--error" : "status"}>
+          {counts.errors} errors
+        </span>
+        <span className={counts.warnings > 0 ? "status status--error" : "status"}>{counts.warnings} warnings</span>
+        <span className="footer__spacer" />
+        {notice && <span className={notice.kind === "error" ? "status status--error" : "status status--ok"}>{notice.text}</span>}
+        {!notice && <span>127.0.0.1 · local only</span>}
+      </footer>
+    </div>
+  );
+}
+
+function CountBadge({ errors, warnings }: { errors: number; warnings: number }) {
+  if (errors > 0) {
+    return (
+      <span className="badge badge--error">
+        {errors} error{errors === 1 ? "" : "s"}
+      </span>
+    );
+  }
+
+  if (warnings > 0) {
+    return (
+      <span className="badge badge--warning">
+        {warnings} warning{warnings === 1 ? "" : "s"}
+      </span>
+    );
+  }
+
+  return <span className="badge badge--clean">clean</span>;
+}
+
+function Crest() {
+  return (
+    <svg
+      width="26"
+      height="26"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 20V9l3-4v4h3V5l3-2 3 2v4h3V5l3 4v11" />
+      <path d="M10 20v-5h4v5" />
+    </svg>
+  );
+}
+
+function describe(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return error instanceof Error ? error.message : String(error);
+}

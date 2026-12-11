@@ -1,0 +1,53 @@
+/*
+ * One place for the look. Change a value here and the whole page follows.
+ * Dark ink, parchment text and one amber accent, like a map table at night.
+ */
+:root {
+  color-scheme: dark;
+
+  --ink-0: #06070b;
+  --ink-1: #0b0e15;
+  --ink-2: #11151f;
+  --ink-3: #171c28;
+  --ink-4: #1e2433;
+
+  --line: #262d3d;
+  --line-soft: #1b2130;
+
+  --text: #eae7df;
+  --text-dim: #a3a9b9;
+  --text-faint: #6e7589;
+
+  --amber: #e6ad63;
+  --amber-bright: #f3c78f;
+  --amber-soft: rgba(230, 173, 99, 0.12);
+  --amber-line: rgba(230, 173, 99, 0.38);
+
+  --red: #e2707a;
+  --red-soft: rgba(226, 112, 122, 0.12);
+  --green: #7fc39a;
+  --green-soft: rgba(127, 195, 154, 0.12);
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  --shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 8px 20px rgba(0, 0, 0, 0.35);
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 22px;
+  --space-6: 30px;
+
+  --header-h: 66px;
+  --footer-h: 34px;
+  --left-w: 268px;
+  --right-w: 356px;
+}

@@ -12,6 +12,10 @@ dist/
 .vite/
 *.tsbuildinfo
 
+# The built page ships with the CLI, so `cvr serve` needs no Node.
+!ui/dist/
+!ui/dist/**
+
 # Local tool state
 artifacts/
 publish/
