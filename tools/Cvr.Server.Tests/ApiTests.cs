@@ -106,12 +106,36 @@ public sealed class ApiTests : IAsyncLifetime
         await Connect();
         await Post("/api/open", new { name = "MAP_000.cvr" });
 
-        JsonElement state = await Post("/api/move", new { room = "STR_000", x = 4, z = 0 });
+        JsonElement state = await Post("/api/move", new { room = "STR_000", x = 70, z = 40 });
         JsonElement room = Room(state, "STR_000");
 
-        Assert.Equal(4, room.GetProperty("x").GetInt32());
-        Assert.Equal(0, room.GetProperty("z").GetInt32());
+        Assert.Equal(70, room.GetProperty("x").GetInt32());
+        Assert.Equal(40, room.GetProperty("z").GetInt32());
         Assert.True(state.GetProperty("layout").GetProperty("dirty").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_move_onto_a_room_that_is_already_there_is_refused_with_its_name()
+    {
+        await Connect();
+        await Post("/api/open", new { name = "MAP_000.cvr" });
+
+        JsonElement target = Room(await Post("/api/open", new { name = "MAP_000.cvr" }), "DAC_005");
+        int x = target.GetProperty("x").GetInt32();
+        int z = target.GetProperty("z").GetInt32();
+
+        HttpResponseMessage response = await _client.PostAsJsonAsync("/api/move", new { room = "STR_000", x, z });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        JsonElement error = (await Read(response)).GetProperty("error");
+        Assert.Equal("cell_occupied", error.GetProperty("code").GetString());
+        Assert.Contains("DAC_005", error.GetProperty("message").GetString()!, StringComparison.Ordinal);
+
+        // Nothing changed: the room is where it was and the history took no step.
+        JsonElement state = await Read(await _client.GetAsync("/api/state"));
+        Assert.False(state.GetProperty("history").GetProperty("canUndo").GetBoolean());
+        Assert.Equal(0, Room(state, "STR_000").GetProperty("x").GetInt32());
     }
 
     [Fact]
@@ -140,7 +164,7 @@ public sealed class ApiTests : IAsyncLifetime
     {
         await Connect();
         await Post("/api/open", new { name = "MAP_000.cvr" });
-        await Post("/api/move", new { room = "STR_000", x = 6, z = 2 });
+        await Post("/api/move", new { room = "STR_000", x = 71, z = 40 });
 
         string first = Path.Combine(_root, "out", "one.cvr");
         string second = Path.Combine(_root, "out", "two.cvr");

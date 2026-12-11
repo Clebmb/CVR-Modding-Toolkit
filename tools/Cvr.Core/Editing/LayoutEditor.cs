@@ -111,6 +111,33 @@ public static class LayoutEditor
         return new Project(rooms, project.SourceLayout);
     }
 
+    /// <summary>
+    /// The room that already covers the cell this room would take, or null when
+    /// the cell is free. A room keeps its own footprint, so a 2 by 2 room needs
+    /// all four cells free.
+    /// </summary>
+    public static ProjectRoom? Occupant(Project project, string roomName, int x, int z)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentException.ThrowIfNullOrWhiteSpace(roomName);
+
+        ProjectRoom mover = Find(project, roomName);
+        int width = mover.Details?.Width ?? 1;
+        int height = mover.Details?.Height ?? 1;
+
+        foreach (ProjectRoom room in project.Rooms)
+        {
+            if (ReferenceEquals(room, mover) || string.Equals(room.Name.Text, mover.Name.Text, StringComparison.Ordinal)) continue;
+
+            int otherWidth = room.Details?.Width ?? 1;
+            int otherHeight = room.Details?.Height ?? 1;
+
+            if (x < room.X + otherWidth && room.X < x + width && z < room.Z + otherHeight && room.Z < z + height) return room;
+        }
+
+        return null;
+    }
+
     public static ProjectRoom Find(Project project, string roomName)
     {
         ArgumentNullException.ThrowIfNull(project);

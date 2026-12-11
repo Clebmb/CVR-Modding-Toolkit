@@ -162,7 +162,25 @@ public sealed class ServerSession
         return State();
     }
 
-    public object Move(string room, int x, int z) => Edit($"moved {room} to ({x}, {z})", project => LayoutEditor.Move(project, room, x, z));
+    /// <summary>
+    /// Move a room. A cell that another room already covers is refused here, with
+    /// the name of that room, so the page can say why instead of leaving a layout
+    /// with two rooms on one cell.
+    /// </summary>
+    public object Move(string room, int x, int z) => Edit(
+        $"moved {room} to ({x}, {z})",
+        project => LayoutEditor.Move(project, room, x, z),
+        project =>
+        {
+            ProjectRoom? occupant = LayoutEditor.Occupant(project, room, x, z);
+
+            if (occupant is not null)
+            {
+                throw new SessionException(
+                    "cell_occupied",
+                    $"cell ({x}, {z}) is taken by {occupant.Name.Text}; move that room first, or pick a free cell.");
+            }
+        });
 
     public object Add(string area, int x, int z) => Edit($"added a {area} room at ({x}, {z})", project => LayoutEditor.Add(project, area, x, z, _registry, _pool));
 
@@ -447,11 +465,13 @@ public sealed class ServerSession
 
     private LayoutHistory RequireHistory() => _history ?? throw new SessionException("no_layout", "open a layout first.");
 
-    private object Edit(string label, Func<Project, Project> change)
+    private object Edit(string label, Func<Project, Project> change, Action<Project>? check = null)
     {
         lock (_gate)
         {
             LayoutHistory history = RequireHistory();
+
+            check?.Invoke(history.Current);
 
             try
             {
