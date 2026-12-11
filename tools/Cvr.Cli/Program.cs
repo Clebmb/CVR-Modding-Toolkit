@@ -4,6 +4,7 @@ using System.Text.Json;
 using Cvr.Core.Content;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
+using Cvr.Core.Validation;
 
 namespace Cvr.Cli;
 
@@ -46,7 +47,7 @@ internal static class Program
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info, export, import or write");
+            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info, write, export, import or validate");
             return Usage(2);
         }
 
@@ -56,6 +57,7 @@ internal static class Program
             "write" => WriteCommand(args[1..]),
             "export" => ExportCommand(args[1..]),
             "import" => ImportCommand(args[1..]),
+            "validate" => ValidateCommand(args[1..]),
             _ => UnknownLayout(args[0]),
         };
     }
@@ -386,6 +388,117 @@ internal static class Program
         return 0;
     }
 
+    private static int ValidateCommand(string[] args)
+    {
+        bool json = args.Contains("--json", StringComparer.Ordinal);
+        string[] operands = args.Where(argument => !string.Equals(argument, "--json", StringComparison.Ordinal)).ToArray();
+
+        if (operands.Length != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout validate takes one file, a .cvr layout or a .json project.");
+            return Usage(2);
+        }
+
+        string path = operands[0];
+
+        if (!TryLoadData(out AreaRegistry? registry, out RoomPool? pool)) return 1;
+
+        ValidationInput input;
+        string kind;
+
+        try
+        {
+            if (string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase))
+            {
+                input = ValidationInput.FromProject(ProjectJson.Read(path, registry!));
+                kind = "project";
+            }
+            else
+            {
+                input = ValidationInput.FromLayout(CvrLayoutReader.Read(path), pool);
+                kind = "layout";
+            }
+        }
+        catch (LayoutFormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (ProjectFormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such file: {path}");
+            return 1;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such folder: {path}");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot read {path}: access denied");
+            return 1;
+        }
+
+        ValidationReport report = LayoutValidator.Validate(input, registry!, pool);
+
+        if (json)
+        {
+            var payload = new
+            {
+                file = Path.GetFullPath(path),
+                kind,
+                rooms = input.Rooms.Count,
+                errors = report.ErrorCount,
+                warnings = report.WarningCount,
+                clean = report.IsClean,
+                findings = report.Findings.Select(finding => new
+                {
+                    code = finding.Code,
+                    level = finding.IsError ? "error" : "warning",
+                    room = finding.RoomName,
+                    offset = finding.Offset,
+                    message = finding.Message,
+                }),
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return report.HasErrors ? 1 : 0;
+        }
+
+        Console.WriteLine($"file        : {Path.GetFullPath(path)}");
+        Console.WriteLine($"kind        : {kind}");
+        Console.WriteLine($"rooms       : {input.Rooms.Count}");
+        Console.WriteLine($"errors      : {report.ErrorCount}");
+        Console.WriteLine($"warnings    : {report.WarningCount}");
+        Console.WriteLine($"result      : {DescribeResult(report)}");
+
+        foreach (Finding finding in report.Findings)
+        {
+            string level = finding.IsError ? "error  " : "warning";
+            string room = finding.RoomName.Length > 0 ? finding.RoomName : "(no room)";
+            string where = finding.Location.Length > 0 ? " " + finding.Location : string.Empty;
+
+            Console.WriteLine();
+            Console.WriteLine($"{level} {finding.Code,-22} {room}{where}");
+            Console.WriteLine($"        {finding.Message}");
+        }
+
+        return report.HasErrors ? 1 : 0;
+    }
+
+    private static string DescribeResult(ValidationReport report) => report switch
+    {
+        { IsClean: true } => "clean, nothing to report",
+        { HasErrors: true } => $"{report.ErrorCount} error(s), {report.WarningCount} warning(s)",
+        _ => $"{report.WarningCount} warning(s), no errors",
+    };
+
     private static bool TryWrite(Layout layout, string output)
     {
         try
@@ -593,6 +706,7 @@ internal static class Program
               {{ToolName}} layout write <file.cvr> --out <file.cvr> [--json]
               {{ToolName}} layout export <file.cvr> --out <project.json> [--json]
               {{ToolName}} layout import <project.json> --out <file.cvr> [--json]
+              {{ToolName}} layout validate <file.cvr|project.json> [--json]
 
             Commands:
               areas          list the area codes, and say which the game ships
@@ -600,6 +714,7 @@ internal static class Program
               layout write   read a run layout file and write it to the path you name
               layout export  turn a run layout file into a project document
               layout import  turn a project document into a run layout file
+              layout validate  report what is wrong with a layout, without changing it
 
             Options:
               --json         print the result as JSON

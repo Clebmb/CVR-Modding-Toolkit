@@ -1,0 +1,69 @@
+namespace Cvr.Core.Validation;
+
+/// <summary>How bad a finding is.</summary>
+public enum FindingLevel
+{
+    /// <summary>The game would break or lose a room.</summary>
+    Error,
+
+    /// <summary>Odd, but the layout still loads.</summary>
+    Warning,
+}
+
+/// <summary>Stable finding codes. Scripts and tests match on these, not on message text.</summary>
+public static class FindingCodes
+{
+    public const string NameInvalid = "NAME_INVALID";
+    public const string DuplicateName = "DUPLICATE_NAME";
+    public const string DuplicateCell = "DUPLICATE_CELL";
+    public const string RoomOverlap = "ROOM_OVERLAP";
+    public const string DoorNoRoom = "DOOR_NO_ROOM";
+    public const string TooManyDoors = "TOO_MANY_DOORS";
+    public const string StartRoomMissing = "START_ROOM_MISSING";
+
+    public const string AreaReserved = "AREA_RESERVED";
+    public const string AreaRoomCount = "AREA_ROOM_COUNT";
+    public const string NoBaseData = "NO_BASE_DATA";
+    public const string DoorUnmatched = "DOOR_UNMATCHED";
+    public const string DoorOutsideRoom = "DOOR_OUTSIDE_ROOM";
+    public const string TransitionNeighbours = "TRANSITION_NEIGHBOURS";
+    public const string SaveRoomNotNormal = "SAVE_ROOM_NOT_NORMAL";
+    public const string EmptyLayout = "EMPTY_LAYOUT";
+}
+
+/// <summary>One thing the validator found.</summary>
+/// <param name="Code">Stable code, see <see cref="FindingCodes"/>.</param>
+/// <param name="Level">Error or warning.</param>
+/// <param name="RoomName">The room the finding is about, as the file spells it. Empty for a whole-layout finding.</param>
+/// <param name="Offset">Byte offset of the room record when the layout came from a file, otherwise null.</param>
+/// <param name="Message">What is wrong, in words, with the other room named where there is one.</param>
+public sealed record Finding(string Code, FindingLevel Level, string RoomName, int? Offset, string Message)
+{
+    public bool IsError => Level == FindingLevel.Error;
+
+    /// <summary>Where the finding points, for people: <c>offset 1234</c> or nothing.</summary>
+    public string Location => Offset is { } offset ? $"offset {offset}" : string.Empty;
+}
+
+/// <summary>Everything one validation run found. Nothing here changes a file.</summary>
+public sealed class ValidationReport
+{
+    public ValidationReport(IReadOnlyList<Finding> Findings_)
+    {
+        Findings = Findings_;
+    }
+
+    public IReadOnlyList<Finding> Findings { get; }
+
+    public int ErrorCount => Findings.Count(finding => finding.IsError);
+
+    public int WarningCount => Findings.Count - ErrorCount;
+
+    /// <summary>Exit code 1 territory: the game would break.</summary>
+    public bool HasErrors => ErrorCount > 0;
+
+    public bool IsClean => Findings.Count == 0;
+
+    /// <summary>Findings with one code.</summary>
+    public IEnumerable<Finding> WithCode(string code) => Findings.Where(finding => string.Equals(finding.Code, code, StringComparison.Ordinal));
+}
