@@ -69,6 +69,34 @@ public static class LayoutEditor
         return new Project(rooms, project.SourceLayout);
     }
 
+    /// <summary>
+    /// Copy a room: same area and save flag, the next free name in that area, and
+    /// the nearest free cell to the room it copies. The base map fills in the size
+    /// and doors of the new room when it knows that name.
+    /// </summary>
+    public static Project Duplicate(Project project, string roomName, AreaRegistry registry, RoomPool pool)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(pool);
+        ArgumentException.ThrowIfNullOrWhiteSpace(roomName);
+
+        ProjectRoom source = Find(project, roomName);
+
+        int index = FirstFreeIndex(project, source.Name.Area)
+            ?? throw new LayoutEditException($"area {source.Name.Area} has no free index left: 0 to {RoomName.MaxIndex} are all used.");
+
+        RoomName name = RoomName.ForArea(source.Name.Area, index);
+        RoomDetails? details = pool.TryGet(name.Text, out ProjectRoom baseRoom) ? baseRoom.Details : null;
+        var (x, z) = FreeCellNear(project, source, details);
+        var rooms = new List<ProjectRoom>(project.Rooms)
+        {
+            new(name, x, z, source.Save, details),
+        };
+
+        return new Project(rooms, project.SourceLayout);
+    }
+
     /// <summary>Set or clear the save room flag.</summary>
     public static Project SetSave(Project project, string roomName, bool save)
     {
@@ -91,6 +119,64 @@ public static class LayoutEditor
         ProjectRoom? room = project.Rooms.FirstOrDefault(candidate => string.Equals(candidate.Name.Text, roomName, StringComparison.Ordinal));
 
         return room ?? throw new LayoutEditException($"the layout has no room named '{roomName}'.");
+    }
+
+    /// <summary>
+    /// The first cell with room for the copy, looking outward from the room it
+    /// copies: one cell out, then two, and so on. A room keeps its own footprint,
+    /// so a 4 by 3 room needs 12 free cells.
+    /// </summary>
+    private static (int X, int Z) FreeCellNear(Project project, ProjectRoom source, RoomDetails? details)
+    {
+        var taken = new HashSet<(int X, int Z)>();
+
+        foreach (ProjectRoom room in project.Rooms)
+        {
+            int width = room.Details?.Width ?? 1;
+            int height = room.Details?.Height ?? 1;
+
+            for (int x = room.X; x < room.X + width; x++)
+            {
+                for (int z = room.Z; z < room.Z + height; z++)
+                {
+                    taken.Add((x, z));
+                }
+            }
+        }
+
+        int ownWidth = details?.Width ?? 1;
+        int ownHeight = details?.Height ?? 1;
+
+        for (int radius = 1; radius <= 256; radius++)
+        {
+            for (int dz = -radius; dz <= radius; dz++)
+            {
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != radius) continue;
+
+                    int x = source.X + dx;
+                    int z = source.Z + dz;
+                    bool free = true;
+
+                    for (int cx = x; cx < x + ownWidth && free; cx++)
+                    {
+                        for (int cz = z; cz < z + ownHeight; cz++)
+                        {
+                            if (taken.Contains((cx, cz)))
+                            {
+                                free = false;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (free) return (x, z);
+                }
+            }
+        }
+
+        throw new LayoutEditException("the layout is full: there is no free cell next to this room.");
     }
 
     private static int? FirstFreeIndex(Project project, string area)

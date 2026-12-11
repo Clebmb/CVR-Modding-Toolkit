@@ -158,7 +158,7 @@ internal static class Program
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info, write, export, import, validate, move, add, remove or save");
+            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info, write, export, import, validate, diff, move, duplicate, add, remove or save");
             return Usage(2);
         }
 
@@ -169,7 +169,9 @@ internal static class Program
             "export" => ExportCommand(args[1..]),
             "import" => ImportCommand(args[1..]),
             "validate" => ValidateCommand(args[1..]),
+            "diff" => DiffCommand(args[1..]),
             "move" => EditCommand(args[1..], "move"),
+            "duplicate" => EditCommand(args[1..], "duplicate"),
             "add" => EditCommand(args[1..], "add"),
             "remove" => EditCommand(args[1..], "remove"),
             "save" => EditCommand(args[1..], "save"),
@@ -688,6 +690,12 @@ internal static class Program
             return Usage(2);
         }
 
+        if (edit is "duplicate" && room is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout duplicate needs --room <name>.");
+            return Usage(2);
+        }
+
         if (edit is "remove" && room is null)
         {
             Console.Error.WriteLine($"{ToolName}: layout remove needs --room <name>.");
@@ -742,11 +750,12 @@ internal static class Program
 
         try
         {
-            edited = edit switch
-            {
-                "move" => LayoutEditor.Move(project, room!, x, z),
-                "add" => LayoutEditor.Add(project, area!, x, z, registry!, pool!),
-                "remove" => LayoutEditor.Remove(project, room!),
+                            edited = edit switch
+                {
+                    "move" => LayoutEditor.Move(project, room!, x, z),
+                    "duplicate" => LayoutEditor.Duplicate(project, room!, registry!, pool!),
+                    "add" => LayoutEditor.Add(project, area!, x, z, registry!, pool!),
+                    "remove" => LayoutEditor.Remove(project, room!),
                 _ => LayoutEditor.SetSave(project, room!, save!.Value),
             };
         }
@@ -830,6 +839,9 @@ internal static class Program
                 return $"{moved.Name.Text} moved from ({moved.X}, {moved.Z}) to ({x}, {z})";
             case "add":
                 return $"{after.Rooms[^1].Name.Text} added to {area} at ({x}, {z})";
+            case "duplicate":
+                ProjectRoom copy = after.Rooms[^1];
+                return $"{copy.Name.Text} copied from {room} at ({copy.X}, {copy.Z})";
             case "remove":
                 ProjectRoom gone = LayoutEditor.Find(before, room!);
                 return $"{gone.Name.Text} removed from ({gone.X}, {gone.Z})";
@@ -862,6 +874,117 @@ internal static class Program
         return parts.Length == 2
             && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out x)
             && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out z);
+    }
+
+    private static int DiffCommand(string[] args)
+    {
+        bool json = args.Contains("--json", StringComparer.Ordinal);
+        string[] operands = args.Where(argument => !string.Equals(argument, "--json", StringComparison.Ordinal)).ToArray();
+
+        if (operands.Length != 2)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout diff takes two files, a .cvr layout or a .json project, before then after.");
+            return Usage(2);
+        }
+
+        if (!TryLoadData(out AreaRegistry? registry, out RoomPool? pool)) return 1;
+
+        Project before;
+        Project after;
+
+        try
+        {
+            before = ReadProject(operands[0], registry!, pool!);
+            after = ReadProject(operands[1], registry!, pool!);
+        }
+        catch (LayoutFormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (ProjectFormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such file.");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot read a file: access denied");
+            return 1;
+        }
+
+        LayoutDiffResult diff = LayoutDiff.Compare(before, after);
+
+        if (json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                before = Path.GetFullPath(operands[0]),
+                after = Path.GetFullPath(operands[1]),
+                beforeRooms = before.RoomCount,
+                afterRooms = after.RoomCount,
+                total = diff.Total,
+                added = diff.Added,
+                removed = diff.Removed,
+                moved = diff.Moved,
+                changed = diff.Changed,
+                changes = diff.Changes.Select(change => new
+                {
+                    kind = change.Kind.ToString().ToLowerInvariant(),
+                    room = change.Room,
+                    fromX = change.FromX,
+                    fromZ = change.FromZ,
+                    toX = change.ToX,
+                    toZ = change.ToZ,
+                    fields = change.Fields,
+                    text = change.Describe(),
+                }),
+            }, JsonOptions));
+
+            return 0;
+        }
+
+        Console.WriteLine($"before     : {Path.GetFullPath(operands[0])}");
+        Console.WriteLine($"after      : {Path.GetFullPath(operands[1])}");
+        Console.WriteLine($"rooms      : {before.RoomCount} -> {after.RoomCount}");
+        Console.WriteLine($"result     : {DescribeDiff(diff)}");
+
+        foreach (RoomChange change in diff.Changes)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"{change.Kind.ToString().ToLowerInvariant(),-9} {change.Describe()}");
+        }
+
+        return 0;
+    }
+
+    private static Project ReadProject(string path, AreaRegistry registry, RoomPool pool)
+    {
+        if (string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            return ProjectJson.Read(path, registry);
+        }
+
+        return ProjectConverter.FromLayout(CvrLayoutReader.Read(path), registry, pool).Project;
+    }
+
+    private static string DescribeDiff(LayoutDiffResult diff)
+    {
+        if (diff.IsEmpty) return "the two layouts have the same rooms";
+
+        var parts = new List<string>();
+
+        if (diff.Moved > 0) parts.Add($"{diff.Moved} moved");
+        if (diff.Added > 0) parts.Add($"{diff.Added} added");
+        if (diff.Removed > 0) parts.Add($"{diff.Removed} removed");
+        if (diff.Changed > 0) parts.Add($"{diff.Changed} changed");
+
+        return string.Join(", ", parts);
     }
 
     private static int ValidateCommand(string[] args)
