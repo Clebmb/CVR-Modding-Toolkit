@@ -9,10 +9,46 @@ namespace Cvr.Server;
 /// The stamp on one import: where the source was, what it held, which build read
 /// it. A cached copy is trusted only while all of these still match.
 /// </summary>
-public sealed record ImportRecord(string SourcePath, long SourceBytes, string SourceSha256, string ToolkitVersion, string ImportedAt, int Milliseconds);
+public sealed record ImportRecord(string SourcePath, long SourceBytes, string SourceSha256, string ToolkitVersion, string ImportedAt, int Milliseconds, int ReadMilliseconds = 0, int CopyMilliseconds = 0);
 
 /// <summary>How the open layout got here, and whether the copy can still be trusted.</summary>
-public sealed record ImportState(bool FromCache, bool Stale, string? StaleReason, ImportRecord? Record, string CachePath, long CacheBytes, int Milliseconds);
+/// <summary>
+/// How the open layout got here, whether the copy can still be trusted, which
+/// side was used, and why, in one line for the page.
+/// </summary>
+public sealed record ImportState(bool FromCache, bool Stale, string? StaleReason, ImportRecord? Record, string CachePath, long CacheBytes, int Milliseconds, string Decision = "file", string Why = "");
+
+/// <summary>
+/// Which side to read an open from: the layout fresh, or the saved copy. The rule
+/// is the cheaper side, with one exception: a layout at or above
+/// <see cref="LargeLayoutBytes"/> keeps the copy whatever the timings say.
+/// </summary>
+public static class ImportChoice
+{
+    /// <summary>A layout this big keeps its copy, because converting it is the work.</summary>
+    public const long LargeLayoutBytes = 64 * 1024;
+
+    /// <summary>Pick the side, and say why in one line for the page.</summary>
+    public static (bool UseCopy, string Why) Choose(long sourceBytes, int readMilliseconds, int copyMilliseconds)
+    {
+        if (sourceBytes >= LargeLayoutBytes)
+        {
+            return (true, $"the layout is {sourceBytes / 1024.0:0.#} KB, large enough to keep the copy");
+        }
+
+        if (copyMilliseconds > 0 && readMilliseconds > 0 && copyMilliseconds <= readMilliseconds)
+        {
+            return (true, "the copy is the faster side on this machine");
+        }
+
+        if (copyMilliseconds > 0 && readMilliseconds > 0)
+        {
+            return (false, $"the copy is slower here ({copyMilliseconds} ms against {readMilliseconds} ms), so the file was read");
+        }
+
+        return (false, "the copy has no timings yet, so the file was read");
+    }
+}
 
 /// <summary>One cached import: the stamp and the project document it produced.</summary>
 public sealed record CachedImport(ImportRecord Record, string ProjectJson, string Path, long Bytes);
@@ -71,7 +107,9 @@ public sealed class ImportCache
                 record.GetProperty("sourceSha256").GetString() ?? string.Empty,
                 record.GetProperty("toolkitVersion").GetString() ?? string.Empty,
                 record.GetProperty("importedAt").GetString() ?? string.Empty,
-                record.GetProperty("milliseconds").GetInt32());
+                record.GetProperty("milliseconds").GetInt32(),
+                Optional(record, "readMilliseconds"),
+                Optional(record, "copyMilliseconds"));
 
             return new CachedImport(stamp, project.GetRawText(), path, new FileInfo(path).Length);
         }
@@ -106,6 +144,8 @@ public sealed class ImportCache
             writer.WriteString("toolkitVersion", record.ToolkitVersion);
             writer.WriteString("importedAt", record.ImportedAt);
             writer.WriteNumber("milliseconds", record.Milliseconds);
+            writer.WriteNumber("readMilliseconds", record.ReadMilliseconds);
+            writer.WriteNumber("copyMilliseconds", record.CopyMilliseconds);
             writer.WriteEndObject();
             writer.WritePropertyName("project");
             writer.WriteRawValue(projectJson, skipInputValidation: false);
@@ -118,6 +158,9 @@ public sealed class ImportCache
         File.WriteAllText(temporary, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         File.Move(temporary, path, overwrite: true);
     }
+
+    private static int Optional(JsonElement record, string name) =>
+        record.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number ? value.GetInt32() : 0;
 
     /// <summary>The SHA-256 of a file's bytes, as the stamp holds it.</summary>
     public static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();

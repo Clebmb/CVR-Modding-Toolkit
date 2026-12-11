@@ -158,6 +158,22 @@ test("the keyboard moves a room by one cell and takes it back", async ({ page })
   await expect(page.locator("#move-x")).toHaveValue(String(beforeX));
 });
 
+test("a room package lists its actors, or says why it cannot", async ({ page }) => {
+  await page.locator('[data-room="MET_001"]').click();
+  await expect(page.locator(".section__title", { hasText: "Room package" })).toBeVisible();
+
+  await page.getByRole("button", { name: "List actors" }).click();
+
+  await expect(page.locator(".footer")).toContainText("no room package at");
+});
+
+test("the import line says which side was read and why", async ({ page }) => {
+  const importPanel = page.locator("[data-import]");
+
+  await expect(importPanel).toContainText(/Read from the (saved copy|file) in \d+ ms/);
+  await expect(importPanel).toContainText(/copy|read|timings/);
+});
+
 test("everything the page keeps survives a reload", async ({ page }) => {
   const before = await rooms(page);
 

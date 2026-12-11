@@ -90,18 +90,25 @@ public class PersistenceTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "cvr-p11-" + Guid.NewGuid().ToString("n"));
 
     [Fact]
-    public async Task A_layout_is_read_once_and_the_next_open_uses_the_saved_copy()
+    public async Task A_layout_is_read_once_and_the_next_open_takes_the_cheaper_side()
     {
         await using var world = new World(_root);
         await world.Connect();
 
         JsonElement first = await world.Post("/api/open", new { name = "MAP_000.cvr" });
         JsonElement import = first.GetProperty("layout").GetProperty("import");
+        JsonElement record = import.GetProperty("record");
 
         Assert.False(import.GetProperty("fromCache").GetBoolean());
         Assert.False(import.GetProperty("stale").GetBoolean());
-        Assert.Equal(64, import.GetProperty("record").GetProperty("sourceSha256").GetString()!.Length);
-        Assert.Equal(2040, import.GetProperty("record").GetProperty("sourceBytes").GetInt64());
+        Assert.Equal(64, record.GetProperty("sourceSha256").GetString()!.Length);
+        Assert.Equal(2040, record.GetProperty("sourceBytes").GetInt64());
+
+        // Both sides were measured at import, so a later open can choose between them.
+        int readMs = record.GetProperty("readMilliseconds").GetInt32();
+        int copyMs = record.GetProperty("copyMilliseconds").GetInt32();
+        Assert.True(readMs > 0);
+        Assert.True(copyMs > 0);
 
         string cachePath = import.GetProperty("cachePath").GetString()!;
         Assert.True(File.Exists(cachePath));
@@ -109,12 +116,50 @@ public class PersistenceTests : IDisposable
         Assert.True(import.GetProperty("cacheBytes").GetInt64() > 0);
 
         JsonElement second = await world.Post("/api/open", new { name = "MAP_000.cvr" });
-        JsonElement reimport = second.GetProperty("layout").GetProperty("import");
+        JsonElement next = second.GetProperty("layout").GetProperty("import");
 
-        Assert.True(reimport.GetProperty("fromCache").GetBoolean());
-        Assert.False(reimport.GetProperty("stale").GetBoolean());
-        Assert.Equal(import.GetProperty("record").GetProperty("sourceSha256").GetString(), reimport.GetProperty("record").GetProperty("sourceSha256").GetString());
+        // The open matches the rule the stamp's own numbers give.
+        bool cheaperIsCopy = copyMs <= readMs;
+        Assert.Equal(cheaperIsCopy, next.GetProperty("fromCache").GetBoolean());
+        Assert.Equal(cheaperIsCopy ? "copy" : "file", next.GetProperty("decision").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(next.GetProperty("why").GetString()));
+        Assert.False(next.GetProperty("stale").GetBoolean());
         Assert.Equal(118, second.GetProperty("layout").GetProperty("rooms").GetInt32());
+    }
+
+    [Fact]
+    public void The_import_rule_picks_the_cheaper_side_and_keeps_a_large_copy()
+    {
+        Assert.Equal((true, "the copy is the faster side on this machine"), ImportChoice.Choose(2040, 12, 4));
+        Assert.False(ImportChoice.Choose(2040, 4, 12).UseCopy);
+        Assert.Contains("the copy is slower here (12 ms against 4 ms)", ImportChoice.Choose(2040, 4, 12).Why, StringComparison.Ordinal);
+        Assert.False(ImportChoice.Choose(2040, 0, 0).UseCopy);
+        Assert.Contains("no timings", ImportChoice.Choose(2040, 0, 0).Why, StringComparison.Ordinal);
+        Assert.True(ImportChoice.Choose(ImportChoice.LargeLayoutBytes, 4, 999).UseCopy);
+        Assert.Contains("large enough to keep the copy", ImportChoice.Choose(ImportChoice.LargeLayoutBytes, 4, 999).Why, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Room_actors_without_a_game_folder_is_a_typed_400()
+    {
+        await using var world = new World(_root);
+
+        HttpResponseMessage response = await world.Client.PostAsJsonAsync("/api/room/actors", new { room = "DAC_000" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("no_game", (await World.Read(response)).GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Room_actors_for_a_missing_package_is_a_typed_404()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+
+        HttpResponseMessage response = await world.Client.PostAsJsonAsync("/api/room/actors", new { room = "DAC_000" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("room_package_missing", (await World.Read(response)).GetProperty("error").GetProperty("code").GetString());
     }
 
     [Fact]

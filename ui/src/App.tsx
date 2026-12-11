@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
 import { shortcutFor } from "./keyboard";
 import { MapView } from "./MapView";
-import type { AppState, DiffResult, MapSummary, Room, WriteResult } from "./types";
+import type { AppState, DiffResult, MapSummary, Room, RoomActorsResult, RoomCheckResult, WriteResult } from "./types";
 
 type Notice = { kind: "ok" | "error" | "info"; text: string };
 
@@ -20,6 +20,8 @@ export function App() {
   const [addArea, setAddArea] = useState("DAC");
   const [addPos, setAddPos] = useState({ x: 0, z: 0 });
   const [diff, setDiff] = useState<DiffResult | null>(null);
+  const [actors, setActors] = useState<RoomActorsResult | null>(null);
+  const [roomCheck, setRoomCheck] = useState<RoomCheckResult | null>(null);
 
   const layout = state?.layout ?? null;
   const history = state?.history ?? null;
@@ -61,6 +63,12 @@ export function App() {
   useEffect(() => {
     if (room) setPos({ x: room.x, z: room.z });
   }, [room?.name, room?.x, room?.z]);
+
+  // A different room means the package answers from the last one are stale.
+  useEffect(() => {
+    setActors(null);
+    setRoomCheck(null);
+  }, [room?.name]);
 
   // The selection and the write path belong to the person, so they outlive a reload.
   useEffect(() => {
@@ -223,6 +231,41 @@ export function App() {
 
   function reimport() {
     void run(() => api.reimport(), "The layout was read again and a new import was saved");
+  }
+
+  async function listActors(target: Room) {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.roomActors(target.name);
+      setActors(result);
+      setNotice({ kind: "ok", text: `${result.actors.length} actors in ${target.name}` });
+    } catch (error) {
+      setActors(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkRoom(target: Room) {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.roomCheck(target.name);
+      setRoomCheck(result);
+      setNotice({
+        kind: result.sameBytes ? "ok" : "error",
+        text: result.sameBytes ? "The written copy is the same bytes" : "The written copy differs from the original",
+      });
+    } catch (error) {
+      setRoomCheck(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function compare() {
@@ -514,6 +557,55 @@ export function App() {
             )}
           </div>
 
+          {room && (
+            <div className="section">
+              <div className="section__title">
+                <span>Room package</span>
+                <span className="mono">{room.name}.umap</span>
+              </div>
+
+              <div className="field-row">
+                <button className="btn btn--sm" onClick={() => void listActors(room)} disabled={busy}>
+                  List actors
+                </button>
+                <button className="btn btn--sm" onClick={() => void checkRoom(room)} disabled={busy}>
+                  Check write
+                </button>
+              </div>
+
+              {actors && (
+                <div className="note" data-actors={String(actors.actors.length)}>
+                  <div>
+                    {actors.actors.length} actors in {actors.bytes} bytes, read in {actors.milliseconds} ms
+                  </div>
+                  <div className="mono" style={{ whiteSpace: "pre-wrap" }}>
+                    {actors.kinds.map((kind) => `${kind.kind} ${kind.count}`).join(" · ")}
+                  </div>
+                  <div className="mono" style={{ whiteSpace: "pre-wrap" }}>
+                    {actors.actors
+                      .slice(0, 12)
+                      .map((actor) => `${actor.class} ${actor.name} at (${Math.round(actor.x)}, ${Math.round(actor.y)}, ${Math.round(actor.z)})`)
+                      .join("\n")}
+                  </div>
+                </div>
+              )}
+
+              {roomCheck && (
+                <div className="note" data-check={roomCheck.sameBytes ? "same" : "different"}>
+                  <div>
+                    {roomCheck.sameBytes ? "Every byte survived" : "The bytes changed"} ·{" "}
+                    {roomCheck.sameActors ? "same actors" : "actors changed"} · {roomCheck.actors} actors
+                  </div>
+                  <div className="mono">
+                    read {roomCheck.readMilliseconds} ms, write {roomCheck.writeMilliseconds} ms · copy {roomCheck.copy}
+                  </div>
+                </div>
+              )}
+
+              <div className="note">Reads the room map with the package reader. It only ever writes a copy, never the room.</div>
+            </div>
+          )}
+
           {diff && (
             <div className="section">
               <div className="section__title">
@@ -667,6 +759,7 @@ export function App() {
                 <div>
                   {layout.import.fromCache ? "Read from the saved copy" : "Read from the file"} in {layout.import.milliseconds} ms
                 </div>
+                {layout.import.why && <div>{layout.import.why}</div>}
                 {layout.import.record && (
                   <div className="mono">
                     {fileName(layout.import.record.sourcePath)} · {layout.import.record.sourceBytes} B · sha256{" "}

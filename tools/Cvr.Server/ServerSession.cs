@@ -3,6 +3,7 @@ using Cvr.Core.Content;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
+using Cvr.Core.Rooms;
 using Cvr.Core.Validation;
 
 namespace Cvr.Server;
@@ -199,15 +200,25 @@ public sealed class ServerSession
         ImportState import;
         Project project;
 
-        if (cached is not null && cached.Record.SourceSha256 == sha && cached.Record.SourceBytes == bytes.Length && cached.Record.ToolkitVersion == version)
+        bool trusted = cached is not null
+            && cached.Record.SourceSha256 == sha
+            && cached.Record.SourceBytes == bytes.Length
+            && cached.Record.ToolkitVersion == version;
+
+        // Take the cheaper side, which the rule decides from the size and the times
+        // measured at import.
+        (bool useCopy, string why) = ImportChoice.Choose(bytes.Length, cached?.Record.ReadMilliseconds ?? 0, cached?.Record.CopyMilliseconds ?? 0);
+
+        if (trusted && useCopy)
         {
-            project = ImportCache.ReadProject(cached, _registry);
+            project = ImportCache.ReadProject(cached!, _registry);
             watch.Stop();
-            import = new ImportState(true, false, null, cached.Record, cached.Path, cached.Bytes, (int)watch.ElapsedMilliseconds);
+
+            import = new ImportState(true, false, null, cached!.Record, cached.Path, cached.Bytes, (int)watch.ElapsedMilliseconds, "copy", why);
         }
         else
         {
-            string? stale = cached is null
+            string? stale = trusted || cached is null
                 ? null
                 : cached.Record.SourceSha256 != sha || cached.Record.SourceBytes != bytes.Length
                     ? "the source file changed since the import"
@@ -224,15 +235,25 @@ public sealed class ServerSession
             project = conversion.Project;
             watch.Stop();
 
-            var record = new ImportRecord(path, bytes.Length, sha, version, DateTimeOffset.UtcNow.ToString("o"), (int)watch.ElapsedMilliseconds);
+            int readMs = (int)watch.ElapsedMilliseconds;
+            string projectJson = ProjectJson.Write(project);
             string cachePath = _imports?.PathFor(folder, name) ?? string.Empty;
             long cacheBytes = 0;
+            int copyMs = 0;
 
             try
             {
                 if (_imports is not null)
                 {
-                    _imports.Write(folder, name, record, ProjectJson.Write(project));
+                    // Measure the copy once, so later opens can choose the cheaper side.
+                    var copyWatch = Stopwatch.StartNew();
+                    _ = ProjectJson.ReadText(projectJson, _registry, "probe");
+                    copyWatch.Stop();
+                    copyMs = (int)copyWatch.ElapsedMilliseconds;
+
+                    var record = new ImportRecord(path, bytes.Length, sha, version, DateTimeOffset.UtcNow.ToString("o"), readMs, readMs, copyMs);
+
+                    _imports.Write(folder, name, record, projectJson);
                     cacheBytes = File.Exists(cachePath) ? new FileInfo(cachePath).Length : 0;
                 }
             }
@@ -241,7 +262,15 @@ public sealed class ServerSession
                 _workspaceError = $"the import could not be saved: {error.Message}";
             }
 
-            import = new ImportState(false, stale is not null, stale, record, cachePath, cacheBytes, (int)watch.ElapsedMilliseconds);
+            var stamp = new ImportRecord(path, bytes.Length, sha, version, DateTimeOffset.UtcNow.ToString("o"), readMs, readMs, copyMs);
+            // Say why this open read the file, using the numbers the decision used.
+            string reason = trusted
+                ? $"the copy is slower here ({cached!.Record.CopyMilliseconds} ms against {cached.Record.ReadMilliseconds} ms), so the file was read"
+                : copyMs > 0
+                    ? $"first read of this layout took {readMs} ms; the saved copy takes {copyMs} ms"
+                    : "there was no usable copy yet, so the file was read";
+
+            import = new ImportState(false, stale is not null, stale, stamp, cachePath, cacheBytes, readMs, "file", reason);
         }
 
         lock (_gate)
@@ -708,6 +737,72 @@ public sealed class ServerSession
         offset = finding.Offset,
         message = finding.Message,
     };
+
+    /// <summary>List every actor in one room map, with its class and place.</summary>
+    public object RoomActors(string room)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(room);
+
+        string path = RoomPackage.PathOf(GameFolder ?? throw new SessionException("no_game", "connect a game folder first."), room);
+
+        try
+        {
+            RoomActorReport report = RoomPackage.Read(room, path);
+
+            return new
+            {
+                room = report.Room,
+                path = report.Path,
+                bytes = report.Bytes,
+                actors = report.Actors,
+                kinds = report.Kinds.Select(kind => new { kind = kind.Kind, count = kind.Count }),
+                milliseconds = report.Milliseconds,
+            };
+        }
+        catch (FileNotFoundException error)
+        {
+            throw new SessionException("room_package_missing", error.Message, 404);
+        }
+        catch (ArgumentException error)
+        {
+            throw new SessionException("bad_room_name", error.Message);
+        }
+    }
+
+    /// <summary>Write one room map out again and say whether every byte survived.</summary>
+    public object RoomCheck(string room)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(room);
+
+        string path = RoomPackage.PathOf(GameFolder ?? throw new SessionException("no_game", "connect a game folder first."), room);
+        string copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cvr-room-check", room + ".umap");
+
+        try
+        {
+            WriteCheck check = RoomPackage.Check(room, path, copy);
+
+            return new
+            {
+                room,
+                path = check.Path,
+                copy = check.CopyPath,
+                bytes = check.Bytes,
+                sameBytes = check.SameBytes,
+                sameActors = check.SameActors,
+                actors = check.Actors,
+                readMilliseconds = check.ReadMilliseconds,
+                writeMilliseconds = check.WriteMilliseconds,
+            };
+        }
+        catch (FileNotFoundException error)
+        {
+            throw new SessionException("room_package_missing", error.Message, 404);
+        }
+        catch (ArgumentException error)
+        {
+            throw new SessionException("bad_room_name", error.Message);
+        }
+    }
 
     private string MapsFolder()
     {

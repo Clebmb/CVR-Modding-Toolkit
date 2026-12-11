@@ -37,6 +37,40 @@ export type ImportState = {
   cachePath: string;
   cacheBytes: number;
   milliseconds: number;
+  decision: "file" | "copy";
+  why: string;
+};
+
+export type RoomActorInfo = {
+  name: string;
+  class: string;
+  x: number;
+  y: number;
+  z: number;
+  pitch: number;
+  yaw: number;
+  roll: number;
+};
+
+export type RoomActorsResult = {
+  room: string;
+  path: string;
+  bytes: number;
+  actors: RoomActorInfo[];
+  kinds: { kind: string; count: number }[];
+  milliseconds: number;
+};
+
+export type RoomCheckResult = {
+  room: string;
+  path: string;
+  copy: string;
+  bytes: number;
+  sameBytes: boolean;
+  sameActors: boolean;
+  actors: number;
+  readMilliseconds: number;
+  writeMilliseconds: number;
 };
 
 export type WorkspaceInfo = {
