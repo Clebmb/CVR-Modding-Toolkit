@@ -6,15 +6,17 @@ One set of tools, three ways in: a browser UI for people, a command line for
 scripts, and an MCP server for agents. All of them call the same commands, so
 they validate the same way and produce the same files.
 
-The plan is in [docs/ROADMAP.md](docs/ROADMAP.md).
+The plan is in [docs/ROADMAP.md](docs/ROADMAP.md). The file format is written
+down in [docs/FORMATS.md](docs/FORMATS.md).
 
 ## What it does today
 
-Phase 1: read a run layout file and print the rooms in it.
+Read a run layout file, print its rooms, and write it back.
 
 ```
 cvr layout info "C:/Games/CVR/Maps/MAP_000.cvr"
 cvr layout info "C:/Games/CVR/Maps/MAP_000.cvr" --json
+cvr layout write "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.cvr"
 ```
 
 ```
@@ -24,14 +26,24 @@ areas      : MET 49, UMZ 32, DAC 27, Transition 6, END 3, STR 1
 first room : STR_000 at (0, 0)
 ```
 
+`layout write` reads the input and writes the path you name. It has no default
+output, so it never changes a file in a game folder unless you name that file.
+Writing a shipped layout back out gives the same bytes:
+
+```
+sha256 in  : 8d5edc7ad567129852beb095f745bb485554c8657f2fabe00296bf982d337815
+sha256 out : 8d5edc7ad567129852beb095f745bb485554c8657f2fabe00296bf982d337815
+identical  : yes
+```
+
 ## What it will do
 
-- Move rooms in the castle layout, add and remove them, and write the `.cvr`
-  file back, byte for byte where nothing changed.
+- Move rooms in the castle layout, add and remove them, with undo and a diff
+  before a file changes.
 - Check a layout before it is written: rooms on top of each other, doors with no
   partner, rooms the game does not have.
 - Add sprites, enemies, items, audio and text through the same commands.
-- Undo anything, and show the diff before a file changes.
+- Show all of it in a browser UI, and serve the same commands over MCP.
 
 ## How it is put together
 

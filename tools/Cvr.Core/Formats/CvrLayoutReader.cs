@@ -57,7 +57,15 @@ public static class CvrLayoutReader
                     $"'{sourceName}' is cut short at offset {recordStart}: the record there needs {recordLength} bytes and only {bytes.Length - recordStart} are left.");
             }
 
-            string name = Encoding.ASCII.GetString(bytes.Slice(offset + 1, nameLength));
+            ReadOnlySpan<byte> nameBytes = bytes.Slice(offset + 1, nameLength);
+            int nonAscii = nameBytes.IndexOfAnyInRange((byte)0x80, (byte)0xFF);
+            if (nonAscii >= 0)
+            {
+                throw new LayoutFormatException(offset + 1 + nonAscii,
+                    $"'{sourceName}' has a byte outside ASCII in a room name at offset {offset + 1 + nonAscii}: the format holds ASCII names only.");
+            }
+
+            string name = Encoding.ASCII.GetString(nameBytes);
             offset += 1 + nameLength;
 
             int x = BinaryPrimitives.ReadInt32BigEndian(bytes[offset..]);

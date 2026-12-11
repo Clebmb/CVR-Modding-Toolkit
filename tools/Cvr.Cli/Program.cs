@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
@@ -41,18 +42,22 @@ internal static class Program
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info");
+            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info or write");
             return Usage(2);
         }
 
-        if (!string.Equals(args[0], "info", StringComparison.Ordinal))
+        return args[0] switch
         {
-            Console.Error.WriteLine($"{ToolName}: unknown layout subcommand '{args[0]}'. Use: layout info <file.cvr>");
-            return 2;
-        }
+            "info" => InfoCommand(args[1..]),
+            "write" => WriteCommand(args[1..]),
+            _ => UnknownLayout(args[0]),
+        };
+    }
 
+    private static int InfoCommand(string[] args)
+    {
         bool json = args.Contains("--json", StringComparer.Ordinal);
-        string[] operands = args[1..].Where(argument => !string.Equals(argument, "--json", StringComparison.Ordinal)).ToArray();
+        string[] operands = args.Where(argument => !string.Equals(argument, "--json", StringComparison.Ordinal)).ToArray();
 
         if (operands.Length != 1)
         {
@@ -89,6 +94,132 @@ internal static class Program
             Console.Error.WriteLine($"{ToolName}: cannot read {path}: access denied");
             return 1;
         }
+    }
+
+    private static int WriteCommand(string[] args)
+    {
+        string? input = null;
+        string? output = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "--out":
+                    if (index + 1 >= args.Length)
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --out needs a path.");
+                        return Usage(2);
+                    }
+
+                    output = args[++index];
+                    break;
+                default:
+                    if (input is not null)
+                    {
+                        Console.Error.WriteLine($"{ToolName}: layout write takes one input file.");
+                        return Usage(2);
+                    }
+
+                    input = args[index];
+                    break;
+            }
+        }
+
+        if (input is null || output is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout write needs an input file and --out <path>. Nothing is written without --out.");
+            return Usage(2);
+        }
+
+        byte[] source;
+        Layout layout;
+
+        try
+        {
+            source = File.ReadAllBytes(input);
+            layout = CvrLayoutReader.Read(source, input);
+        }
+        catch (LayoutFormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such file: {input}");
+            return 1;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such folder: {input}");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot read {input}: access denied");
+            return 1;
+        }
+
+        try
+        {
+            CvrLayoutWriter.Write(layout, output);
+        }
+        catch (LayoutWriteException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such folder: {output}");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot write {output}: access denied");
+            return 1;
+        }
+        catch (IOException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot write {output}: {error.Message}");
+            return 1;
+        }
+
+        byte[] written = File.ReadAllBytes(output);
+        string sourceHash = Hash(source);
+        string writtenHash = Hash(written);
+        bool identical = source.AsSpan().SequenceEqual(written);
+
+        if (json)
+        {
+            var payload = new
+            {
+                input = Path.GetFullPath(input),
+                output = Path.GetFullPath(output),
+                rooms = layout.RoomCount,
+                bytes = written.Length,
+                sha256Input = sourceHash,
+                sha256Output = writtenHash,
+                identical,
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"input      : {Path.GetFullPath(input)}");
+        Console.WriteLine($"output     : {Path.GetFullPath(output)}");
+        Console.WriteLine($"rooms      : {layout.RoomCount}");
+        Console.WriteLine($"bytes      : {written.Length}");
+        Console.WriteLine($"sha256 in  : {sourceHash}");
+        Console.WriteLine($"sha256 out : {writtenHash}");
+        Console.WriteLine($"identical  : {(identical ? "yes" : "no")}");
+        return 0;
     }
 
     private static void PrintText(Layout layout)
@@ -133,6 +264,8 @@ internal static class Program
         Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
     }
 
+    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
     private static string Place(Room? room) => room is null ? "none" : $"{room.Name} at ({room.X}, {room.Z}){(room.SaveRoom ? ", save room" : string.Empty)}";
 
     private static object? Describe(Room? room) => room is null
@@ -145,6 +278,12 @@ internal static class Program
         return Usage(2);
     }
 
+    private static int UnknownLayout(string subcommand)
+    {
+        Console.Error.WriteLine($"{ToolName}: unknown layout subcommand '{subcommand}'. Use: layout info, layout write");
+        return Usage(2);
+    }
+
     private static int Usage(int exitCode)
     {
         TextWriter writer = exitCode == 0 ? Console.Out : Console.Error;
@@ -154,12 +293,15 @@ internal static class Program
             Usage:
               {{ToolName}} --version
               {{ToolName}} layout info <file.cvr> [--json]
+              {{ToolName}} layout write <file.cvr> --out <file.cvr> [--json]
 
             Commands:
-              layout info   read a run layout file and print its rooms
+              layout info    read a run layout file and print its rooms
+              layout write   read a run layout file and write it to the path you name
 
             Options:
-              --json        print the layout as JSON
+              --json         print the result as JSON
+              --out <path>   where to write; layout write has no default and writes nothing without it
             """);
         return exitCode;
     }

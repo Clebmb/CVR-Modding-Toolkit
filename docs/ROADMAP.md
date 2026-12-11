@@ -382,7 +382,7 @@ else breaks.
 | Graph views | React Flow | Randomizer and door graphs later, without new plumbing. |
 | State | TanStack Query + Zustand | Server state from the API; local view state only. |
 | Engine bridge | C++ editor plugin `CVRModBridge`, JSON-RPC over a local socket | Uses UE's own asset and PaperZD APIs, so mods cannot corrupt packages. |
-| Tests | xUnit + FluentAssertions, `WebApplicationFactory`, Vitest, Playwright (UI smoke only) | Fast core tests, contract tests on the API, few end-to-end tests. |
+| Tests | xUnit, `WebApplicationFactory`, Vitest, Playwright (UI smoke only). No FluentAssertions: its version 8 is not free for commercial use, and plain assertions are enough here. | Fast core tests, contract tests on the API, few end-to-end tests. |
 
 Why not the alternatives:
 
@@ -421,7 +421,7 @@ ui/                    React app
   src/tokens.css       colours, spacing, type scale - the only style source
 docs/
   ROADMAP.md           this file
-  FORMATS.md           every format, with byte layouts (written in phase 2)
+  FORMATS.md           every format, with byte layouts
   AGENTS.md            how an agent drives the framework (phase 10)
   RUNNING.md           how to build and run the game with mods (phase 6)
   DECISIONS.md         owner decisions, recorded as they are made
