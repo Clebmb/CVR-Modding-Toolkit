@@ -34,6 +34,7 @@ internal static class Program
             "areas" => AreasCommand(args[1..]),
             "index" => IndexCommand(args[1..]),
             "serve" => ServeCommand(args[1..]),
+            "mcp" => McpCommand(args[1..]),
             _ => Unknown(args[0]),
         };
     }
@@ -47,6 +48,45 @@ internal static class Program
         int build = text.IndexOf('+', StringComparison.Ordinal);
         Console.WriteLine($"{ToolName} {(build < 0 ? text : text[..build])}");
         return 0;
+    }
+
+    /// <summary>
+    /// The MCP server. Without a flag it speaks JSON-RPC on standard input and
+    /// output, which is how an agent starts it as a child process. With --http it
+    /// listens on 127.0.0.1 at /mcp instead.
+    /// </summary>
+    private static int McpCommand(string[] args)
+    {
+        int port = 1748;
+        bool http = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--stdio":
+                    http = false;
+                    break;
+                case "--http":
+                    http = true;
+                    break;
+                case "--port":
+                    if (!TryValue(args, ref index, "--port", out string? number) || !int.TryParse(number, NumberStyles.Integer, CultureInfo.InvariantCulture, out port))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --port needs a number, for example 1748.");
+                        return Usage(2);
+                    }
+
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown mcp option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        return http
+            ? Cvr.Mcp.McpHost.RunHttpAsync(port).GetAwaiter().GetResult()
+            : Cvr.Mcp.McpHost.RunStdioAsync(args).GetAwaiter().GetResult();
     }
 
     private static int ServeCommand(string[] args)

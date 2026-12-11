@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Cvr.Core/Cvr.Core.csproj" />
+    <ProjectReference Include="../Cvr.Mcp/Cvr.Mcp.csproj" />
     <ProjectReference Include="../Cvr.Server/Cvr.Server.csproj" />
   </ItemGroup>
 

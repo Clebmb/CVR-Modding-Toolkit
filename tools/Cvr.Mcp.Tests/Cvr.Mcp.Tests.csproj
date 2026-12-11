@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Cvr.Mcp.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Cvr.Mcp/Cvr.Mcp.csproj" />
+    <ProjectReference Include="../Cvr.Core/Cvr.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../data/*.json" CopyToOutputDirectory="PreserveNewest" Link="data/%(Filename)%(Extension)" />
+    <None Include="../fixtures/*.cvr" CopyToOutputDirectory="PreserveNewest" Link="fixtures/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

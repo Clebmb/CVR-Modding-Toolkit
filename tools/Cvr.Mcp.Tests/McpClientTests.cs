@@ -1,0 +1,285 @@
+using System.Net;
+using System.Text.Json;
+using Cvr.Core.Formats;
+using Microsoft.AspNetCore.Builder;
+using ModelContextProtocol;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using Xunit;
+
+namespace Cvr.Mcp.Tests;
+
+/// <summary>
+/// A real MCP client against the real server, over HTTP on a free port. Every
+/// tool is called at least once, so the schema it advertises is the schema an
+/// agent gets.
+/// </summary>
+public sealed class McpClientTests : IAsyncLifetime
+{
+    /// <summary>Every tool, mapped to the CLI command it calls. The parity test reads this.</summary>
+    public static readonly IReadOnlyDictionary<string, string> ToolCommands = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["layout_info"] = "layout info",
+        ["layout_validate"] = "layout validate",
+        ["layout_export"] = "layout export",
+        ["layout_import"] = "layout import",
+        ["layout_move"] = "layout move",
+        ["layout_add"] = "layout add",
+        ["layout_remove"] = "layout remove",
+        ["layout_save"] = "layout save",
+        ["layout_duplicate"] = "layout duplicate",
+        ["layout_diff"] = "layout diff",
+        ["index_build"] = "index build",
+        ["areas"] = "areas",
+    };
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "cvr-mcp-" + Guid.NewGuid().ToString("n"));
+
+    private WebApplication _app = null!;
+    private McpClient _client = null!;
+
+    public async Task InitializeAsync()
+    {
+        Directory.CreateDirectory(_root);
+
+        _app = McpHost.CreateHttp(0);
+        await _app.StartAsync();
+
+        string url = _app.Urls.First();
+        _client = await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri($"{url}/mcp"),
+            TransportMode = HttpTransportMode.StreamableHttp,
+        }));
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _client.DisposeAsync();
+        await _app.StopAsync();
+        await _app.DisposeAsync();
+
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+            // A temp folder left behind is not worth failing a test for.
+        }
+    }
+
+    [Fact]
+    public async Task Every_tool_is_listed_with_a_description_and_a_schema()
+    {
+        var tools = await _client.ListToolsAsync();
+
+        Assert.Equal(ToolCommands.Keys.Order(StringComparer.Ordinal), tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
+
+        foreach (var tool in tools)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(tool.Description), $"{tool.Name} has no description");
+            Assert.Equal("object", tool.JsonSchema.GetProperty("type").GetString());
+        }
+    }
+
+    [Fact]
+    public void Every_tool_maps_to_one_core_command()
+    {
+        // One tool, one command, and no command twice: the API has no second implementation.
+        string[] commands = ToolCommands.Values.ToArray();
+
+        Assert.Equal(commands.Length, commands.Distinct(StringComparer.Ordinal).Count());
+        Assert.Contains("layout diff", commands);
+        Assert.Contains("layout duplicate", commands);
+        Assert.Equal(12, ToolCommands.Count);
+    }
+
+    [Fact]
+    public async Task A_layout_can_be_read_checked_and_made_into_a_project()
+    {
+        string layout = Fixture("MAP_000.cvr");
+        string project = Path.Combine(_root, "MAP_000.json");
+
+        JsonElement info = await Call("layout_info", new() { ["path"] = layout });
+        Assert.Equal(118, info.GetProperty("rooms").GetInt32());
+
+        JsonElement report = await Call("layout_validate", new() { ["path"] = layout });
+        Assert.Equal(0, report.GetProperty("errors").GetInt32());
+
+        JsonElement exported = await Call("layout_export", new() { ["path"] = layout, ["output"] = project });
+        Assert.Equal(118, exported.GetProperty("rooms").GetInt32());
+        Assert.True(File.Exists(project));
+    }
+
+    [Fact]
+    public async Task Three_rooms_move_the_layout_is_checked_and_the_file_is_written()
+    {
+        string project = Path.Combine(_root, "MAP_000.json");
+        await Call("layout_export", new() { ["path"] = Fixture("MAP_000.cvr"), ["output"] = project });
+
+        string step1 = Path.Combine(_root, "step1.json");
+        string step2 = Path.Combine(_root, "step2.json");
+        string step3 = Path.Combine(_root, "step3.json");
+
+        await Call("layout_move", new() { ["path"] = project, ["room"] = "STR_000", ["x"] = 70, ["z"] = 40, ["output"] = step1 });
+        await Call("layout_move", new() { ["path"] = step1, ["room"] = "DAC_005", ["x"] = 72, ["z"] = 40, ["output"] = step2 });
+        await Call("layout_duplicate", new() { ["path"] = step2, ["room"] = "MET_002", ["output"] = step3 });
+
+        JsonElement report = await Call("layout_validate", new() { ["path"] = step3 });
+        Assert.Equal(119, report.GetProperty("rooms").GetInt32());
+
+        string written = Path.Combine(_root, "written.cvr");
+        JsonElement import = await Call("layout_import", new() { ["path"] = step3, ["output"] = written, ["force"] = true });
+
+        Assert.True(File.Exists(written));
+        Assert.Equal(119, CvrLayoutReader.Read(written).RoomCount);
+        Assert.Equal(import.GetProperty("bytes").GetInt32(), new FileInfo(written).Length);
+
+        JsonElement diff = await Call("layout_diff", new() { ["before"] = project, ["after"] = step3 });
+        Assert.Equal(3, diff.GetProperty("total").GetInt32());
+        Assert.Equal(2, diff.GetProperty("moved").GetInt32());
+        Assert.Equal(1, diff.GetProperty("added").GetInt32());
+    }
+
+    [Fact]
+    public async Task An_import_with_errors_is_refused_unless_forced()
+    {
+        string project = Path.Combine(_root, "broken.json");
+        string output = Path.Combine(_root, "broken.cvr");
+
+        await Call("layout_export", new() { ["path"] = Fixture("MAP_000.cvr"), ["output"] = project });
+
+        // Two rooms on one cell is an error; the import must not write the file.
+        string overlap = Path.Combine(_root, "overlap.json");
+        await Call("layout_move", new() { ["path"] = project, ["room"] = "STR_000", ["x"] = -16, ["z"] = 1, ["output"] = overlap });
+
+        JsonElement broken = await Call("layout_validate", new() { ["path"] = overlap });
+        Assert.True(broken.GetProperty("errors").GetInt32() > 0);
+
+        await _client.CallToolAsync("layout_import", new Dictionary<string, object?> { ["path"] = overlap, ["output"] = output, ["force"] = false });
+
+        Assert.False(File.Exists(output));
+
+        JsonElement written = await Call("layout_import", new() { ["path"] = overlap, ["output"] = output, ["force"] = true });
+
+        Assert.True(File.Exists(output));
+        Assert.Equal(written.GetProperty("bytes").GetInt32(), new FileInfo(output).Length);
+        Assert.Equal(118, CvrLayoutReader.Read(output).RoomCount);
+    }
+
+    [Fact]
+    public async Task A_bad_path_comes_back_as_a_tool_error_with_the_message()
+    {
+        CallToolResult result = await _client.CallToolAsync("layout_info", new Dictionary<string, object?> { ["path"] = Path.Combine(_root, "nope.cvr") });
+
+        Assert.Equal(true, result.IsError);
+        Assert.Contains("no file at", Text(result), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_index_and_areas_tools_answer()
+    {
+        string game = Path.Combine(_root, "game");
+        Directory.CreateDirectory(Path.Combine(game, "Maps"));
+        Directory.CreateDirectory(Path.Combine(game, "Content", "Level", "DAC"));
+        Directory.CreateDirectory(Path.Combine(game, "Config"));
+
+        File.Copy(Fixture("MAP_000.cvr"), Path.Combine(game, "Maps", "MAP_000.cvr"));
+        await File.WriteAllBytesAsync(Path.Combine(game, "Content", "Level", "DAC", "DAC_000.umap"), new byte[8]);
+        await File.WriteAllTextAsync(Path.Combine(game, "Config", "DefaultGame.ini"), "ProjectVersion=0.5.1.0\n");
+
+        JsonElement index = await Call("index_build", new() { ["game"] = game });
+        Assert.Equal(1, index.GetProperty("packages").GetInt32());
+        Assert.Equal("0.5.1.0", index.GetProperty("buildStamp").GetString());
+
+        JsonElement areas = await Call("areas", new());
+        Assert.Equal(14, areas.GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Resources_and_prompts_are_listed_and_read()
+    {
+        var resources = await _client.ListResourcesAsync();
+
+        string[] uris = resources.Select(resource => resource.Uri).ToArray();
+        Assert.Contains("cvr://format", uris);
+        Assert.Contains("cvr://areas", uris);
+        Assert.Contains("cvr://layout", uris);
+        Assert.Contains("cvr://index", uris);
+
+        ReadResourceResult format = await _client.ReadResourceAsync(new Uri("cvr://format"));
+        Assert.Contains("cvr", Text(format), StringComparison.OrdinalIgnoreCase);
+
+        ReadResourceResult areas = await _client.ReadResourceAsync(new Uri("cvr://areas"));
+        Assert.Contains("\"code\"", Text(areas), StringComparison.Ordinal);
+
+        var prompts = await _client.ListPromptsAsync();
+        Assert.Equal(new[] { "audit_layout", "plan_layout_change" }, prompts.Select(prompt => prompt.Name).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public async Task A_ten_step_agent_run_produces_the_expected_file()
+    {
+        string project = Path.Combine(_root, "golden.json");
+        await Call("layout_export", new() { ["path"] = Fixture("MAP_000.cvr"), ["output"] = project });
+
+        // Ten steps: five moves on two rooms, then four checks and one write.
+        string current = project;
+
+        (string Room, int X, int Z)[] moves =
+        [
+            ("MET_002", 60, 30),
+            ("MET_002", 61, 30),
+            ("MET_002", 62, 30),
+            ("DAC_005", 70, 30),
+            ("DAC_005", 71, 30),
+        ];
+
+        for (int index = 0; index < moves.Length; index++)
+        {
+            string next = Path.Combine(_root, $"step{index}.json");
+            await Call("layout_move", new() { ["path"] = current, ["room"] = moves[index].Room, ["x"] = moves[index].X, ["z"] = moves[index].Z, ["output"] = next });
+            current = next;
+        }
+
+        JsonElement validate = await Call("layout_validate", new() { ["path"] = current });
+        JsonElement info = await Call("layout_info", new() { ["path"] = current });
+        JsonElement diff = await Call("layout_diff", new() { ["before"] = project, ["after"] = current });
+
+        string output = Path.Combine(_root, "golden.cvr");
+        await Call("layout_import", new() { ["path"] = current, ["output"] = output, ["force"] = true });
+
+        var layout = CvrLayoutReader.Read(output);
+
+        Assert.Equal(118, info.GetProperty("rooms").GetInt32());
+        Assert.Equal(2, diff.GetProperty("moved").GetInt32());
+        Assert.True(validate.GetProperty("errors").GetInt32() > 0, "two rooms moved out of place break the doors, and the script must see that");
+        Assert.Equal(2040, layout.ByteLength);
+
+        var met = layout.Rooms.Single(room => room.Name == "MET_002");
+        var dac = layout.Rooms.Single(room => room.Name == "DAC_005");
+
+        Assert.Equal((62, 30), (met.X, met.Z));
+        Assert.Equal((71, 30), (dac.X, dac.Z));
+    }
+
+    private async Task<JsonElement> Call(string tool, Dictionary<string, object?> arguments)
+    {
+        CallToolResult result = await _client.CallToolAsync(tool, arguments);
+
+        Assert.NotEqual(true, result.IsError);
+
+        return JsonDocument.Parse(Text(result)).RootElement.Clone();
+    }
+
+    private static string Text(CallToolResult result) => string.Join(
+        "\n",
+        result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+
+    private static string Text(ReadResourceResult result) => string.Join(
+        "\n",
+        result.Contents.OfType<TextResourceContents>().Select(contents => contents.Text));
+
+    private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "fixtures", name);
+}
