@@ -597,7 +597,20 @@ model; backup file created and hashes logged.
 
 ### Phase 7 — Local API server
 
-`cvr serve`: OpenAPI document, layouts, rooms, validate, index, diff, SSE change
+**Built, 11 December 2026.** `tools/Cvr.Server` and `cvr serve` have one operation
+for every command the page uses: health, state, areas, index, maps, game, open,
+move, add, remove, save, revert and write, plus `/api/events` (server-sent
+changes) and `/api/openapi.json`. The server binds to `127.0.0.1` only, prints its
+page and API address, and serves the built page from `ui/dist`.
+
+**Tests:** 9 HTTP contract tests in `tools/Cvr.Server.Tests`: health, typed 404,
+typed 400 for a missing game folder, open with 118 rooms, move, a write refused
+and then forced, two writes at once leaving two valid files, one SSE event, and
+one parity test that every operation the page calls is in the OpenAPI document.
+
+**Not built:** `diff`. The core has no diff command yet, so the API has none.
+
+Original scope: OpenAPI document, layouts, rooms, validate, index, diff, SSE change
 events, static UI mount, request ids, typed error shape.
 
 **Done when** the API starts on `127.0.0.1:1747`, its OpenAPI document validates,
@@ -607,9 +620,30 @@ every operation maps to a command and every UI-used command has an operation.
 **Tests:** HTTP contract tests for success, 400 and 404 shapes; a concurrent
 write guard test; SSE event delivery.
 
-### Phase 8 — UI: read-only map view **[HUMAN]**
+### Phase 8 — UI: map view **[HUMAN]**
 
-React shell served by the host: canvas with area colours, room icons, doors, save
+**Built, past read-only, 11 December 2026.** The page at `http://127.0.0.1:1747/`
+lists the layouts with their finding counts, draws every room to scale in its area
+colour with names, save marks and dashed red outlines for rooms with errors, and
+pans and zooms. The inspector shows the selected room's cell, size, music,
+time limit and flags; the page finds the validator's findings per room, shows the
+area legend with counts, the content index state and the game folder setting. It
+also moves, adds and removes rooms, sets the save flag, and writes the layout with
+the same backup, sha256 and refuse-unless-forced rules as the CLI.
+
+Colours, spacing and type are in `ui/src/styles/tokens.css`; every component rule
+is in `ui/src/styles/app.css`; no component holds a hex colour.
+
+**Proved on the real game folder:** MAP_000 opened with 118 rooms and no findings,
+DAC_005 moved to (24, -6) produced three `DOOR_NO_ROOM` errors, the write was
+refused until forced, and the written file is 2040 bytes with 118 rooms and 11
+save rooms.
+
+**Not built:** the Vitest and Playwright tests named in the scope below. The page
+was proved with a throwaway Playwright script and screenshots, not with a test in
+this repo. Undo and redo, duplicate and keyboard shortcuts are phase 9.
+
+Original scope: React shell served by the host: canvas with area colours, room icons, doors, save
 marks, sizes, zoom and pan, selection, read-only inspector, status bar.
 
 **[OWNER]** Clebmb: the moment the toolkit is genuinely usable, build it, start

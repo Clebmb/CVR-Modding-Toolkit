@@ -12,7 +12,8 @@ down in [docs/FORMATS.md](docs/FORMATS.md).
 ## What it does today
 
 Read a run layout file, print its rooms, write it back, turn it into a project
-you can read and edit as JSON, and check any of it for problems.
+you can read and edit as JSON, check any of it for problems, and edit it in a
+browser.
 
 ```
 cvr layout info "C:/Games/CVR/Maps/MAP_000.cvr"
@@ -118,6 +119,69 @@ you can prove what was there before.
 [docs/RUNNING.md](docs/RUNNING.md) walks from the export to a running game: edit,
 import, copy the file into `Maps`, start the game, and look at the castle map.
 
+## The browser UI
+
+`cvr serve` starts a local server with the page built in. The page works on the
+real game folder: it lists layouts, draws the castle, edits rooms and writes a
+`.cvr`. It binds to `127.0.0.1` only, so nothing on your network can reach it.
+
+```
+cvr serve --game "C:/Games/CVR"
+```
+
+Then open **http://127.0.0.1:1747/** in a browser. The command prints both the
+page and the API address, and opens the page for you. `--port` changes the port,
+`--no-open` does not start a browser, and `--ui` serves your own `ui/dist` folder
+while you work on the page.
+
+What the page does:
+
+- **Layouts** – every `.cvr` in the game folder's `Maps`, with the validator's
+error and warning counts before you open it.
+- **Map** – all rooms drawn to scale in their area colours (MET, UMZ, DAC,
+Transition, END, STR), with names, save marks and dashed red outlines on the
+rooms that have errors. Drag to pan, use the buttons or the wheel to zoom.
+- **Room** – click a room to see its cell, size, music, time limit, flags and save
+state. Move it, set or clear the save flag, or remove it.
+- **Add a room** – pick an area, a cell and a size; the name is the area code and
+the next free number, as the Map Builder does it.
+- **Findings** – the validator report for the open layout, each finding with its
+room, so a click selects that room.
+- **Write the layout** – writes the path you name and nothing else. It refuses a
+layout with errors unless you tick the box, and keeps an existing file at that
+path as `.bak`, printing the size and sha256.
+
+The game folder's `Maps` folder is never written by the page. Point the write box
+at a folder outside the game, or name a file there yourself.
+
+### The API under the page
+
+The page is a client of the same core commands as the CLI: one core, two ways in.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/api/health` | name, version and port |
+| GET | `/api/state` | game folder, index, layouts, the open layout with rooms and findings |
+| GET | `/api/areas` | the area codes and their colours |
+| GET | `/api/index` | the content index |
+| GET | `/api/maps` | the layouts in `Maps` |
+| POST | `/api/game` | `{ folder }` connects a game folder |
+| POST | `/api/open` | `{ name }` opens a layout |
+| POST | `/api/move` | `{ room, x, z }` |
+| POST | `/api/add` | `{ area, x, z, size? }` |
+| POST | `/api/remove` | `{ room }` |
+| POST | `/api/save` | `{ room, save }` sets the save flag |
+| POST | `/api/revert` | reads the open layout from disk again |
+| POST | `/api/write` | `{ path, force }` writes the layout |
+| GET | `/api/events` | server-sent events: `layout-changed` after every change |
+| GET | `/api/openapi.json` | the same list as an OpenAPI 3.1 document |
+
+Errors have one shape, with the request id from the `X-Request-Id` header:
+
+```json
+{ "error": { "code": "layout_has_errors", "message": "the layout has 4 error(s); tick force to write it anyway.", "requestId": "5f0c1a2e" } }
+```
+
 ## Content index
 
 `index build` reads a game folder and says what is in it: every level package
@@ -161,18 +225,20 @@ Timings on one machine: this project's game folder has 116 packages and takes
 
 ## What it will do
 
-- Move rooms in the castle layout, add and remove them, with undo and a diff
-  before a file changes.
+- Undo and redo, duplicate a room, keyboard shortcuts, and a diff before a file
+  changes.
 - Add sprites, enemies, items, audio and text through the same commands.
-- Show all of it in a browser UI, and serve the same commands over MCP.
+- Serve the same commands over MCP, for agents.
 
 ## How it is put together
 
 ```
 tools/Cvr.Core        formats, model, validation and commands
 tools/Cvr.Cli         `cvr ...` for scripts and agents
+tools/Cvr.Server      the local HTTP API `cvr serve` runs
+ui/                   React app over that API; ui/dist is built into the CLI
 tools/Cvr.Core.Tests  unit tests
-ui/                   React app, same API (later)
+tools/Cvr.Server.Tests HTTP contract tests
 ue/CVRModBridge       Unreal 5.4 editor plugin, for the work only the editor can do
 ```
 
@@ -181,8 +247,10 @@ them outside the editor needs a package library that actually works. `UAssetAPI`
 does, and it is C#, so the core is C# too. That one library then carries the CLI,
 the server and the MCP host.
 
-The UI is React, TypeScript, Vite, Tailwind and PixiJS. Colours, spacing and type
-live in one tokens file, so the look can change without touching components.
+The UI is React, TypeScript and Vite, drawn with plain SVG and CSS. Colours,
+spacing and type live in `ui/src/styles/tokens.css`, and every component rule is
+in `ui/src/styles/app.css`, so the look can change in one place. No component
+contains a hex colour.
 
 ## Build and test
 
