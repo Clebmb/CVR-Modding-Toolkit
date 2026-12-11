@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>cvr</AssemblyName>
+    <RootNamespace>Cvr.Cli</RootNamespace>
+    <Description>Command line front end for the CVR Modding Toolkit.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Cvr.Core/Cvr.Core.csproj" />
+  </ItemGroup>
+
+</Project>

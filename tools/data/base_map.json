@@ -1,0 +1,2997 @@
+[
+	{
+		"Name": "STR_000",
+		"RoomOffsetX": -3,
+		"RoomOffsetZ": 0,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "None",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": true,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_000",
+		"RoomOffsetX": 0,
+		"RoomOffsetZ": 0,
+		"RoomWidth": 2,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_001",
+		"RoomOffsetX": 2,
+		"RoomOffsetZ": 1,
+		"RoomWidth": 3,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 2,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_002",
+		"RoomOffsetX": 5,
+		"RoomOffsetZ": -2,
+		"RoomWidth": 2,
+		"RoomHeight": 5,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 2,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 3,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 4,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_003",
+		"RoomOffsetX": 2,
+		"RoomOffsetZ": 2,
+		"RoomWidth": 3,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 2,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_004",
+		"RoomOffsetX": 0,
+		"RoomOffsetZ": 2,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_005",
+		"RoomOffsetX": 0,
+		"RoomOffsetZ": 3,
+		"RoomWidth": 2,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_006",
+		"RoomOffsetX": 2,
+		"RoomOffsetZ": 3,
+		"RoomWidth": 1,
+		"RoomHeight": 3,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 5,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_007",
+		"RoomOffsetX": 3,
+		"RoomOffsetZ": 3,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_008",
+		"RoomOffsetX": 5,
+		"RoomOffsetZ": 3,
+		"RoomWidth": 2,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_009",
+		"RoomOffsetX": 3,
+		"RoomOffsetZ": 4,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Boss",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 150,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_010",
+		"RoomOffsetX": 3,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_011",
+		"RoomOffsetX": 5,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 2,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_012",
+		"RoomOffsetX": 7,
+		"RoomOffsetZ": 0,
+		"RoomWidth": 4,
+		"RoomHeight": 7,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 6,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 4,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 60,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_013",
+		"RoomOffsetX": 2,
+		"RoomOffsetZ": -2,
+		"RoomWidth": 3,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 2,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_014",
+		"RoomOffsetX": 1,
+		"RoomOffsetZ": -4,
+		"RoomWidth": 1,
+		"RoomHeight": 3,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_015",
+		"RoomOffsetX": 0,
+		"RoomOffsetZ": -2,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_016",
+		"RoomOffsetX": 0,
+		"RoomOffsetZ": -3,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_017",
+		"RoomOffsetX": 0,
+		"RoomOffsetZ": -6,
+		"RoomWidth": 1,
+		"RoomHeight": 3,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_018",
+		"RoomOffsetX": 1,
+		"RoomOffsetZ": -6,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_019",
+		"RoomOffsetX": -2,
+		"RoomOffsetZ": -6,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 25,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_020",
+		"RoomOffsetX": 1,
+		"RoomOffsetZ": -5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 12,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_021",
+		"RoomOffsetX": 5,
+		"RoomOffsetZ": -6,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 7,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_022",
+		"RoomOffsetX": 2,
+		"RoomOffsetZ": 0,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 7,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_023",
+		"RoomOffsetX": 3,
+		"RoomOffsetZ": -1,
+		"RoomWidth": 2,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 25,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_024",
+		"RoomOffsetX": 1,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 5,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_025",
+		"RoomOffsetX": -3,
+		"RoomOffsetZ": -8,
+		"RoomWidth": 1,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "DAC_026",
+		"RoomOffsetX": 11,
+		"RoomOffsetZ": 4,
+		"RoomWidth": 1,
+		"RoomHeight": 3,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_DarkChapel",
+		"TimeLimit": 18,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_000",
+		"RoomOffsetX": -5,
+		"RoomOffsetZ": -3,
+		"RoomWidth": 1,
+		"RoomHeight": 5,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 4,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_001",
+		"RoomOffsetX": -9,
+		"RoomOffsetZ": -3,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_002",
+		"RoomOffsetX": -8,
+		"RoomOffsetZ": -4,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_003",
+		"RoomOffsetX": -9,
+		"RoomOffsetZ": -8,
+		"RoomWidth": 1,
+		"RoomHeight": 5,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 3,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 4,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 4,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 25,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_004",
+		"RoomOffsetX": -8,
+		"RoomOffsetZ": -10,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 40,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_005",
+		"RoomOffsetX": -8,
+		"RoomOffsetZ": -8,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_006",
+		"RoomOffsetX": -7,
+		"RoomOffsetZ": -9,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 2,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_007",
+		"RoomOffsetX": -11,
+		"RoomOffsetZ": -8,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_008",
+		"RoomOffsetX": -11,
+		"RoomOffsetZ": -9,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_009",
+		"RoomOffsetX": -4,
+		"RoomOffsetZ": -14,
+		"RoomWidth": 1,
+		"RoomHeight": 5,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 4,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 4,
+				"Direction": "Up"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 22,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_010",
+		"RoomOffsetX": -5,
+		"RoomOffsetZ": -12,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_011",
+		"RoomOffsetX": -5,
+		"RoomOffsetZ": -14,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_012",
+		"RoomOffsetX": -3,
+		"RoomOffsetZ": -13,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_013",
+		"RoomOffsetX": -1,
+		"RoomOffsetZ": -13,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Boss",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 150,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_014",
+		"RoomOffsetX": 1,
+		"RoomOffsetZ": -13,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 12,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_015",
+		"RoomOffsetX": 3,
+		"RoomOffsetZ": -13,
+		"RoomWidth": 1,
+		"RoomHeight": 5,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 4,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 25,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_016",
+		"RoomOffsetX": 4,
+		"RoomOffsetZ": -12,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 25,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_017",
+		"RoomOffsetX": 8,
+		"RoomOffsetZ": -13,
+		"RoomWidth": 1,
+		"RoomHeight": 5,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 4,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 28,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_018",
+		"RoomOffsetX": 9,
+		"RoomOffsetZ": -9,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_019",
+		"RoomOffsetX": 8,
+		"RoomOffsetZ": -14,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_020",
+		"RoomOffsetX": 7,
+		"RoomOffsetZ": -14,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 3,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_021",
+		"RoomOffsetX": 11,
+		"RoomOffsetZ": -13,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 25,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_022",
+		"RoomOffsetX": 15,
+		"RoomOffsetZ": -13,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 5,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_023",
+		"RoomOffsetX": 5,
+		"RoomOffsetZ": -9,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_024",
+		"RoomOffsetX": 2,
+		"RoomOffsetZ": -11,
+		"RoomWidth": 1,
+		"RoomHeight": 5,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 50,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_025",
+		"RoomOffsetX": 7,
+		"RoomOffsetZ": -10,
+		"RoomWidth": 1,
+		"RoomHeight": 5,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 4,
+				"Direction": "Up"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_026",
+		"RoomOffsetX": 6,
+		"RoomOffsetZ": -5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_027",
+		"RoomOffsetX": 4,
+		"RoomOffsetZ": -10,
+		"RoomWidth": 1,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_028",
+		"RoomOffsetX": 4,
+		"RoomOffsetZ": -5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_029",
+		"RoomOffsetX": 12,
+		"RoomOffsetZ": -14,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 5,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_030",
+		"RoomOffsetX": 12,
+		"RoomOffsetZ": -15,
+		"RoomWidth": 3,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "UMZ_031",
+		"RoomOffsetX": 7,
+		"RoomOffsetZ": -15,
+		"RoomWidth": 5,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 4,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_UndergroundLabyrinth",
+		"TimeLimit": 45,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_000",
+		"RoomOffsetX": 23,
+		"RoomOffsetZ": 3,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 5,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_001",
+		"RoomOffsetX": 12,
+		"RoomOffsetZ": 0,
+		"RoomWidth": 12,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 2,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 11,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 80,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_002",
+		"RoomOffsetX": 13,
+		"RoomOffsetZ": 1,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_003",
+		"RoomOffsetX": 24,
+		"RoomOffsetZ": 0,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 5,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_004",
+		"RoomOffsetX": 21,
+		"RoomOffsetZ": 3,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 7,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_005",
+		"RoomOffsetX": 24,
+		"RoomOffsetZ": 1,
+		"RoomWidth": 1,
+		"RoomHeight": 3,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 18,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_006",
+		"RoomOffsetX": 18,
+		"RoomOffsetZ": 6,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 12,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_007",
+		"RoomOffsetX": 17,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 2,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_008",
+		"RoomOffsetX": 25,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_009",
+		"RoomOffsetX": 21,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_010",
+		"RoomOffsetX": 22,
+		"RoomOffsetZ": 3,
+		"RoomWidth": 1,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_011",
+		"RoomOffsetX": -12,
+		"RoomOffsetZ": -5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_012",
+		"RoomOffsetX": 25,
+		"RoomOffsetZ": 0,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 25,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_013",
+		"RoomOffsetX": 16,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 1,
+		"RoomHeight": 3,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_014",
+		"RoomOffsetX": 15,
+		"RoomOffsetZ": 10,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 8,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_015",
+		"RoomOffsetX": 13,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 2,
+		"RoomHeight": 4,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 3,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 3,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 25,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_016",
+		"RoomOffsetX": 15,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 5,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_017",
+		"RoomOffsetX": 11,
+		"RoomOffsetZ": 10,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_018",
+		"RoomOffsetX": 11,
+		"RoomOffsetZ": 9,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_019",
+		"RoomOffsetX": 11,
+		"RoomOffsetZ": 8,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_020",
+		"RoomOffsetX": 11,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 5,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_021",
+		"RoomOffsetX": 12,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 7,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_022",
+		"RoomOffsetX": 9,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_023",
+		"RoomOffsetX": 8,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 5,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_024",
+		"RoomOffsetX": 6,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_025",
+		"RoomOffsetX": 8,
+		"RoomOffsetZ": 8,
+		"RoomWidth": 2,
+		"RoomHeight": 3,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_026",
+		"RoomOffsetX": 7,
+		"RoomOffsetZ": 8,
+		"RoomWidth": 1,
+		"RoomHeight": 3,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_027",
+		"RoomOffsetX": 6,
+		"RoomOffsetZ": 8,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 7,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_028",
+		"RoomOffsetX": 4,
+		"RoomOffsetZ": 8,
+		"RoomWidth": 2,
+		"RoomHeight": 4,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_029",
+		"RoomOffsetX": 2,
+		"RoomOffsetZ": 8,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_030",
+		"RoomOffsetX": 2,
+		"RoomOffsetZ": 9,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 15,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_031",
+		"RoomOffsetX": 1,
+		"RoomOffsetZ": 8,
+		"RoomWidth": 1,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_032",
+		"RoomOffsetX": 1,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_033",
+		"RoomOffsetX": 0,
+		"RoomOffsetZ": 8,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 4,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_034",
+		"RoomOffsetX": -2,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 2,
+		"RoomHeight": 4,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 3,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 20,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_035",
+		"RoomOffsetX": 19,
+		"RoomOffsetZ": 7,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 18,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_036",
+		"RoomOffsetX": -2,
+		"RoomOffsetZ": 4,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 6,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_037",
+		"RoomOffsetX": -10,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 6,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_038",
+		"RoomOffsetX": -10,
+		"RoomOffsetZ": 3,
+		"RoomWidth": 1,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Down"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_039",
+		"RoomOffsetX": -11,
+		"RoomOffsetZ": 4,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 7,
+		"IsSaveRoom": true,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_040",
+		"RoomOffsetX": -11,
+		"RoomOffsetZ": 3,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 7,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_041",
+		"RoomOffsetX": -10,
+		"RoomOffsetZ": 2,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Up"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_042",
+		"RoomOffsetX": -8,
+		"RoomOffsetZ": 1,
+		"RoomWidth": 2,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 18,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_043",
+		"RoomOffsetX": -6,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 4,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 3,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 22,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_044",
+		"RoomOffsetX": 20,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 1,
+		"RoomHeight": 2,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 1,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_045",
+		"RoomOffsetX": -8,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 10,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_046",
+		"RoomOffsetX": 0,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 7,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_047",
+		"RoomOffsetX": -12,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Boss",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 150,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "MET_048",
+		"RoomOffsetX": -14,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_13thStreet",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "END_000",
+		"RoomOffsetX": -17,
+		"RoomOffsetZ": 4,
+		"RoomWidth": 2,
+		"RoomHeight": 4,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 1,
+				"Direction": "Right"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 2,
+				"Direction": "Left"
+			}
+		],
+		"MusicId": "BGM_ThroneRoom",
+		"TimeLimit": 12,
+		"IsSaveRoom": false,
+		"NoGimmicks": true,
+		"IsEndgame": true
+	},
+	{
+		"Name": "END_001",
+		"RoomOffsetX": -18,
+		"RoomOffsetZ": 6,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Normal",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_ThroneRoom",
+		"TimeLimit": 5,
+		"IsSaveRoom": true,
+		"NoGimmicks": true,
+		"IsEndgame": true
+	},
+	{
+		"Name": "END_002",
+		"RoomOffsetX": -20,
+		"RoomOffsetZ": 6,
+		"RoomWidth": 2,
+		"RoomHeight": 1,
+		"RoomType": "Boss",
+		"DoorList": [
+			{
+				"OffsetX": 1,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "BGM_ThroneRoom",
+		"TimeLimit": 180,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": true
+	},
+	{
+		"Name": "Transition",
+		"RoomOffsetX": -1,
+		"RoomOffsetZ": 0,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Transition",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "None",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "Transition.1",
+		"RoomOffsetX": 3,
+		"RoomOffsetZ": -5,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Transition",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "None",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "Transition.2",
+		"RoomOffsetX": 11,
+		"RoomOffsetZ": 0,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Transition",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "None",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "Transition.3",
+		"RoomOffsetX": -6,
+		"RoomOffsetZ": 1,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Transition",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "None",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "Transition.4",
+		"RoomOffsetX": -4,
+		"RoomOffsetZ": -8,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Transition",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "None",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "Transition.5",
+		"RoomOffsetX": -10,
+		"RoomOffsetZ": -5,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Transition",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "None",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	},
+	{
+		"Name": "Transition.6",
+		"RoomOffsetX": -15,
+		"RoomOffsetZ": 5,
+		"RoomWidth": 1,
+		"RoomHeight": 1,
+		"RoomType": "Transition",
+		"DoorList": [
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Left"
+			},
+			{
+				"OffsetX": 0,
+				"OffsetZ": 0,
+				"Direction": "Right"
+			}
+		],
+		"MusicId": "None",
+		"TimeLimit": 30,
+		"IsSaveRoom": false,
+		"NoGimmicks": false,
+		"IsEndgame": false
+	}
+]

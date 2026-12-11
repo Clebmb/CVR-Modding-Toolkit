@@ -1,0 +1,141 @@
+{
+    "STR_000": {
+        "start": -1
+    },
+    "DAC_002": {
+        "flight": 128,
+        "height": 512
+    },
+    "DAC_007": {
+        "spike": 3
+    },
+    "DAC_008": {
+        "flight": 8
+    },
+    "DAC_009": {
+        "boss": -1
+    },
+    "DAC_011": {
+        "height": 2,
+        "tunnel": 8
+    },
+    "DAC_012": {
+        "door_left": 2,
+        "flight": 2048,
+        "height": 134217728
+    },
+    "DAC_018": {
+        "wall": 2
+    },
+    "DAC_019": {
+        "tunnel": 1,
+        "key": 2
+    },
+    "DAC_021": {
+        "mirror": 1
+    },
+    "DAC_022": {
+        "height": 1
+    },
+    "DAC_023": {
+        "tunnel": 4
+    },
+    "DAC_026": {
+        "height": 2,
+        "flight": 4
+    },
+    "UMZ_002": {
+        "height": 8
+    },
+    "UMZ_004": {
+        "flame": 6
+    },
+    "UMZ_006": {
+        "height": 8
+    },
+    "UMZ_008": {
+        "height": 1
+    },
+    "UMZ_011": {
+        "tunnel": 1
+    },
+    "UMZ_013": {
+        "boss": -1
+    },
+    "UMZ_019": {
+        "wall": 6
+    },
+    "UMZ_024": {
+        "height": 2,
+        "rock": 8,
+        "tunnel": 16
+    },
+    "UMZ_027": {
+        "water": -1
+    },
+    "UMZ_030": {
+        "lava": 7
+    },
+    "UMZ_031": {
+        "lava": 25,
+        "wall": 2,
+        "height": 4
+    },
+    "MET_001": {
+        "train": -1,
+        "flight": 4
+    },
+    "MET_002": {
+        "tunnel": 1
+    },
+    "MET_002": {
+        "tunnel": 1
+    },
+    "MET_008": {
+        "height": 2
+    },
+    "MET_021": {
+        "height": 1
+    },
+    "MET_024": {
+        "tunnel": 1,
+        "mirror": 2
+    },
+    "MET_025": {
+        "wall": 4
+    },
+    "MET_027": {
+        "key": 1
+    },
+    "MET_028": {
+        "height": 12
+    },
+    "MET_032": {
+        "cross": 2
+    },
+    "MET_034": {
+        "height": 12
+    },
+    "MET_035": {
+        "tunnel": 1
+    },
+    "MET_036": {
+        "water": -1
+    },
+    "MET_041": {
+        "height": 1
+    },
+    "MET_042": {
+        "height": 8
+    },
+    "MET_047": {
+        "boss": -1
+    },
+    "END_000": {
+        "flight": 64,
+        "height": 128
+    },
+    "END_002": {
+        "end": -1
+    }
+}

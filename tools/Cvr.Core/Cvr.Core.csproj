@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Cvr.Core</RootNamespace>
+    <Description>Formats, model and commands for Castlevania Remembrance modding.</Description>
+  </PropertyGroup>
+
+</Project>
