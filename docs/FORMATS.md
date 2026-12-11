@@ -169,3 +169,37 @@ all 14 with their colour and that mark.
 `RoomPool.NextIndex(area)` returns the first free number from 0 up, the same rule
 as the Map Builder's `get_available_room_index`: a number freed by a deleted room
 is used before a new one is handed out.
+
+## Content index (`content-index.json`)
+
+The index of a game folder. It is written only to the user's cache, at
+`%LOCALAPPDATA%\CvrModdingToolkit\index\content-index-<hash>.json`, where the
+hash is the first 16 hex digits of the SHA-256 of the full game folder path. The
+game folder is never written to.
+
+Every list is sorted, so two builds of one folder give the same bytes.
+
+| Property | Meaning |
+| --- | --- |
+| `format` | `cvr-content-index` |
+| `formatVersion` | 1 |
+| `gameFolder` | full path of the game folder |
+| `buildStamp` | `ProjectVersion` from `Config/DefaultGame.ini`, or `unknown` |
+| `engineVersion` | `EngineAssociation` from the `.uproject`, or `unknown` |
+| `fingerprint` | see below |
+| `packageCount` | level packages, room and other together |
+| `areas[]` | `{ "code", "rooms" }`, one per area folder with room packages |
+| `rooms[]` | `{ "name", "area", "package" }`, package path from the game folder |
+| `unusedPackages[]` | level packages that are not rooms, for example `Title` |
+| `dataTables[]`, `structs[]`, `music[]` | asset names, from file names |
+| `assets[]` | `{ "kind", "count" }` for `map`, `dataTable`, `struct` and `sound` |
+
+A room package is `Content/Level/<ARE>/<ARE>_<nnn>.umap`. The single
+`Content/Level/Transition/Transition.umap` serves every transition room. Any
+other level package goes to `unusedPackages`.
+
+The fingerprint is a SHA-256 of the game folder path and, for each of
+`Content/Level`, `Content/DataTable`, `Content/System/Struct` and
+`Content/Sound`, the file count, the total bytes and the newest write time, plus
+the write time of `Config/DefaultGame.ini`. A cache whose fingerprint differs
+from the folder is thrown away before use.

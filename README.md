@@ -21,6 +21,8 @@ cvr layout export "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.json"
 cvr layout import "C:/work/MAP_000.json" --out "C:/work/MAP_000.cvr"
 cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr"
 cvr layout validate "C:/work/MAP_000.json" --json
+cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr" --game "C:/Games/CVR"
+cvr index build "C:/Games/CVR"
 cvr areas
 ```
 
@@ -77,6 +79,7 @@ JSON document.
 | `DOOR_NO_ROOM` | error | a door opens into a cell where no room is |
 | `TOO_MANY_DOORS` | error | more doors than the room perimeter fits |
 | `START_ROOM_MISSING` | error | no `STR_000` start room |
+| `ROOM_PACKAGE_MISSING` | error | with `--game`: the game folder has no package for the room |
 | `EMPTY_LAYOUT` | warning | the layout has no rooms |
 | `AREA_RESERVED` | warning | an area code the game ships no rooms for, with the count |
 | `AREA_ROOM_COUNT` | warning | the room count for an area differs from the game, with both counts |
@@ -91,6 +94,47 @@ transition rooms (`Transition.7`, `.8`, `.9`) that the base map has no data for,
 and the six rooms with a door facing them. `MAP_Base` has the empty-layout
 warning. That is the base map being ahead of the game, reported as warnings with
 the counts, not as errors.
+
+## Content index
+
+`index build` reads a game folder and says what is in it: every level package
+under `Content/Level`, the areas and their room counts, data tables, structs and
+music. It reads file names only and never opens a package, so it stays fast.
+
+```
+game        : C:\Games\CVR
+build stamp : 0.5.1.0 (UE 5.4)
+packages    : 116
+rooms       : 113
+areas       : DAC 27, END 3, MET 49, STR 1, Transition 1, UMZ 32
+data tables : 25
+structs     : 43
+music       : 70
+rooms with no package : none
+packages no room uses : Content/Level/PersistentLevel.umap, Content/Level/Splash.umap, Content/Level/Title/Title.umap
+time        : 32 ms (built)
+cache       : C:\Users\you\AppData\Local\CvrModdingToolkit\index\content-index-aa7ccc3ffab1e69f.json (16.3 KB)
+```
+
+A room package is `Content/Level/<ARE>/<ARE>_<nnn>.umap`. Every transition room
+uses the one `Content/Level/Transition/Transition.umap`.
+
+`layout validate --game <folder>` uses the index, so a layout room with no
+package in the game folder is an error, `ROOM_PACKAGE_MISSING`.
+
+### The cache
+
+The index is kept at
+`%LOCALAPPDATA%\CvrModdingToolkit\index\content-index-<hash>.json`, one file per
+game folder, never inside the game folder. A cached index is used only while its
+stored fingerprint still matches the folder. The fingerprint covers the file
+count, the total size and the newest write time in each indexed folder, plus
+`Config/DefaultGame.ini`. Add, remove or replace a package and the next command
+builds the index again. `--refresh` builds it now.
+
+Timings on one machine: this project's game folder has 116 packages and takes
+32 ms to build, 16 ms from the cache. A folder with 10,000 packages takes 72 to
+75 ms, 67 ms from the cache, and a 1.0 MB cache file.
 
 ## What it will do
 
