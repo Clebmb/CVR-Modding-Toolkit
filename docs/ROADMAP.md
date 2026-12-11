@@ -825,6 +825,38 @@ the game from the docs alone, and the packaged binary passes the smoke tests.
 **Tests:** packaged binary smoke; all docs links resolve; the sample mod
 validates and loads.
 
+### Phase 19 — Seed-faithful randomizer
+
+**Read, not yet proved, 11 December 2026.** The randomizer's rule is now written
+down from `BP_RandoManager`'s bytecode and the plugin source, and reproduced in
+`Cvr.Core.Seeding`: a seed is the first four bytes of `MD5(utf8(text))` read
+big-endian as a signed 32-bit number; `GlobalStream` is seeded with that of the
+layout file name the save holds, `RoomStream` with the file name and the room
+name joined with no space; `RandomizeRooms` fills the pool from the maps folder
+and makes exactly one `Array_RandomFromStream` draw, the engine's "Random Array
+Item from Stream", which returns one index in `[0, count - 1]`. The stream is
+reset after it, so nothing later can move the layout. The project document now
+carries the seed text as `seed`.
+
+**Done when** the same seed gives the same layout in game and in the toolkit: for
+a seed recorded from a real run, the toolkit names the same `.cvr` from the same
+pool, and the project document that comes out carries that `seed` and those
+rooms. Not before: the pool order and the save's file-name text are read from the
+blueprint but never measured against a run.
+
+**Tests:** 16 core tests: MD5 seed vectors from `md5sum`, the stream's forward
+step and reset, the pool keeping its order, one-file pools, an empty pool refused,
+draws staying inside the pool over 10,000 seeds, and a pinned choice. The last is
+a lock on the arithmetic, not proof of a match.
+
+**Missing, and what would settle it:** the order the game's file search returns
+for `Maps/*.CVR` (it is the file system's order, and the toolkit takes the pool in
+the order it is handed); whether `GameSaveInstance.Filename` holds a bare name, a
+name with `.CVR`, or a path; and the exact bit pattern of the engine's
+`GetFraction`, which is taken from the engine's published source rather than from
+this game build. One save file with the file name, plus the folder listing and one
+screenshot of the castle map, would settle all three.
+
 Dependency note: phases 1–11 do not need the Unreal editor at all. Phase 12 is
 the gate to all asset work. Phases 15–17 can start in parallel with 13–14 once the
 plugin exists.
@@ -851,11 +883,11 @@ Each item has a recommendation. Record the answers in `docs/DECISIONS.md`.
 
 Two things I cannot decide and that block exact work:
 
-1. **How the game chooses a layout when the folder holds several** (D4, O1). The
-   folder, the extension, the header and the read call are known (1.5.1); the
-   choice is not, and `MAP_Base.cvr` sits in the same pool with zero rooms. Until
-   it is measured, the framework edits one named file and does not promise which
-   run will use it.
+1. **How the game chooses a layout when the folder holds several** (D4, O1).
+   **Answered from the assets, see phase 19:** one `Array_RandomFromStream` draw
+   over the maps folder, seeded from the saved layout file name. The order of the
+   pool and the exact seed text are still unmeasured, so the toolkit edits one
+   named file and does not yet promise which run will use it.
 2. **Whether room and asset edits may require Reopen in the editor.** The plugin
 can save a level, but the running game will not hot-reload it. Phase 14 assumes a
 restart or a map reload.

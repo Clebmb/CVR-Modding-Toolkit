@@ -273,6 +273,31 @@ Timings on one machine: this project's game folder has 116 packages and takes
 32 ms to build, 16 ms from the cache. A folder with 10,000 packages takes 72 to
 75 ms, 67 ms from the cache, and a 1.0 MB cache file.
 
+## Seeds
+
+The game never asks for a number. `BP_RandoManager` makes every seed from text
+with MD5, so a seed is a piece of text, and the same text always gives the same
+run. The rule, read from the blueprint's bytecode:
+
+- **A seed is a hash.** `FL_Global.HashStringForMd5` takes the first four bytes
+  of `MD5(utf8(text))`, big-endian, as a signed 32-bit number.
+- **Two streams.** `GlobalStream` is seeded from the layout file name the save
+  holds. `RoomStream` is seeded from the same file name with the name of the
+  room being loaded joined on the end, with no space.
+- **One draw fixes the layout.** `RandomizeRooms` fills the pool from the maps
+  folder, seeds the stream, and makes one `Array_RandomFromStream` call. That
+  call is the engine's "Random Array Item from Stream": one index in
+  `[0, count - 1]`. The stream is reset after it, so later steps cannot move it.
+
+The toolkit has that rule as `Cvr.Core.Seeding`, in the core, with no editor and
+no game running. The project document can carry the seed text as `seed`.
+
+**Not yet proved against the game.** Two things are read but not measured: the
+order of the pool (the game uses the order its file search returns, and the
+toolkit does not sort either) and the exact text the save holds for the file
+name. One recorded run of the game with its layout file and folder listing would
+settle both. Phase 19 of the roadmap records this limit.
+
 ## What it will do
 
 - A confirmation before a file changes, and a guard for unsaved edits.
@@ -308,7 +333,7 @@ contains a hex colour.
 
 ```
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 144 tests: core, API and MCP
+dotnet test tools/Cvr.sln          # 160 tests: core, API and MCP
 
 cd ui
 npm run build                     # typecheck and build the page
@@ -316,7 +341,7 @@ npm test                          # 23 unit tests: map maths and shortcuts
 npm run test:e2e                  # 6 page tests in Edge, on a test game folder
 ```
 
-The 144 are 120 in `Cvr.Core.Tests`, 14 HTTP contract tests in `Cvr.Server.Tests`
+The 160 are 136 in `Cvr.Core.Tests`, 14 HTTP contract tests in `Cvr.Server.Tests`
 and 10 MCP harness tests in `Cvr.Mcp.Tests`. The MCP ones start a real client
 over HTTP and over stdio, call every tool, read the resources and run a ten-step
 agent script whose written file is read back.
