@@ -19,6 +19,8 @@ cvr layout info "C:/Games/CVR/Maps/MAP_000.cvr"
 cvr layout write "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.cvr"
 cvr layout export "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.json"
 cvr layout import "C:/work/MAP_000.json" --out "C:/work/MAP_000.cvr"
+cvr layout move "C:/work/MAP_000.json" --room STR_000 --to 0,40 --out "C:/work/MAP_000.json"
+cvr layout add "C:/work/MAP_000.json" --area DAC --at 40,40 --out "C:/work/MAP_000.json"
 cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr"
 cvr layout validate "C:/work/MAP_000.json" --json
 cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr" --game "C:/Games/CVR"
@@ -94,6 +96,27 @@ transition rooms (`Transition.7`, `.8`, `.9`) that the base map has no data for,
 and the six rooms with a door facing them. `MAP_Base` has the empty-layout
 warning. That is the base map being ahead of the game, reported as warnings with
 the counts, not as errors.
+
+## Edit a layout
+
+Four commands change a project document: `layout move`, `layout add`,
+`layout remove` and `layout save`. Each one needs `--out`, writes JSON, prints
+what changed, and then runs the validator on the result.
+
+```
+change     : STR_000 moved from (0, 0) to (0, 40)
+rooms      : 118
+result     : 2 error(s), 1 warning(s)
+note       : the project was written; layout import will refuse it until the errors are fixed, or with --force.
+```
+
+`layout import` turns the project back into a `.cvr`. It validates first and
+writes nothing when there are errors, unless you add `--force`. When the output
+already exists it copies it to `<file>.bak` and prints the hash of that copy, so
+you can prove what was there before.
+
+[docs/RUNNING.md](docs/RUNNING.md) walks from the export to a running game: edit,
+import, copy the file into `Maps`, start the game, and look at the castle map.
 
 ## Content index
 

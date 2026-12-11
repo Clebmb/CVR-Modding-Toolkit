@@ -576,6 +576,22 @@ castle map. The folder is the one in 1.5.1, listed at `BeginPlay`, so no file
 name is hard-coded anywhere in the game.
 **[HUMAN]** play the game to confirm. This is the first real proof.
 
+**Done in the toolkit:** `LayoutEditor` (move, add, remove, save flag),
+`FileBackup`, and `cvr layout move`, `add`, `remove`, `save`. `layout import`
+validates first, refuses a layout with errors unless `--force`, and keeps
+`<file>.bak` with its sha256 when it overwrites a file. `docs/RUNNING.md` walks
+from export to a running game. Measured here: export MAP_000, move `STR_000` to
+`(0, 40)`, import with `--force`, read back; `STR_000` sits at `(0, 40)` and the
+file is 2040 bytes, the same size as the original, because only the offset bytes
+change. A second import leaves `MAP_000.cvr.bak` with the hash of the first.
+
+Not done: the in-game confirmation, which needs a person at the keyboard, and
+O1 and O2, which need one game run each. `docs/RUNNING.md` section 6 prepares
+both: two layouts with `STR_000` in different places, and a layout with one
+`GDN_000` room the game has no package for.
+
+No UI in this phase. The UI starts at phase 8, after the API server in phase 7.
+
 **Tests:** golden written file; validation after edit; re-read equals in-memory
 model; backup file created and hashes logged.
 
@@ -595,6 +611,10 @@ write guard test; SSE event delivery.
 
 React shell served by the host: canvas with area colours, room icons, doors, save
 marks, sizes, zoom and pan, selection, read-only inspector, status bar.
+
+**[OWNER]** Clebmb: the moment the toolkit is genuinely usable, build it, start
+it and open the UI on his machine, and tell him the address and the command.
+The first chance is this phase, because it needs `cvr serve` from phase 7.
 
 **Done when** the UI opens `MAP_000`, draws all 118 rooms with correct areas and
 save marks, and an inspector shows the selected room's data. Design tokens are in
@@ -631,6 +651,13 @@ of ten agent steps produces the expected file.
 
 Validation list with click-to-select, diff between two layouts, read-only browser
 of rooms, items, enemies and audio from the index.
+
+**[OWNER]** Clebmb, two more for this phase:
+
+1. Modes and files must survive a reload and a restart: the plugins, the saved
+   maps, the props, the textures, the sounds and the settings.
+2. An imported map is saved once. Reopening it is fast, and the page shows when
+   the source changed, so a stale import cannot be mistaken for a fresh one.
 
 **Done when** clicking an error selects the room and centres the canvas, and the
 diff view highlights moved, added and removed rooms.
@@ -795,13 +822,15 @@ These items cannot be done by an agent, a CLI or a test:
 | R10 | Text scope is unclear | README says no dialogues; `ST_ScenarioText` and rich text tables exist | Effort estimate for text modding is uncertain. | Read `ST_ScenarioText` in phase 5; plan text support after the owner confirms. |
 | R11 | Performance of a browser map view | One layout has ~120 rooms, a full castle could be thousands of tiles | Sluggish UI. | PixiJS, level-of-detail, culling; measured in phase 8 with a 1,000-room synthetic map. |
 | R12 | Two tools during the transition | Builder is usable today | Split attention, divergent rules. | Freeze the builder at phase 9 parity; one source of truth is the core. |
+| R13 | Nothing survives a reload yet | The UI keeps modes, plugins, saved maps, props, textures, sounds and settings in memory only | A person loses work on a refresh and stops trusting the tool. | Phase 11 writes them to disk: one settings file, one file per saved map, written atomically and restored at load. [OWNER: Clebmb] |
+| R14 | Re-importing a large mod on every open is slow | Reading and converting a map repeats work when nothing changed | Slow reopen, wasted time. | Import once and cache the result with the source path, size and hash; show that stamp in the page and offer a fresh import. [OWNER: Clebmb, phase 11] |
 
 ### 7.1 Open questions
 
 | # | Question | How it gets answered |
 | --- | --- | --- |
-| O1 | Which file does the game pick when `Maps/` holds several `.cvr` files, and is `MAP_Base.cvr` excluded? | Phase 6: add one copy with a room moved, run the game twice, and watch whether the moved room appears. A layout that is used is a pool entry; one that is never used is a saved index. |
-| O2 | Does the game reject a layout with a record it cannot place, or skip that record? | Phase 6 with a fixture that has one unknown room name. |
+| O1 | Which file does the game pick when `Maps/` holds several `.cvr` files, and is `MAP_Base.cvr` excluded? | Phase 6 prepared the test, not the answer: no game run yet. `docs/RUNNING.md` section 6 has the commands and what to watch for. Still open. |
+| O2 | Does the game reject a layout with a record it cannot place, or skip that record? | Phase 6 prepared the test, not the answer: no game run yet. `docs/RUNNING.md` section 6 makes a layout with one `GDN_000` room. Still open. |
 
 ---
 
