@@ -95,6 +95,7 @@ internal static class Program
         string? ui = null;
         int port = 1747;
         bool open = true;
+        string? state = null;
 
         for (int index = 0; index < args.Length; index++)
         {
@@ -113,6 +114,9 @@ internal static class Program
                         return Usage(2);
                     }
 
+                    break;
+                case "--state":
+                    if (!TryValue(args, ref index, "--state", out state)) return Usage(2);
                     break;
                 case "--no-open":
                     open = false;
@@ -138,7 +142,7 @@ internal static class Program
 
         try
         {
-            var app = CvrServer.Create(new ServerOptions(registry!, pool!, game, uiFolder, port));
+            var app = CvrServer.Create(new ServerOptions(registry!, pool!, game, uiFolder, port, state));
             app.Start();
 
             Console.WriteLine($"{ToolName} {VersionText()} - local server");
@@ -1443,7 +1447,7 @@ internal static class Program
               {{ToolName}} layout save <project.json> --room <name> --on|--off --out <project.json>
               {{ToolName}} layout validate <file.cvr|project.json> [--game <folder>] [--json]
               {{ToolName}} index build <game-folder> [--json] [--refresh]
-              {{ToolName}} serve [--game <folder>] [--port 1747] [--ui <folder>] [--no-open]
+              {{ToolName}} serve [--game <folder>] [--port 1747] [--ui <folder>] [--state <folder>] [--no-open]
 
             Commands:
               areas          list the area codes, and say which the game ships
@@ -1472,6 +1476,7 @@ internal static class Program
               --force        write a layout that has errors
               --port <n>     the port serve listens on, 1747 by default
               --ui <folder>  the page folder serve reads, ui next to the exe by default
+              --state <folder>  where the workspace file and the saved imports go
               --no-open      do not open a browser
             """);
         return exitCode;
