@@ -101,6 +101,18 @@ public static class CvrServer
         app.MapPost("/api/save", (HttpContext context, SaveRequest body, ServerSession s, EventHub h) =>
             Handle(context, () => { object state = s.SetSave(body.Room ?? string.Empty, body.Save); h.Publish("layout-changed"); return state; }));
 
+        app.MapPost("/api/duplicate", (HttpContext context, RoomRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Duplicate(body.Room ?? string.Empty); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/undo", (HttpContext context, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Undo(); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/redo", (HttpContext context, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Redo(); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/diff", (HttpContext context, DiffRequest body, ServerSession s) =>
+            Handle(context, () => s.Diff(body.Path)));
+
         app.MapPost("/api/revert", (HttpContext context, ServerSession s, EventHub h) =>
             Handle(context, () => { object state = s.Revert(); h.Publish("layout-changed"); return state; }));
 
@@ -208,6 +220,10 @@ public static class CvrServer
             ["/api/move"] = Post("Move a room.", "room", "x", "z"),
             ["/api/add"] = Post("Add a room to an area.", "area", "x", "z"),
             ["/api/remove"] = Post("Remove a room.", "room"),
+            ["/api/duplicate"] = Post("Duplicate a room beside itself, with the next free name.", "room"),
+            ["/api/undo"] = Post("Take the last change back."),
+            ["/api/redo"] = Post("Put the last undone change back."),
+            ["/api/diff"] = Post("Compare the open layout with a file on disk.", "path"),
             ["/api/save"] = Post("Set or clear the save room flag.", "room", "save"),
             ["/api/revert"] = Post("Load the open layout from disk again."),
             ["/api/write"] = Post("Write the open layout to a path.", "path", "force"),
@@ -254,6 +270,8 @@ public static class CvrServer
     public sealed record SaveRequest(string? Room, bool Save);
 
     public sealed record WriteRequest(string? Path, bool Force);
+
+    public sealed record DiffRequest(string? Path);
 }
 
 /// <summary>Fans change notices out to every open event stream.</summary>

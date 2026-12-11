@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Cvr.Core.Content;
 using Cvr.Core.Formats;
+using Cvr.Core.Model;
 using Cvr.Server;
 using Microsoft.AspNetCore.Builder;
 using Xunit;
@@ -181,6 +182,86 @@ public sealed class ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_move_can_be_undone_and_redone()
+    {
+        await Connect();
+        await Post("/api/open", new { name = "MAP_000.cvr" });
+
+        ProjectRoom was = StartingRoom();
+        JsonElement moved = await Post("/api/move", new { room = "DAC_005", x = 24, z = -6 });
+
+        Assert.True(moved.GetProperty("history").GetProperty("canUndo").GetBoolean());
+        Assert.Equal("moved DAC_005 to (24, -6)", moved.GetProperty("history").GetProperty("undoLabel").GetString());
+
+        JsonElement undone = await Post("/api/undo", new { });
+        JsonElement room = Room(undone, "DAC_005");
+
+        Assert.Equal(was.X, room.GetProperty("x").GetInt32());
+        Assert.Equal(was.Z, room.GetProperty("z").GetInt32());
+        Assert.False(undone.GetProperty("layout").GetProperty("dirty").GetBoolean());
+        Assert.True(undone.GetProperty("history").GetProperty("canRedo").GetBoolean());
+
+        JsonElement redone = await Post("/api/redo", new { });
+        Assert.Equal(24, Room(redone, "DAC_005").GetProperty("x").GetInt32());
+        Assert.True(redone.GetProperty("layout").GetProperty("dirty").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_duplicate_adds_one_room_of_the_same_area_and_undo_takes_it_away()
+    {
+        await Connect();
+        await Post("/api/open", new { name = "MAP_000.cvr" });
+
+        JsonElement state = await Post("/api/duplicate", new { room = "DAC_005" });
+        JsonElement layout = state.GetProperty("layout");
+
+        Assert.Equal(119, layout.GetProperty("rooms").GetInt32());
+
+        string[] copies = layout.GetProperty("roomList").EnumerateArray()
+            .Select(room => room.GetProperty("name").GetString()!)
+            .Where(name => name.StartsWith("DAC_", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(28, copies.Length);
+
+        JsonElement undone = await Post("/api/undo", new { });
+        Assert.Equal(118, undone.GetProperty("layout").GetProperty("rooms").GetInt32());
+    }
+
+    [Fact]
+    public async Task Diff_lists_the_change_against_the_file_on_disk()
+    {
+        await Connect();
+        JsonElement opened = await Post("/api/open", new { name = "MAP_000.cvr" });
+        string file = opened.GetProperty("layout").GetProperty("path").GetString()!;
+
+        await Post("/api/move", new { room = "DAC_005", x = 24, z = -6 });
+
+        JsonElement diff = await Post("/api/diff", new { });
+
+        Assert.Equal(file, diff.GetProperty("against").GetString());
+        Assert.Equal(1, diff.GetProperty("total").GetInt32());
+        Assert.Equal("moved", diff.GetProperty("changes")[0].GetProperty("kind").GetString());
+        Assert.Equal("DAC_005", diff.GetProperty("changes")[0].GetProperty("room").GetString());
+
+        JsonElement clean = await Post("/api/revert", new { });
+        Assert.False(clean.GetProperty("layout").GetProperty("dirty").GetBoolean());
+        Assert.Equal(0, (await Post("/api/diff", new { })).GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Undo_with_nothing_to_undo_is_a_typed_400()
+    {
+        await Connect();
+        await Post("/api/open", new { name = "MAP_000.cvr" });
+
+        HttpResponseMessage response = await _client.PostAsJsonAsync("/api/undo", new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("nothing_to_undo", (await Read(response)).GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task The_openapi_document_lists_every_operation_the_page_uses()
     {
         JsonElement document = await Read(await _client.GetAsync("/api/openapi.json"));
@@ -202,6 +283,12 @@ public sealed class ApiTests : IAsyncLifetime
         Assert.All(page, path => Assert.Contains(path, operations));
         Assert.Contains("/api/health", all);
         Assert.Contains("/api/events", all);
+    }
+
+    private static ProjectRoom StartingRoom()
+    {
+        Layout layout = CvrLayoutReader.Read(Path.Combine(AppContext.BaseDirectory, "fixtures", "MAP_000.cvr"));
+        return ProjectConverter.FromLayout(layout, Registry, Pool).Project.Rooms.First(room => room.Name.Text == "DAC_005");
     }
 
     private async Task Connect()

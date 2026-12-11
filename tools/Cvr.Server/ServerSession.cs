@@ -26,8 +26,8 @@ public sealed class SessionException : Exception
 
 /// <summary>
 /// What the server holds between requests: the game folder, its content index,
-/// and one open layout with the edits made to it. Every change goes through here,
-/// so two requests cannot edit the same layout at once.
+/// and one open layout with its history. Every change goes through here, so two
+/// requests cannot edit the same layout at once.
 /// </summary>
 public sealed class ServerSession
 {
@@ -36,6 +36,9 @@ public sealed class ServerSession
     private readonly string? _cacheFolder;
     private readonly object _gate = new();
     private readonly SemaphoreSlim _writeGate = new(1, 1);
+
+    private LayoutHistory? _history;
+    private Project? _baseline;
 
     public ServerSession(AreaRegistry registry, RoomPool pool, string? cacheFolder = null)
     {
@@ -52,9 +55,11 @@ public sealed class ServerSession
 
     public string? LayoutPath { get; private set; }
 
-    public Project? Project { get; private set; }
+    /// <summary>The open layout as it stands now, edits included.</summary>
+    public Project? Project => _history?.Current;
 
-    public bool Dirty { get; private set; }
+    /// <summary>True when the open layout differs from the file it came from.</summary>
+    public bool Dirty => _history is not null && !ReferenceEquals(_history.Current, _baseline);
 
     /// <summary>Connect a game folder. The index comes from the cache when it still matches.</summary>
     public object Connect(string folder)
@@ -87,10 +92,10 @@ public sealed class ServerSession
         {
             GameFolder = root;
             Content = content;
-            Project = null;
+            _history = null;
+            _baseline = null;
             LayoutName = null;
             LayoutPath = null;
-            Dirty = false;
         }
 
         return State();
@@ -121,7 +126,7 @@ public sealed class ServerSession
         return new { folder, maps };
     }
 
-    /// <summary>Open one layout from the game folder and turn it into a project to edit.</summary>
+    /// <summary>Open one layout from the game folder and start a fresh history.</summary>
     public object Open(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -150,20 +155,116 @@ public sealed class ServerSession
         {
             LayoutName = name;
             LayoutPath = path;
-            Project = conversion.Project;
-            Dirty = false;
+            _history = new LayoutHistory(conversion.Project);
+            _baseline = _history.Current;
         }
 
         return State();
     }
 
-    public object Move(string room, int x, int z) => Edit(project => LayoutEditor.Move(project, room, x, z));
+    public object Move(string room, int x, int z) => Edit($"moved {room} to ({x}, {z})", project => LayoutEditor.Move(project, room, x, z));
 
-    public object Add(string area, int x, int z) => Edit(project => LayoutEditor.Add(project, area, x, z, _registry, _pool));
+    public object Add(string area, int x, int z) => Edit($"added a {area} room at ({x}, {z})", project => LayoutEditor.Add(project, area, x, z, _registry, _pool));
 
-    public object Remove(string room) => Edit(project => LayoutEditor.Remove(project, room));
+    public object Duplicate(string room) => Edit($"duplicated {room}", project => LayoutEditor.Duplicate(project, room, _registry, _pool));
 
-    public object SetSave(string room, bool save) => Edit(project => LayoutEditor.SetSave(project, room, save));
+    public object Remove(string room) => Edit($"removed {room}", project => LayoutEditor.Remove(project, room));
+
+    public object SetSave(string room, bool save) => Edit(save ? $"made {room} a save room" : $"cleared the save flag on {room}", project => LayoutEditor.SetSave(project, room, save));
+
+    /// <summary>Take the last change back.</summary>
+    public object Undo()
+    {
+        lock (_gate)
+        {
+            LayoutHistory history = RequireHistory();
+
+            if (history.Undo() is null)
+            {
+                throw new SessionException("nothing_to_undo", "there is no change to undo.");
+            }
+
+            return State();
+        }
+    }
+
+    /// <summary>Put the last undone change back.</summary>
+    public object Redo()
+    {
+        lock (_gate)
+        {
+            LayoutHistory history = RequireHistory();
+
+            if (history.Redo() is null)
+            {
+                throw new SessionException("nothing_to_redo", "there is no change to redo.");
+            }
+
+            return State();
+        }
+    }
+
+    /// <summary>
+    /// Compare the open layout with a file on disk, by default the file it came
+    /// from. Every room the edit added, removed, moved or changed is listed.
+    /// </summary>
+    public object Diff(string? path)
+    {
+        Project project;
+        Project other;
+        string compared;
+
+        lock (_gate)
+        {
+            project = Project ?? throw new SessionException("no_layout", "open a layout first.");
+            compared = string.IsNullOrWhiteSpace(path) ? LayoutPath ?? string.Empty : System.IO.Path.GetFullPath(path);
+        }
+
+        if (string.IsNullOrWhiteSpace(compared))
+        {
+            throw new SessionException("no_diff_source", "the layout has no file to compare with.");
+        }
+
+        try
+        {
+            other = ReadProject(compared);
+        }
+        catch (FileNotFoundException)
+        {
+            throw new SessionException("diff_file_missing", $"no file at '{compared}'", 404);
+        }
+        catch (LayoutFormatException error)
+        {
+            throw new SessionException("diff_file_unreadable", error.Message);
+        }
+        catch (ProjectFormatException error)
+        {
+            throw new SessionException("diff_file_unreadable", error.Message);
+        }
+
+        LayoutDiffResult result = LayoutDiff.Compare(other, project);
+
+        return new
+        {
+            against = compared,
+            total = result.Total,
+            added = result.Added,
+            removed = result.Removed,
+            moved = result.Moved,
+            changed = result.Changed,
+            changes = result.Changes.Select(change => new
+            {
+                kind = change.Kind.ToString().ToLowerInvariant(),
+                room = change.Room,
+                fromX = change.FromX,
+                fromZ = change.FromZ,
+                toX = change.ToX,
+                toZ = change.ToZ,
+                fields = change.Fields,
+                text = change.Describe(),
+            }),
+        };
+    }
 
     /// <summary>Load the open layout from disk again and drop the edits.</summary>
     public object Revert()
@@ -233,7 +334,10 @@ public sealed class ServerSession
 
             lock (_gate)
             {
-                if (source is not null && string.Equals(source, target, StringComparison.OrdinalIgnoreCase)) Dirty = false;
+                if (source is not null && string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+                {
+                    _baseline = project;
+                }
             }
 
             return new
@@ -262,6 +366,7 @@ public sealed class ServerSession
                 game = GameFolder,
                 index = IndexState(),
                 areas = AreasState(),
+                history = HistoryState(),
                 layout = Project is null ? null : LayoutState(),
             };
         }
@@ -328,28 +433,49 @@ public sealed class ServerSession
         rooms = area.ShippedRooms,
     }).ToArray();
 
-    private object Edit(Func<Project, Project> change)
+    private object? HistoryState() => _history is null
+        ? null
+        : new
+        {
+            canUndo = _history.CanUndo,
+            canRedo = _history.CanRedo,
+            undoLabel = _history.UndoLabel,
+            redoLabel = _history.RedoLabel,
+            steps = _history.UndoCount,
+            undone = _history.RedoCount,
+        };
+
+    private LayoutHistory RequireHistory() => _history ?? throw new SessionException("no_layout", "open a layout first.");
+
+    private object Edit(string label, Func<Project, Project> change)
     {
         lock (_gate)
         {
-            Project project = Project ?? throw new SessionException("no_layout", "open a layout first.");
-
-            Project edited;
+            LayoutHistory history = RequireHistory();
 
             try
             {
-                edited = change(project);
+                history.Apply(label, change);
             }
             catch (LayoutEditException error)
             {
                 throw new SessionException("bad_edit", error.Message);
             }
 
-            Project = edited;
-            Dirty = true;
-
             return State();
         }
+    }
+
+    private Project ReadProject(string path)
+    {
+        if (string.Equals(System.IO.Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            return ProjectJson.Read(path, _registry);
+        }
+
+        Layout layout = CvrLayoutReader.Read(path);
+
+        return ProjectConverter.FromLayout(layout, _registry, _pool).Project;
     }
 
     private object LayoutState()
