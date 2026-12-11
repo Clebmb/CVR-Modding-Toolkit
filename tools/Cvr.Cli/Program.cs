@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Cvr.Core.Content;
+using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
 using Cvr.Core.Validation;
@@ -48,7 +50,7 @@ internal static class Program
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info, write, export, import or validate");
+            Console.Error.WriteLine($"{ToolName}: layout needs a subcommand: info, write, export, import, validate, move, add, remove or save");
             return Usage(2);
         }
 
@@ -59,6 +61,10 @@ internal static class Program
             "export" => ExportCommand(args[1..]),
             "import" => ImportCommand(args[1..]),
             "validate" => ValidateCommand(args[1..]),
+            "move" => EditCommand(args[1..], "move"),
+            "add" => EditCommand(args[1..], "add"),
+            "remove" => EditCommand(args[1..], "remove"),
+            "save" => EditCommand(args[1..], "save"),
             _ => UnknownLayout(args[0]),
         };
     }
@@ -107,7 +113,7 @@ internal static class Program
 
     private static int WriteCommand(string[] args)
     {
-        if (!TryReadInputAndOut(args, "layout write", out string? input, out string? output, out bool json)) return 2;
+        if (!TryReadInputAndOut(args, "layout write", out string? input, out string? output, out bool json, out _)) return 2;
 
         byte[] source;
         Layout layout;
@@ -138,6 +144,7 @@ internal static class Program
             return 1;
         }
 
+        if (!TryBackup(output!, out BackupRecord? backup)) return 1;
         if (!TryWrite(layout, output!)) return 1;
 
         byte[] written = File.ReadAllBytes(output!);
@@ -153,6 +160,7 @@ internal static class Program
                 output = Path.GetFullPath(output!),
                 rooms = layout.RoomCount,
                 bytes = written.Length,
+                backup = backup is null ? (object?)null : new { path = backup.Path, sha256 = backup.Sha256 },
                 sha256Input = sourceHash,
                 sha256Output = writtenHash,
                 identical,
@@ -164,6 +172,12 @@ internal static class Program
 
         Console.WriteLine($"input      : {Path.GetFullPath(input!)}");
         Console.WriteLine($"output     : {Path.GetFullPath(output!)}");
+
+        if (backup is not null)
+        {
+            Console.WriteLine($"backup     : {backup.Path} sha256 {backup.Sha256}");
+        }
+
         Console.WriteLine($"rooms      : {layout.RoomCount}");
         Console.WriteLine($"bytes      : {written.Length}");
         Console.WriteLine($"sha256 in  : {sourceHash}");
@@ -174,7 +188,7 @@ internal static class Program
 
     private static int ExportCommand(string[] args)
     {
-        if (!TryReadInputAndOut(args, "layout export", out string? input, out string? output, out bool json)) return 2;
+        if (!TryReadInputAndOut(args, "layout export", out string? input, out string? output, out bool json, out _)) return 2;
         if (!TryLoadData(out AreaRegistry? registry, out RoomPool? pool)) return 1;
 
         Layout layout;
@@ -281,8 +295,8 @@ internal static class Program
 
     private static int ImportCommand(string[] args)
     {
-        if (!TryReadInputAndOut(args, "layout import", out string? input, out string? output, out bool json)) return 2;
-        if (!TryLoadData(out AreaRegistry? registry, out _)) return 1;
+        if (!TryReadInputAndOut(args, "layout import", out string? input, out string? output, out bool json, out bool force)) return 2;
+        if (!TryLoadData(out AreaRegistry? registry, out RoomPool? pool)) return 1;
 
         Project project;
 
@@ -312,7 +326,16 @@ internal static class Program
         }
 
         Layout layout = ProjectConverter.ToLayout(project);
+        ValidationReport report = LayoutValidator.Validate(ValidationInput.FromProject(project), registry!, pool);
 
+        if (report.HasErrors && !force)
+        {
+            Console.Error.WriteLine($"{ToolName}: {Path.GetFileName(input!)} has {report.ErrorCount} error(s), so nothing was written. Use --force to write it anyway.");
+            PrintFindings(report, Console.Error);
+            return 1;
+        }
+
+        if (!TryBackup(output!, out BackupRecord? backup)) return 1;
         if (!TryWrite(layout, output!)) return 1;
 
         byte[] written = File.ReadAllBytes(output!);
@@ -326,6 +349,9 @@ internal static class Program
                 rooms = layout.RoomCount,
                 saveRooms = layout.SaveRoomCount,
                 bytes = written.Length,
+                backup = backup is null ? (object?)null : new { path = backup.Path, sha256 = backup.Sha256 },
+                errors = report.ErrorCount,
+                warnings = report.WarningCount,
                 sha256 = Hash(written),
                 areas = layout.Areas.ToDictionary(area => area.Area, area => area.Rooms),
             };
@@ -336,11 +362,19 @@ internal static class Program
 
         Console.WriteLine($"input      : {Path.GetFullPath(input!)}");
         Console.WriteLine($"output     : {Path.GetFullPath(output!)}");
+
+        if (backup is not null)
+        {
+            Console.WriteLine($"backup     : {backup.Path} sha256 {backup.Sha256}");
+        }
+
         Console.WriteLine($"rooms      : {layout.RoomCount}");
         Console.WriteLine($"save rooms : {layout.SaveRoomCount}");
+        Console.WriteLine($"validation : {DescribeResult(report)}");
         Console.WriteLine($"areas      : {JoinAreas(layout)}");
         Console.WriteLine($"bytes      : {written.Length}");
         Console.WriteLine($"sha256     : {Hash(written)}");
+        PrintFindings(report, Console.Out);
         return 0;
     }
 
@@ -479,6 +513,247 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine($"{shipped} of {registry.Areas.Count} area codes are in the shipped game; {reserved} are reserved for areas it does not have yet.");
         return 0;
+    }
+
+    private static int EditCommand(string[] args, string edit)
+    {
+        bool json = args.Contains("--json", StringComparer.Ordinal);
+        var operands = new List<string>();
+        string? room = null;
+        string? area = null;
+        string? point = null;
+        string? output = null;
+        bool? save = null;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--json":
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--area":
+                    if (!TryValue(args, ref index, "--area", out area)) return Usage(2);
+                    break;
+                case "--to":
+                case "--at":
+                    if (!TryValue(args, ref index, args[index], out point)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--on":
+                    save = true;
+                    break;
+                case "--off":
+                    save = false;
+                    break;
+                default:
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout {edit} takes one project file, for example MAP_000.json.");
+            return Usage(2);
+        }
+
+        if (output is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout {edit} needs --out <project.json>. Nothing is written without --out.");
+            return Usage(2);
+        }
+
+        if (edit is "move" && (room is null || point is null))
+        {
+            Console.Error.WriteLine($"{ToolName}: layout move needs --room <name> and --to <x>,<z>.");
+            return Usage(2);
+        }
+
+        if (edit is "add" && (area is null || point is null))
+        {
+            Console.Error.WriteLine($"{ToolName}: layout add needs --area <code> and --at <x>,<z>.");
+            return Usage(2);
+        }
+
+        if (edit is "remove" && room is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout remove needs --room <name>.");
+            return Usage(2);
+        }
+
+        if (edit is "save" && (room is null || save is null))
+        {
+            Console.Error.WriteLine($"{ToolName}: layout save needs --room <name> and --on or --off.");
+            return Usage(2);
+        }
+
+        int x = 0;
+        int z = 0;
+
+        if (point is not null && !TryPoint(point, out x, out z))
+        {
+            Console.Error.WriteLine($"{ToolName}: '{point}' is not a cell; write it as x,z, for example 4,0.");
+            return Usage(2);
+        }
+
+        if (!TryLoadData(out AreaRegistry? registry, out RoomPool? pool)) return 1;
+
+        Project project;
+
+        try
+        {
+            project = ProjectJson.Read(operands[0], registry!);
+        }
+        catch (ProjectFormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such file: {operands[0]}");
+            return 1;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such folder: {operands[0]}");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot read {operands[0]}: access denied");
+            return 1;
+        }
+
+        Project edited;
+
+        try
+        {
+            edited = edit switch
+            {
+                "move" => LayoutEditor.Move(project, room!, x, z),
+                "add" => LayoutEditor.Add(project, area!, x, z, registry!, pool!),
+                "remove" => LayoutEditor.Remove(project, room!),
+                _ => LayoutEditor.SetSave(project, room!, save!.Value),
+            };
+        }
+        catch (LayoutEditException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+
+        string change = DescribeEdit(edit, project, edited, room, area, x, z, save);
+
+        try
+        {
+            ProjectJson.Write(edited, output);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such folder: {output}");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot write {output}: access denied");
+            return 1;
+        }
+        catch (IOException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot write {output}: {error.Message}");
+            return 1;
+        }
+
+        ValidationReport report = LayoutValidator.Validate(ValidationInput.FromProject(edited), registry!, pool);
+
+        if (json)
+        {
+            var payload = new
+            {
+                input = Path.GetFullPath(operands[0]),
+                output = Path.GetFullPath(output),
+                edit,
+                change,
+                rooms = edited.RoomCount,
+                errors = report.ErrorCount,
+                warnings = report.WarningCount,
+                clean = report.IsClean,
+                findings = report.Findings.Select(finding => new
+                {
+                    code = finding.Code,
+                    level = finding.IsError ? "error" : "warning",
+                    room = finding.RoomName,
+                    offset = finding.Offset,
+                    message = finding.Message,
+                }),
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return report.HasErrors ? 1 : 0;
+        }
+
+        Console.WriteLine($"input      : {Path.GetFullPath(operands[0])}");
+        Console.WriteLine($"output     : {Path.GetFullPath(output)}");
+        Console.WriteLine($"change     : {change}");
+        Console.WriteLine($"rooms      : {edited.RoomCount}");
+        Console.WriteLine($"result     : {DescribeResult(report)}");
+
+        if (report.HasErrors)
+        {
+            Console.WriteLine("note       : the project was written; layout import will refuse it until the errors are fixed, or with --force.");
+        }
+
+        PrintFindings(report, Console.Out);
+        return report.HasErrors ? 1 : 0;
+    }
+
+    private static string DescribeEdit(string edit, Project before, Project after, string? room, string? area, int x, int z, bool? save)
+    {
+        switch (edit)
+        {
+            case "move":
+                ProjectRoom moved = LayoutEditor.Find(before, room!);
+                return $"{moved.Name.Text} moved from ({moved.X}, {moved.Z}) to ({x}, {z})";
+            case "add":
+                return $"{after.Rooms[^1].Name.Text} added to {area} at ({x}, {z})";
+            case "remove":
+                ProjectRoom gone = LayoutEditor.Find(before, room!);
+                return $"{gone.Name.Text} removed from ({gone.X}, {gone.Z})";
+            default:
+                return $"{room} save flag {(save == true ? "set" : "cleared")}";
+        }
+    }
+
+    private static bool TryValue(string[] args, ref int index, string flag, out string? value)
+    {
+        value = null;
+
+        if (index + 1 >= args.Length)
+        {
+            Console.Error.WriteLine($"{ToolName}: {flag} needs a value.");
+            return false;
+        }
+
+        value = args[++index];
+        return true;
+    }
+
+    private static bool TryPoint(string text, out int x, out int z)
+    {
+        x = 0;
+        z = 0;
+
+        string[] parts = text.Replace(" ", string.Empty, StringComparison.Ordinal).Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+        return parts.Length == 2
+            && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out x)
+            && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out z);
     }
 
     private static int ValidateCommand(string[] args)
@@ -634,18 +909,43 @@ internal static class Program
         Console.WriteLine($"warnings    : {report.WarningCount}");
         Console.WriteLine($"result      : {DescribeResult(report)}");
 
+        PrintFindings(report, Console.Out);
+        return report.HasErrors ? 1 : 0;
+    }
+
+    private static void PrintFindings(ValidationReport report, TextWriter writer)
+    {
         foreach (Finding finding in report.Findings)
         {
             string level = finding.IsError ? "error  " : "warning";
             string room = finding.RoomName.Length > 0 ? finding.RoomName : "(no room)";
             string where = finding.Location.Length > 0 ? " " + finding.Location : string.Empty;
 
-            Console.WriteLine();
-            Console.WriteLine($"{level} {finding.Code,-22} {room}{where}");
-            Console.WriteLine($"        {finding.Message}");
+            writer.WriteLine();
+            writer.WriteLine($"{level} {finding.Code,-22} {room}{where}");
+            writer.WriteLine($"        {finding.Message}");
         }
+    }
 
-        return report.HasErrors ? 1 : 0;
+    private static bool TryBackup(string path, out BackupRecord? backup)
+    {
+        backup = null;
+
+        try
+        {
+            backup = FileBackup.Create(path);
+            return true;
+        }
+        catch (IOException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot keep a backup of {path}: {error.Message}");
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot keep a backup of {path}: access denied");
+            return false;
+        }
     }
 
     private static string DescribeResult(ValidationReport report) => report switch
@@ -718,11 +1018,12 @@ internal static class Program
         }
     }
 
-    private static bool TryReadInputAndOut(string[] args, string command, out string? input, out string? output, out bool json)
+    private static bool TryReadInputAndOut(string[] args, string command, out string? input, out string? output, out bool json, out bool force)
     {
         input = null;
         output = null;
         json = false;
+        force = false;
 
         for (int index = 0; index < args.Length; index++)
         {
@@ -730,6 +1031,9 @@ internal static class Program
             {
                 case "--json":
                     json = true;
+                    break;
+                case "--force":
+                    force = true;
                     break;
                 case "--out":
                     if (index + 1 >= args.Length)
@@ -845,7 +1149,7 @@ internal static class Program
 
     private static int UnknownLayout(string subcommand)
     {
-        Console.Error.WriteLine($"{ToolName}: unknown layout subcommand '{subcommand}'. Use: layout info, layout export, layout import, layout write");
+        Console.Error.WriteLine($"{ToolName}: unknown layout subcommand '{subcommand}'. Use: layout info, write, export, import, validate, move, add, remove or save");
         return Usage(2);
     }
 
@@ -861,7 +1165,11 @@ internal static class Program
               {{ToolName}} layout info <file.cvr> [--json]
               {{ToolName}} layout write <file.cvr> --out <file.cvr> [--json]
               {{ToolName}} layout export <file.cvr> --out <project.json> [--json]
-              {{ToolName}} layout import <project.json> --out <file.cvr> [--json]
+              {{ToolName}} layout import <project.json> --out <file.cvr> [--json] [--force]
+              {{ToolName}} layout move <project.json> --room <name> --to <x>,<z> --out <project.json>
+              {{ToolName}} layout add <project.json> --area <code> --at <x>,<z> --out <project.json>
+              {{ToolName}} layout remove <project.json> --room <name> --out <project.json>
+              {{ToolName}} layout save <project.json> --room <name> --on|--off --out <project.json>
               {{ToolName}} layout validate <file.cvr|project.json> [--game <folder>] [--json]
               {{ToolName}} index build <game-folder> [--json] [--refresh]
 
@@ -871,6 +1179,10 @@ internal static class Program
               layout write   read a run layout file and write it to the path you name
               layout export  turn a run layout file into a project document
               layout import  turn a project document into a run layout file
+              layout move    put a room on a new cell in the project document
+              layout add     add a room to an area, named with the next free index
+              layout remove  drop a room
+              layout save    set or clear the save room flag
               layout validate  report what is wrong with a layout, without changing it
               index build    read the game folder and list its room packages, from the cache when it still matches
 
@@ -879,6 +1191,12 @@ internal static class Program
               --out <path>   where to write; nothing is written without it
               --game <folder>  a game folder, so validation can use the real packages
               --refresh      build the index again even when the cache still matches
+              --room <name>  the room an edit works on
+              --area <code>  the area a new room goes in
+              --to <x>,<z>   the cell a room moves to
+              --at <x>,<z>   the cell a new room starts on
+              --on, --off    set or clear the save room flag
+              --force        write a layout that has errors
             """);
         return exitCode;
     }
