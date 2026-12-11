@@ -9,10 +9,12 @@
 
   <ItemGroup>
     <ProjectReference Include="../Cvr.Core/Cvr.Core.csproj" />
+    <ProjectReference Include="../Cvr.Server/Cvr.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="../data/*.json" CopyToOutputDirectory="PreserveNewest" Link="data/%(Filename)%(Extension)" />
+    <None Include="../../ui/dist/**/*" CopyToOutputDirectory="PreserveNewest" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

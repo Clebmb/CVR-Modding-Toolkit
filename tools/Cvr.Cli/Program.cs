@@ -7,6 +7,8 @@ using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
 using Cvr.Core.Validation;
+using Cvr.Server;
+using Microsoft.Extensions.Hosting;
 
 namespace Cvr.Cli;
 
@@ -31,6 +33,7 @@ internal static class Program
             "layout" => LayoutCommand(args[1..]),
             "areas" => AreasCommand(args[1..]),
             "index" => IndexCommand(args[1..]),
+            "serve" => ServeCommand(args[1..]),
             _ => Unknown(args[0]),
         };
     }
@@ -44,6 +47,111 @@ internal static class Program
         int build = text.IndexOf('+', StringComparison.Ordinal);
         Console.WriteLine($"{ToolName} {(build < 0 ? text : text[..build])}");
         return 0;
+    }
+
+    private static int ServeCommand(string[] args)
+    {
+        string? game = null;
+        string? ui = null;
+        int port = 1747;
+        bool open = true;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--ui":
+                    if (!TryValue(args, ref index, "--ui", out ui)) return Usage(2);
+                    break;
+                case "--port":
+                    if (!TryValue(args, ref index, "--port", out string? number) || !int.TryParse(number, NumberStyles.Integer, CultureInfo.InvariantCulture, out port))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --port needs a number, for example 1747.");
+                        return Usage(2);
+                    }
+
+                    break;
+                case "--no-open":
+                    open = false;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown serve option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (!TryLoadData(out AreaRegistry? registry, out RoomPool? pool)) return 1;
+
+        string uiFolder = ui ?? Path.Combine(AppContext.BaseDirectory, "ui");
+
+        if (!File.Exists(Path.Combine(uiFolder, "index.html")))
+        {
+            Console.Error.WriteLine($"{ToolName}: no page at {uiFolder}.");
+            Console.Error.WriteLine($"{ToolName}: build the UI with: cd ui && npm install && npm run build");
+            return 1;
+        }
+
+        string url = $"http://127.0.0.1:{port}";
+
+        try
+        {
+            var app = CvrServer.Create(new ServerOptions(registry!, pool!, game, uiFolder, port));
+            app.Start();
+
+            Console.WriteLine($"{ToolName} {VersionText()} - local server");
+            Console.WriteLine($"page       : {url}");
+            Console.WriteLine($"api        : {url}/api/health");
+
+            if (game is not null)
+            {
+                Console.WriteLine($"game       : {Path.GetFullPath(game)}");
+            }
+
+            Console.WriteLine("stop       : Ctrl+C");
+
+            if (open) TryOpenBrowser(url);
+
+            app.WaitForShutdown();
+            return 0;
+        }
+        catch (SessionException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (IOException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot start the server on {url}: {error.Message}");
+            return 1;
+        }
+        catch (InvalidOperationException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot start the server on {url}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static void TryOpenBrowser(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Console.Error.WriteLine($"{ToolName}: could not open a browser: {error.Message}");
+        }
+    }
+
+    private static string VersionText()
+    {
+        var attribute = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+        string text = attribute?.InformationalVersion ?? "0.0.0";
+        int build = text.IndexOf('+', StringComparison.Ordinal);
+        return build < 0 ? text : text[..build];
     }
 
     private static int LayoutCommand(string[] args)
@@ -1172,6 +1280,7 @@ internal static class Program
               {{ToolName}} layout save <project.json> --room <name> --on|--off --out <project.json>
               {{ToolName}} layout validate <file.cvr|project.json> [--game <folder>] [--json]
               {{ToolName}} index build <game-folder> [--json] [--refresh]
+              {{ToolName}} serve [--game <folder>] [--port 1747] [--ui <folder>] [--no-open]
 
             Commands:
               areas          list the area codes, and say which the game ships
@@ -1185,6 +1294,7 @@ internal static class Program
               layout save    set or clear the save room flag
               layout validate  report what is wrong with a layout, without changing it
               index build    read the game folder and list its room packages, from the cache when it still matches
+              serve          start the local page and API on 127.0.0.1, and open it
 
             Options:
               --json         print the result as JSON
@@ -1197,6 +1307,9 @@ internal static class Program
               --at <x>,<z>   the cell a new room starts on
               --on, --off    set or clear the save room flag
               --force        write a layout that has errors
+              --port <n>     the port serve listens on, 1747 by default
+              --ui <folder>  the page folder serve reads, ui next to the exe by default
+              --no-open      do not open a browser
             """);
         return exitCode;
     }

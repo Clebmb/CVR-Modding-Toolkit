@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Cvr.Server</RootNamespace>
+    <Description>Local HTTP API and static host for the CVR Modding Toolkit.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Cvr.Core/Cvr.Core.csproj" />
+  </ItemGroup>
+
+</Project>

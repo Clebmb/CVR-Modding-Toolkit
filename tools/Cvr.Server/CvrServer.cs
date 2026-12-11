@@ -1,0 +1,292 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Threading.Channels;
+using Cvr.Core.Formats;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
+
+namespace Cvr.Server;
+
+/// <summary>
+/// The local API. It binds to 127.0.0.1 only and calls the same core the command
+/// line calls, so there is one implementation of every rule.
+/// </summary>
+public static class CvrServer
+{
+    private const string RequestIdKey = "requestId";
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    public static WebApplication Create(ServerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        WebApplicationBuilder builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls($"http://127.0.0.1:{options.Port}");
+        builder.Logging.ClearProviders();
+
+        var session = new ServerSession(options.Registry, options.Pool, options.CacheFolder);
+        var hub = new EventHub();
+
+        if (!string.IsNullOrWhiteSpace(options.GameFolder))
+        {
+            session.Connect(options.GameFolder);
+
+            // Open the first shipped layout, so the page has something to draw at once.
+            try
+            {
+                session.Open("MAP_000.cvr");
+            }
+            catch (SessionException)
+            {
+                // No MAP_000.cvr in this folder is not an error.
+            }
+        }
+
+        builder.Services.AddSingleton(session);
+        builder.Services.AddSingleton(hub);
+        builder.Services.AddSingleton(options);
+
+        WebApplication app = builder.Build();
+
+        app.Use(async (context, next) =>
+        {
+            string id = context.Request.Headers["X-Request-Id"].FirstOrDefault() ?? Guid.NewGuid().ToString("n")[..12];
+            context.Items[RequestIdKey] = id;
+            context.Response.Headers["X-Request-Id"] = id;
+
+            try
+            {
+                await next();
+            }
+            catch (BadHttpRequestException error) when (!context.Response.HasStarted)
+            {
+                await Results.Json(new { error = new { code = "bad_request", message = error.Message, requestId = id } }, Json, statusCode: 400).ExecuteAsync(context);
+            }
+        });
+
+        var files = new PhysicalFileProvider(options.UiFolder);
+        app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
+
+        app.MapGet("/api/health", () => Ok(new { ok = true, name = "cvr", version = Version(), port = options.Port }));
+
+        app.MapGet("/api/state", (HttpContext context, ServerSession s) => Handle(context, () => s.State()));
+        app.MapGet("/api/areas", (HttpContext context, ServerSession s) => Handle(context, () => s.AreasState()));
+        app.MapGet("/api/index", (HttpContext context, ServerSession s) => Handle(context, () => s.Index()));
+        app.MapGet("/api/maps", (HttpContext context, ServerSession s) => Handle(context, () => s.Maps()));
+
+        app.MapPost("/api/game", (HttpContext context, ConnectRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Connect(body.Folder ?? string.Empty); h.Publish("game-connected"); return state; }));
+
+        app.MapPost("/api/open", (HttpContext context, OpenRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Open(body.Name ?? string.Empty); h.Publish("layout-opened"); return state; }));
+
+        app.MapPost("/api/move", (HttpContext context, MoveRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Move(body.Room ?? string.Empty, body.X, body.Z); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/add", (HttpContext context, AddRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Add(body.Area ?? string.Empty, body.X, body.Z); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/remove", (HttpContext context, RoomRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Remove(body.Room ?? string.Empty); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/save", (HttpContext context, SaveRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.SetSave(body.Room ?? string.Empty, body.Save); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/revert", (HttpContext context, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Revert(); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/write", async (HttpContext context, WriteRequest body, ServerSession s, EventHub h) =>
+        {
+            try
+            {
+                object result = await s.WriteAsync(body.Path, body.Force);
+                h.Publish("layout-written");
+                return Ok(result);
+            }
+            catch (SessionException error)
+            {
+                return Fail(context, error.Code, error.Message, error.Status);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or LayoutWriteException)
+            {
+                return Fail(context, "write_failed", error.Message, 500);
+            }
+        });
+
+        app.MapGet("/api/events", async (HttpContext context, EventHub hub) =>
+        {
+            context.Response.ContentType = "text/event-stream";
+            context.Response.Headers.CacheControl = "no-cache";
+
+            (Guid id, ChannelReader<string> reader) = hub.Subscribe();
+
+            try
+            {
+                await context.Response.WriteAsync(": connected\n\n");
+                await context.Response.Body.FlushAsync();
+
+                await foreach (string message in reader.ReadAllAsync(context.RequestAborted))
+                {
+                    await context.Response.WriteAsync($"data: {message}\n\n");
+                    await context.Response.Body.FlushAsync();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The page went away; that is how a stream ends.
+            }
+            finally
+            {
+                hub.Unsubscribe(id);
+            }
+        });
+
+        app.MapGet("/api/openapi.json", () => Ok(OpenApi()));
+
+        app.MapFallback("/api/{**rest}", (HttpContext context) =>
+            Fail(context, "not_found", $"no route for {context.Request.Method} {context.Request.Path}", 404));
+
+        return app;
+    }
+
+    private static string Version()
+    {
+        var attribute = typeof(CvrServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+        string text = attribute?.InformationalVersion ?? "0.0.0";
+        int build = text.IndexOf('+', StringComparison.Ordinal);
+        return build < 0 ? text : text[..build];
+    }
+
+    private static IResult Ok(object? payload) => Results.Json(payload, Json);
+
+    private static IResult Fail(HttpContext context, string code, string message, int status) =>
+        Results.Json(new { error = new { code, message, requestId = context.Items[RequestIdKey] as string ?? string.Empty } }, Json, statusCode: status);
+
+    private static IResult Handle(HttpContext context, Func<object?> action)
+    {
+        try
+        {
+            return Ok(action());
+        }
+        catch (SessionException error)
+        {
+            return Fail(context, error.Code, error.Message, error.Status);
+        }
+        catch (LayoutFormatException error)
+        {
+            return Fail(context, "layout_unreadable", error.Message, 400);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return Fail(context, "io", error.Message, 500);
+        }
+    }
+
+    private static object OpenApi() => new
+    {
+        openapi = "3.1.0",
+        info = new { title = "CVR Modding Toolkit", version = Version(), description = "Local API for layouts, rooms, validation and the content index." },
+        servers = new[] { new { url = "/" } },
+        paths = new Dictionary<string, object>
+        {
+            ["/api/health"] = Get("Liveness and version."),
+            ["/api/state"] = Get("Game folder, content index, areas and the open layout."),
+            ["/api/areas"] = Get("The 14 area codes with their colours."),
+            ["/api/index"] = Get("Content index summary and the rooms it has no package for."),
+            ["/api/maps"] = Get("Every layout in the game folder's Maps folder."),
+            ["/api/game"] = Post("Connect a game folder.", "folder"),
+            ["/api/open"] = Post("Open a layout by file name.", "name"),
+            ["/api/move"] = Post("Move a room.", "room", "x", "z"),
+            ["/api/add"] = Post("Add a room to an area.", "area", "x", "z"),
+            ["/api/remove"] = Post("Remove a room.", "room"),
+            ["/api/save"] = Post("Set or clear the save room flag.", "room", "save"),
+            ["/api/revert"] = Post("Load the open layout from disk again."),
+            ["/api/write"] = Post("Write the open layout to a path.", "path", "force"),
+            ["/api/events"] = Get("Server-sent events: layout-changed, layout-written, layout-opened, game-connected."),
+        },
+    };
+
+    private static object Get(string description) => new
+    {
+        get = new { summary = description, responses = new Dictionary<string, object> { ["200"] = new { description = "ok" } } },
+    };
+
+    private static object Post(string description, params string[] properties) => new
+    {
+        post = new
+        {
+            summary = description,
+            requestBody = new
+            {
+                content = new Dictionary<string, object>
+                {
+                    ["application/json"] = new { schema = new { type = "object", properties = properties.ToDictionary(name => name, _ => (object)new { }) } },
+                },
+            },
+            responses = new Dictionary<string, object>
+            {
+                ["200"] = new { description = "ok" },
+                ["400"] = new { description = "refused" },
+                ["404"] = new { description = "not found" },
+            },
+        },
+    };
+
+    public sealed record ConnectRequest(string? Folder);
+
+    public sealed record OpenRequest(string? Name);
+
+    public sealed record MoveRequest(string? Room, int X, int Z);
+
+    public sealed record AddRequest(string? Area, int X, int Z);
+
+    public sealed record RoomRequest(string? Room);
+
+    public sealed record SaveRequest(string? Room, bool Save);
+
+    public sealed record WriteRequest(string? Path, bool Force);
+}
+
+/// <summary>Fans change notices out to every open event stream.</summary>
+public sealed class EventHub
+{
+    private readonly Dictionary<Guid, Channel<string>> _listeners = new();
+
+    public (Guid Id, ChannelReader<string> Reader) Subscribe()
+    {
+        var channel = Channel.CreateUnbounded<string>();
+        var id = Guid.NewGuid();
+
+        lock (_listeners)
+        {
+            _listeners[id] = channel;
+        }
+
+        return (id, channel.Reader);
+    }
+
+    public void Unsubscribe(Guid id)
+    {
+        lock (_listeners)
+        {
+            if (_listeners.Remove(id, out Channel<string>? channel)) channel.Writer.TryComplete();
+        }
+    }
+
+    public void Publish(string message)
+    {
+        lock (_listeners)
+        {
+            foreach (Channel<string> channel in _listeners.Values) channel.Writer.TryWrite(message);
+        }
+    }
+}

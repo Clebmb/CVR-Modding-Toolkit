@@ -9,6 +9,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cvr.Cli", "Cvr.Cli\Cvr.Cli.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cvr.Core.Tests", "Cvr.Core.Tests\Cvr.Core.Tests.csproj", "{A5F4115B-ABE5-4A7E-97D3-01D2E7DC972E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cvr.Server", "Cvr.Server\Cvr.Server.csproj", "{5AB2D994-5B1C-482B-B93A-DF4BEEC920C3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cvr.Server.Tests", "Cvr.Server.Tests\Cvr.Server.Tests.csproj", "{1840F20F-8669-4BED-A50F-2D53C232FB5E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +34,13 @@ Global
 		{A5F4115B-ABE5-4A7E-97D3-01D2E7DC972E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A5F4115B-ABE5-4A7E-97D3-01D2E7DC972E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A5F4115B-ABE5-4A7E-97D3-01D2E7DC972E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5AB2D994-5B1C-482B-B93A-DF4BEEC920C3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5AB2D994-5B1C-482B-B93A-DF4BEEC920C3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5AB2D994-5B1C-482B-B93A-DF4BEEC920C3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5AB2D994-5B1C-482B-B93A-DF4BEEC920C3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1840F20F-8669-4BED-A50F-2D53C232FB5E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1840F20F-8669-4BED-A50F-2D53C232FB5E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1840F20F-8669-4BED-A50F-2D53C232FB5E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1840F20F-8669-4BED-A50F-2D53C232FB5E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
