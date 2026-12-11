@@ -4,16 +4,18 @@ using UAssetAPI.ExportTypes;
 using UAssetAPI.Kismet;
 using UAssetAPI.UnrealTypes;
 using UAssetAPI.PropertyTypes.Objects;
+using UAssetAPI.PropertyTypes.Structs;
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("usage: dotnet run -- <package.uasset> [--grep text] [--functions] [--dump name]");
+    Console.Error.WriteLine("usage: dotnet run -- <package.uasset> [--grep text] [--functions] [--actors] [--dump name]");
     return 2;
 }
 
 string path = args[0];
 string? grep = null;
 bool functions = false;
+bool actors = false;
 string? dump = null;
 
 for (int index = 1; index < args.Length; index++)
@@ -26,6 +28,9 @@ for (int index = 1; index < args.Length; index++)
             break;
         case "--functions":
             functions = true;
+            break;
+        case "--actors":
+            actors = true;
             break;
         case "--dump":
             if (index + 1 >= args.Length) return 2;
@@ -58,6 +63,54 @@ Console.WriteLine($"unversioned properties: {asset.HasUnversionedProperties}");
 Console.WriteLine($"names     : {asset.GetNameMapIndexList().Count}");
 Console.WriteLine($"imports   : {asset.Imports.Count}");
 Console.WriteLine($"exports   : {asset.Exports.Count}");
+
+if (actors)
+{
+    Console.WriteLine();
+    Console.WriteLine("--- level actors ---");
+    int index = 0;
+
+    foreach (Export export in asset.Exports)
+    {
+        if (export is not NormalExport normal || normal.Data is null) { index++; continue; }
+
+        ObjectPropertyData? root = normal.Data.OfType<ObjectPropertyData>().FirstOrDefault(property => property.Name.ToString() == "RootComponent");
+        string cls = export.GetExportClassType().ToString();
+
+        if (root is null)
+        {
+            index++;
+            continue;
+        }
+
+        Console.WriteLine($"{index,4} {cls,-34} {export.ObjectName,-30} root={root.Value.Index}");
+
+        // The place of an actor is on its root component, as a location and a rotation.
+        if (root.Value.Index > 0 && root.Value.Index <= asset.Exports.Count
+            && asset.Exports[root.Value.Index - 1] is NormalExport component
+            && component.Data is not null)
+        {
+            foreach (StructPropertyData structure in component.Data.OfType<StructPropertyData>())
+            {
+                string values = string.Join(" ", (structure.Value ?? new System.Collections.Generic.List<PropertyData>()).Select(inner => inner switch
+                {
+                    DoublePropertyData d => $"{inner.Name}={d.Value:0.###}",
+                    FloatPropertyData f => $"{inner.Name}={f.Value:0.###}",
+                    _ => string.Empty,
+                }).Where(text => text.Length > 0));
+
+                if (values.Length > 0)
+                {
+                    Console.WriteLine($"       {structure.Name}: {values}");
+                }
+            }
+        }
+
+        index++;
+    }
+
+    return 0;
+}
 
 if (dump is not null)
 {

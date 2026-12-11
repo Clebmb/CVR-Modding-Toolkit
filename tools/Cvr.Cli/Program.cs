@@ -6,6 +6,7 @@ using Cvr.Core.Content;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
+using Cvr.Core.Rooms;
 using Cvr.Core.Validation;
 using Cvr.Server;
 using Microsoft.Extensions.Hosting;
@@ -35,6 +36,7 @@ internal static class Program
             "index" => IndexCommand(args[1..]),
             "serve" => ServeCommand(args[1..]),
             "mcp" => McpCommand(args[1..]),
+            "room" => RoomCommand(args[1..]),
             _ => Unknown(args[0]),
         };
     }
@@ -87,6 +89,169 @@ internal static class Program
         return http
             ? Cvr.Mcp.McpHost.RunHttpAsync(port).GetAwaiter().GetResult()
             : Cvr.Mcp.McpHost.RunStdioAsync(args).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Room packages, without the editor: list the actors in one room, or write the
+    /// package out again and say whether every byte survived. This is the phase 12
+    /// bridge spike; it reads, and only ever writes a copy.
+    /// </summary>
+    private static int RoomCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: room needs a word: actors or check.");
+            return Usage(2);
+        }
+
+        return args[0] switch
+        {
+            "actors" => RoomActorsCommand(args[1..]),
+            "check" => RoomCheckCommand(args[1..]),
+            _ => Unknown($"room {args[0]}"),
+        };
+    }
+
+    private static bool TryRoomOptions(string[] args, out string? game, out string? room, out string? output, out bool json)
+    {
+        game = null;
+        room = null;
+        output = null;
+        json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return false;
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return false;
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return false;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown room option '{args[index]}'.");
+                    return false;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(room))
+        {
+            Console.Error.WriteLine($"{ToolName}: room needs --game <folder> and --room <name>, for example DAC_000.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static int RoomActorsCommand(string[] args)
+    {
+        if (!TryRoomOptions(args, out string? game, out string? room, out _, out bool json)) return Usage(2);
+
+        if (!Directory.Exists(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: no game folder at {game}");
+            return 1;
+        }
+
+        RoomActorReport report;
+
+        try
+        {
+            report = RoomPackage.Read(room!, RoomPackage.PathOf(game!, room!));
+        }
+        catch (Exception error) when (error is FileNotFoundException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+
+        if (json)
+        {
+            var payload = new
+            {
+                room = report.Room,
+                path = report.Path,
+                bytes = report.Bytes,
+                actors = report.Actors,
+                kinds = report.Kinds.Select(kind => new { kind = kind.Kind, count = kind.Count }),
+                milliseconds = report.Milliseconds,
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"room       : {report.Room}");
+        Console.WriteLine($"file       : {report.Path}");
+        Console.WriteLine($"bytes      : {report.Bytes}");
+        Console.WriteLine($"actors     : {report.Actors.Count}");
+        Console.WriteLine($"read       : {report.Milliseconds} ms");
+
+        foreach (RoomActor actor in report.Actors)
+        {
+            Console.WriteLine($"  {actor.Describe()}");
+        }
+
+        Console.WriteLine($"kinds      : {string.Join(", ", report.Kinds.Select(kind => $"{kind.Kind} {kind.Count}"))}");
+        return 0;
+    }
+
+    private static int RoomCheckCommand(string[] args)
+    {
+        if (!TryRoomOptions(args, out string? game, out string? room, out string? output, out bool json)) return Usage(2);
+
+        if (!Directory.Exists(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: no game folder at {game}");
+            return 1;
+        }
+
+        string copy = output ?? Path.Combine(Path.GetTempPath(), "cvr-room-check", room + ".umap");
+        WriteCheck check;
+
+        try
+        {
+            check = RoomPackage.Check(room!, RoomPackage.PathOf(game!, room!), copy);
+        }
+        catch (Exception error) when (error is FileNotFoundException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+
+        if (json)
+        {
+            var payload = new
+            {
+                path = check.Path,
+                copy = check.CopyPath,
+                bytes = check.Bytes,
+                sameBytes = check.SameBytes,
+                sameActors = check.SameActors,
+                actors = check.Actors,
+                readMilliseconds = check.ReadMilliseconds,
+                writeMilliseconds = check.WriteMilliseconds,
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"room       : {room}");
+        Console.WriteLine($"file       : {check.Path}");
+        Console.WriteLine($"bytes      : {check.Bytes}");
+        Console.WriteLine($"copy       : {check.CopyPath}");
+        Console.WriteLine($"same bytes : {(check.SameBytes ? "yes" : "no")}");
+        Console.WriteLine($"same actors: {(check.SameActors ? "yes" : "no")} ({check.Actors})");
+        Console.WriteLine($"time       : read {check.ReadMilliseconds} ms, write {check.WriteMilliseconds} ms");
+        return 0;
     }
 
     private static int ServeCommand(string[] args)
@@ -1447,6 +1612,8 @@ internal static class Program
               {{ToolName}} layout save <project.json> --room <name> --on|--off --out <project.json>
               {{ToolName}} layout validate <file.cvr|project.json> [--game <folder>] [--json]
               {{ToolName}} index build <game-folder> [--json] [--refresh]
+              {{ToolName}} room actors --game <folder> --room <name> [--json]
+              {{ToolName}} room check --game <folder> --room <name> [--out <file>] [--json]
               {{ToolName}} serve [--game <folder>] [--port 1747] [--ui <folder>] [--state <folder>] [--no-open]
 
             Commands:
@@ -1461,6 +1628,8 @@ internal static class Program
               layout save    set or clear the save room flag
               layout validate  report what is wrong with a layout, without changing it
               index build    read the game folder and list its room packages, from the cache when it still matches
+              room actors    list every actor in one room map, with its class and place
+              room check     write a room map out again and say whether every byte survived
               serve          start the local page and API on 127.0.0.1, and open it
 
             Options:

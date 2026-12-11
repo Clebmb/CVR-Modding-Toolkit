@@ -5,4 +5,9 @@
     <Description>Formats, model and commands for Castlevania Remembrance modding.</Description>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Reads cooked UE 5.4 packages: room maps, for the phase 12 bridge spike. -->
+    <PackageReference Include="UAssetAPI" Version="1.1.0" />
+  </ItemGroup>
+
 </Project>
