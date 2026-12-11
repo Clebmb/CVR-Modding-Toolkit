@@ -725,6 +725,31 @@ of ten agent steps produces the expected file.
 Validation list with click-to-select, diff between two layouts, read-only browser
 of rooms, items, enemies and audio from the index.
 
+**Built, 11 December 2026: the two owner items, R13 and R14.** Not the validation
+list, diff view and content browser, which are the rest of this phase.
+
+- **R14, import once.** A layout is converted on its first open and saved under
+  the toolkit's folder with a stamp: source path, size, sha256, toolkit version,
+  time. A later open of that layout reads the copy. A changed source or a changed
+  toolkit version marks the copy stale, with the reason in the page and an
+  **Import again** button, which is the only way it is replaced.
+  *Measured on the 118-room fixture: a cached open takes 24 to 30 ms, a fresh
+  import 22 to 35 ms. The copy is not faster at this size, because the project
+  document is 61 KB and the layout is 2 KB. Not measured on a large mod.*
+- **R13, state across a reload.** `workspace.json` holds the game folder, the open
+  layout, the edits in progress and the seed text, written whole through a
+  temporary file after every change. The content index was already on disk. The
+  page keeps the selected room and the write path in its own storage. The undo
+  history and the plugin state are not kept, and the page says so. An unwritable
+  workspace file is reported in the page instead of failing quietly.
+
+**Tests:** six HTTP tests in `Cvr.Server.Tests/PersistenceTests.cs` (import once
+and the cached reopen; a changed source reported stale and cleared by a reimport;
+a changed toolkit version reported stale; the workspace bringing back the folder,
+the layout and the edit; the seed text surviving a restart; an unwritable
+workspace reported), and one page test that reloads the page and checks the
+layout, the edit, the game folder, the index, the import stamp and the seed line.
+
 **[OWNER]** Clebmb, two more for this phase:
 
 1. Modes and files must survive a reload and a restart: the plugins, the saved
@@ -927,8 +952,8 @@ These items cannot be done by an agent, a CLI or a test:
 | R10 | Text scope is unclear | README says no dialogues; `ST_ScenarioText` and rich text tables exist | Effort estimate for text modding is uncertain. | Read `ST_ScenarioText` in phase 5; plan text support after the owner confirms. |
 | R11 | Performance of a browser map view | One layout has ~120 rooms, a full castle could be thousands of tiles | Sluggish UI. | PixiJS, level-of-detail, culling; measured in phase 8 with a 1,000-room synthetic map. |
 | R12 | Two tools during the transition | Builder is usable today | Split attention, divergent rules. | Freeze the builder at phase 9 parity; one source of truth is the core. |
-| R13 | Nothing survives a reload yet | The UI keeps modes, plugins, saved maps, props, textures, sounds and settings in memory only | A person loses work on a refresh and stops trusting the tool. | Phase 11 writes them to disk: one settings file, one file per saved map, written atomically and restored at load. [OWNER: Clebmb] |
-| R14 | Re-importing a large mod on every open is slow | Reading and converting a map repeats work when nothing changed | Slow reopen, wasted time. | Import once and cache the result with the source path, size and hash; show that stamp in the page and offer a fresh import. [OWNER: Clebmb, phase 11] |
+| R13 | Nothing survives a reload yet | The UI keeps modes, plugins, saved maps, props, textures, sounds and settings in memory only | A person loses work on a refresh and stops trusting the tool. | **Answered in phase 11:** `workspace.json` for the folder, the open layout, the edits and the seed; the page's own storage for the selection and the write path; the index cache from phase 4. Undo history and plugin state are not kept, and the page says so. [OWNER: Clebmb] |
+| R14 | Re-importing a large mod on every open is slow | Reading and converting a map repeats work when nothing changed | Slow reopen, wasted time. | **Answered in phase 11:** one saved import per layout with the source path, size, sha256 and toolkit version; the page shows the stamp and an Import again button. Not faster on the 118-room fixture: 24 to 30 ms from the copy against 22 to 35 ms from the file. [OWNER: Clebmb, phase 11] |
 
 ### 7.1 Open questions
 

@@ -150,8 +150,9 @@ cvr serve --game "C:/Games/CVR"
 
 Then open **http://127.0.0.1:1747/** in a browser. The command prints both the
 page and the API address, and opens the page for you. `--port` changes the port,
-`--no-open` does not start a browser, and `--ui` serves your own `ui/dist` folder
-while you work on the page.
+`--no-open` does not start a browser, `--ui` serves your own `ui/dist` folder
+while you work on the page, and `--state` moves the workspace file, the imports
+and the index cache to the folder you name.
 
 What the page does:
 
@@ -222,6 +223,7 @@ The page is a client of the same core commands as the CLI: one core, two ways in
 | POST | `/api/diff` | `{ path? }` compares with a file, by default the open one |
 | POST | `/api/save` | `{ room, save }` sets the save flag |
 | POST | `/api/revert` | reads the open layout from disk again |
+| POST | `/api/reimport` | reads the layout again and saves a new import |
 | POST | `/api/write` | `{ path, force }` writes the layout |
 | GET | `/api/events` | server-sent events: `layout-changed` after every change |
 | GET | `/api/openapi.json` | the same list as an OpenAPI 3.1 document |
@@ -272,6 +274,36 @@ builds the index again. `--refresh` builds it now.
 Timings on one machine: this project's game folder has 116 packages and takes
 32 ms to build, 16 ms from the cache. A folder with 10,000 packages takes 72 to
 75 ms, 67 ms from the cache, and a 1.0 MB cache file.
+
+## What survives a reload
+
+Everything the page needs is on disk, in the toolkit's own folder. Nothing of it
+goes into the game.
+
+| What | Where | Size, on the 118-room layout |
+| --- | --- | --- |
+| game folder, open layout, edits in progress, seed text | `%LOCALAPPDATA%\CvrModdingToolkit\workspace.json` | 92 KB |
+| one saved import per layout: the stamp and the project document | `%LOCALAPPDATA%\CvrModdingToolkit\imports\<folder hash>\<layout>.json` | 61 KB |
+| content index (already there since phase 4) | `%LOCALAPPDATA%\CvrModdingToolkit\index\content-index-<hash>.json` | 16 KB |
+| selected room and write path | page storage, key `cvr.page.v1` | under 1 KB |
+| undo history, plugin and tool state | **not kept** | — |
+
+The page says the last line itself, in the Import and storage section, so nothing
+is lost without a word. `cvr serve --state <folder>` moves all three files.
+
+### Import once
+
+The first open reads the `.cvr`, converts it, and saves a copy with a stamp: the
+source path, its size, its sha256, the toolkit version and the time. The next
+open of that layout reads the copy. When the source bytes or the toolkit version
+change, the page shows the reason in red and offers **Import again**, which is
+the only way the saved copy is replaced.
+
+Measured on this machine, on the 118-room fixture: a cached open takes 24 to 30
+ms and a fresh import 22 to 35 ms. The saved copy is **not** faster here, because
+the project document is 61 KB while the layout is 2 KB. The copy pays off only
+when conversion is the expensive part, which a large mod may make true; that is
+not measured yet, and the roadmap records it.
 
 ## Seeds
 
@@ -333,16 +365,17 @@ contains a hex colour.
 
 ```
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 160 tests: core, API and MCP
+dotnet test tools/Cvr.sln          # 166 tests: core, the API and MCP
 
 cd ui
 npm run build                     # typecheck and build the page
 npm test                          # 23 unit tests: map maths and shortcuts
-npm run test:e2e                  # 6 page tests in Edge, on a test game folder
+npm run test:e2e                  # 7 page tests in Edge, on a test game folder
 ```
 
-The 160 are 136 in `Cvr.Core.Tests`, 14 HTTP contract tests in `Cvr.Server.Tests`
-and 10 MCP harness tests in `Cvr.Mcp.Tests`. The MCP ones start a real client
+The 166 are 136 in `Cvr.Core.Tests`, 20 HTTP contract tests in `Cvr.Server.Tests`
+and 10 MCP harness tests in `Cvr.Mcp.Tests`. The HTTP tests cover the import stamp
+and the workspace that brings a session back after a restart. The MCP ones start a real client
 over HTTP and over stdio, call every tool, read the resources and run a ten-step
 agent script whose written file is read back.
 
