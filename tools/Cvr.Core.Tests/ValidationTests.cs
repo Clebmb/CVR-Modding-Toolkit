@@ -185,12 +185,35 @@ public class ValidationTests
     [Fact]
     public void A_room_count_that_differs_from_the_game_is_a_warning()
     {
-        ValidationReport report = Check(Room("DAC_000", 0, 0), Room("STR_000", 40, 40));
+        // Every area the game ships has a room here, so this reads as a full castle
+        // with rooms missing, and the count is worth a warning.
+        ValidationReport report = Check(
+            Room("DAC_000", 0, 0),
+            Room("MET_000", 100, 0),
+            Room("UMZ_000", 200, 0),
+            Room("END_000", 300, 0),
+            Room("STR_000", 400, 0));
 
-        Finding finding = Assert.Single(report.WithCode(FindingCodes.AreaRoomCount));
-        Assert.False(finding.IsError);
-        Assert.Contains("1 DAC room", finding.Message, StringComparison.Ordinal);
-        Assert.Contains("ships 27", finding.Message, StringComparison.Ordinal);
+        // One finding per area that is short of its shipped count, and STR is right.
+        Finding[] findings = report.WithCode(FindingCodes.AreaRoomCount).ToArray();
+
+        Assert.Equal(4, findings.Length);
+        Assert.All(findings, finding => Assert.False(finding.IsError));
+
+        Finding dac = findings.First(finding => finding.RoomName == "DAC_000");
+
+        Assert.Contains("1 DAC room", dac.Message, StringComparison.Ordinal);
+        Assert.Contains("ships 27", dac.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_small_map_that_uses_two_areas_is_not_told_about_the_shipped_counts()
+    {
+        // A map made from nothing holds a few rooms on purpose. The shipped counts
+        // describe the shipped castle, not this one.
+        ValidationReport report = Check(Room("DAC_000", 0, 0), Room("MET_000", 100, 0), Room("STR_000", 200, 0));
+
+        Assert.Empty(report.WithCode(FindingCodes.AreaRoomCount));
     }
 
     [Fact]

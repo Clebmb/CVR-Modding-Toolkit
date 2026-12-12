@@ -260,6 +260,12 @@ public static class LayoutValidator
             else groups[existing] = (groups[existing].Area, groups[existing].First, groups[existing].Count + 1);
         }
 
+        // The shipped counts only describe the castle the game ships. A map made
+        // from nothing is a smaller castle on purpose, so the counts are compared
+        // only when the layout has rooms in every area the game ships. A layout that
+        // is missing a whole area still gets the per-area findings it deserves.
+        bool complete = registry.Shipped.All(shipped => groups.Any(group => string.Equals(group.Area, shipped.Code, StringComparison.Ordinal)));
+
         foreach ((string area, int first, int count) in groups)
         {
             AreaDefinition? definition = registry.Find(area);
@@ -272,7 +278,7 @@ public static class LayoutValidator
                 continue;
             }
 
-            if (count != definition.ShippedRooms)
+            if (complete && count != definition.ShippedRooms)
             {
                 findings.Add(new Finding(FindingCodes.AreaRoomCount, FindingLevel.Warning, rooms[first].Name, rooms[first].Offset,
                     $"the layout has {count} {area} room(s) and the game ships {definition.ShippedRooms}"));
