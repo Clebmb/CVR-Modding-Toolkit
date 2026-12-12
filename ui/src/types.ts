@@ -90,6 +90,31 @@ export type RoomInstallResult = {
   sha256: string;
 };
 
+export type SeedPickResult = {
+  text: string;
+  seed: number;
+  pool: string[];
+  folder: string;
+  index: number;
+  file: string;
+  orderProven: boolean;
+  note: string;
+};
+
+export type SaveNameResult = {
+  path: string;
+  name: string | null;
+  offset: number;
+  message: string;
+};
+
+export type SeedSaveResult = {
+  pick: SeedPickResult;
+  save: SaveNameResult;
+  matches: boolean | null;
+  answer: string;
+};
+
 export type RoomArtLayer = {
   name: string;
   source: string;

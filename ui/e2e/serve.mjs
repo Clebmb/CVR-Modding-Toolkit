@@ -47,6 +47,9 @@ await writeFile(join(game, "Content/Level/Transition/Transition.umap"), "");
 await mkdir(join(game, "Config"), { recursive: true });
 await writeFile(join(game, "Config/DefaultGame.ini"), "ProjectVersion=0.5.1.0\n");
 
+// A save with no layout name in it, for the seed panel's compare step.
+await writeFile(join(game, "blank.sav"), "a save with no layout name in it");
+
 // The workspace file and the saved imports live here, never in your own folder.
 const state = join(root, "state");
 await mkdir(state, { recursive: true });

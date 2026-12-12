@@ -17,6 +17,8 @@ import type {
   RoomActorsResult,
   RoomEditResult,
   RoomInstallResult,
+  SeedPickResult,
+  SeedSaveResult,
   RoomArtResult,
   RoomCheckResult,
   WriteResult,
@@ -54,6 +56,11 @@ export function App() {
   const [actorDz, setActorDz] = useState(200);
   const [roomEdit, setRoomEdit] = useState<RoomEditResult | null>(null);
   const [roomInstalled, setRoomInstalled] = useState<RoomInstallResult | null>(null);
+  // What the game's randomizer would do with one seed text, and what a save says.
+  const [seedText, setSeedText] = useState("MAP_000.CVR");
+  const [seedPick, setSeedPick] = useState<SeedPickResult | null>(null);
+  const [seedSavePath, setSeedSavePath] = useState("");
+  const [seedCompare, setSeedCompare] = useState<SeedSaveResult | null>(null);
   const [roomCheck, setRoomCheck] = useState<RoomCheckResult | null>(null);
   // The room view is a view, not a rewrite: two switches, both off at first.
   const [showArt, setShowArt] = useState(false);
@@ -528,6 +535,60 @@ export function App() {
       setNotice({ kind: "ok", text: `${result.actors.length} actors in ${target.name}` });
     } catch (error) {
       setActors(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function askSeed() {
+    setBusy(true);
+    setNotice(null);
+    setSeedCompare(null);
+
+    try {
+      const pick = await api.seed(seedText);
+      setSeedPick(pick);
+      setNotice({
+        kind: "ok",
+        text: `Seed ${pick.text || "(empty)"} gives ${pick.seed} and picks ${pick.file}`,
+      });
+    } catch (error) {
+      setSeedPick(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function compareSeed() {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.seedSave(seedText, seedSavePath.trim());
+      setSeedPick(result.pick);
+      setSeedCompare(result);
+      setNotice({ kind: result.matches === false ? "info" : "ok", text: result.answer });
+    } catch (error) {
+      setSeedCompare(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openSeed() {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.seedOpen(seedText);
+      setState(result.state);
+      setSeedPick(result.pick);
+      setSelected(null);
+      setNotice({ kind: "ok", text: `Opened ${result.pick.file}, the layout this seed picks` });
+    } catch (error) {
       setNotice({ kind: "error", text: describe(error) });
     } finally {
       setBusy(false);
@@ -1221,6 +1282,66 @@ export function App() {
                 ))}
               </div>
             )}
+          </div>
+
+          <div className="section" data-seed="true">
+            <div className="section__title">Seed</div>
+
+            <div className="field-row">
+              <label htmlFor="seed-text">seed text</label>
+              <input id="seed-text" type="text" value={seedText} spellCheck={false} onChange={(event) => setSeedText(event.target.value)} />
+              <button className="btn btn--sm" onClick={() => void askSeed()} disabled={busy}>
+                What would the game pick?
+              </button>
+            </div>
+
+            {seedPick && (
+              <div className="note" data-seed-pick={seedPick.file}>
+                <div>
+                  seed number <b>{seedPick.seed}</b> · one draw gives index <b>{seedPick.index}</b> · the game would pick <b>{seedPick.file}</b>
+                </div>
+                <div className="mono">pool, in the order the folder reader gave it ({seedPick.folder}):</div>
+                <div className="mono" style={{ whiteSpace: "pre-wrap" }}>
+                  {seedPick.pool.map((name, index) => `${index === seedPick.index ? ">" : " "} ${index}. ${name}`).join("\n")}
+                </div>
+                <div className="note" data-seed-note="unproven">
+                  {seedPick.note}
+                </div>
+              </div>
+            )}
+
+            <div className="field-row">
+              <button className="btn btn--sm" onClick={() => void openSeed()} disabled={busy || !seedPick}>
+                Open the picked layout
+              </button>
+            </div>
+
+            <div className="field-row">
+              <label htmlFor="seed-save">save file</label>
+              <input
+                id="seed-save"
+                type="text"
+                value={seedSavePath}
+                spellCheck={false}
+                placeholder="C:/…/Data0.sav"
+                onChange={(event) => setSeedSavePath(event.target.value)}
+              />
+              <button className="btn btn--sm" onClick={() => void compareSeed()} disabled={busy || seedSavePath.trim().length === 0}>
+                Compare with a save
+              </button>
+            </div>
+
+            {seedCompare && (
+              <div className="note" data-seed-compare={seedCompare.matches === null ? "unknown" : seedCompare.matches ? "same" : "different"}>
+                <div>{seedCompare.save.message}</div>
+                <div>{seedCompare.answer}</div>
+              </div>
+            )}
+
+            <div className="note">
+              Follows the game's rule as it was read from the randomizer: MD5 of the seed text, one draw of the engine stream, one index into
+              the layouts in Maps. The file order from disk is unproven, and one game run with a known seed confirms it.
+            </div>
           </div>
 
           <div className="section" data-new-map="true">
