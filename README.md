@@ -40,6 +40,7 @@ cvr layout move "C:/work/MAP_000.json" --room STR_000 --to 0,40 --out "C:/work/M
 cvr layout add "C:/work/MAP_000.json" --area DAC --at 40,40 --out "C:/work/MAP_000.json"
 cvr room actors --game "C:/Games/CVR/CVR" --room DAC_000
 cvr room move --game "C:/Games/CVR/CVR" --room DAC_000 --actor BP_CandleSmall_DarkChapel_C_1 --to 682,0.0075,128 --out "C:/work/DAC_000.umap"
+cvr seed "MAP_000.CVR" --game "C:/Games/CVR/CVR"
 cvr layout duplicate "C:/work/MAP_000.json" --room DAC_005 --out "C:/work/MAP_000.json"
 cvr layout diff "C:/work/MAP_000.json" "C:/work/MAP_001.json"
 cvr layout validate "C:/Games/CVR/CVR/Maps/MAP_000.cvr"
@@ -127,6 +128,16 @@ the counts, not as errors.
 Five commands change a project document: `layout move`, `layout add`, `layout
 remove`, `layout save` and `layout duplicate`. Each one needs `--out`, writes
 JSON, prints what changed, and then runs the validator on the result.
+
+## What a seed picks
+
+`cvr seed <text> --game <folder>` shows what the game's randomizer would do with
+one seed text: the seed number, the one draw's index, the layout file it would
+pick, and the pool of files in `Maps` in the order the folder reader gave them.
+The game does not sort that pool, and the order is unproven against a game run,
+so another order can pick another file. `cvr seed save <text> --save Data0.sav`
+reads a save, names the layout only when the name is one of the pool names, and
+says plainly when it found no name instead of guessing.
 
 ## Make a map from nothing
 

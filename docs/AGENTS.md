@@ -51,6 +51,8 @@ Every tool has one CLI command behind it. Nothing is implemented twice.
 | `room_duplicate` | `room duplicate` | copy an actor and its parts into a copy |
 | `room_delete` | `room delete` | delete an actor from a copy |
 | `room_install` | `room install` | put an edited copy in the game folder, keeping `.bak` |
+| `seed_pick` | `seed` | the layout a seed text picks, the seed number and the pool |
+| `seed_compare` | `seed save` | what a save names, against what the seed picks |
 | `index_build` | `index build` | what the game folder holds |
 | `areas` | `areas` | the 14 area codes and their colours |
 
@@ -107,6 +109,21 @@ cvr room install --game "C:/Games/CVR/CVR" --room DAC_000 --file "C:/work/DAC_00
 game's own `Content/Level` folder. Only `room_install` writes there, and it keeps
 the package that was there as `.bak`. Every result gives the byte counts, the
 sha256 before and after, the runs of bytes that changed, and the checks.
+
+## Seeds
+
+One seed text, one answer: the layout the game would pick from `Maps`, the seed
+number, and the index of the one draw. `seed_pick` also returns the pool in the
+order the folder reader gave it, which is the order the game uses and is not
+sorted. That order is unproven, so another order can pick another file; one game
+run with a known seed is the check. `seed_compare` reads a save, reports a layout
+name only when it is one of the pool names, and says it compared nothing when it
+finds no name.
+
+```
+cvr seed "MAP_000.CVR" --game "C:/Games/CVR/CVR"
+cvr seed save "MAP_000.CVR" --game "C:/Games/CVR/CVR" --save "C:/…/Data0.sav"
+```
 
 ## Resources
 
