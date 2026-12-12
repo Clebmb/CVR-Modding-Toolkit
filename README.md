@@ -362,10 +362,11 @@ items, audio and text wait for the loader (phase 17 in the roadmap).
 
 ## Pictures of the page
 
- holds ten headless screenshots: the tab bar, the three shelves, the
+`docs/shots/` holds ten headless screenshots: the tab bar, the three shelves, the
 property panel, the drop table, a placed copy, the changes view, the seeds view
-and the mods list with its undo.  (in ) takes them again with
+and the mods list with its undo. `npm run shots`, in `ui/`, takes them again with
 Playwright's own Chromium and the source project, so no game folder is written to.
+Plain Edge is never opened.
 
 ## Your own tabs
 
