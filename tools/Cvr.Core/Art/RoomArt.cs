@@ -35,10 +35,14 @@ public sealed record RoomArtReport(
     string Path,
     IReadOnlyList<RoomArtLayer> Layers,
     IReadOnlyList<RoomActor> Actors,
+    IReadOnlyList<ActorSprite> Sprites,
     int Milliseconds)
 {
     /// <summary>True when at least one layer has an image.</summary>
     public bool HasArt => Layers.Any(layer => layer.Ready);
+
+    /// <summary>True when at least one actor class has a real image.</summary>
+    public bool HasSprites => Sprites.Any(sprite => sprite.Ready);
 }
 
 /// <summary>
@@ -66,27 +70,9 @@ public static class RoomArt
         // The package reader keeps the map file open, and the actor reader opens
         // the same file a moment later. A copy in the temp folder keeps the two
         // apart and leaves the game's file untouched.
-        string copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cvr-room-art", Guid.NewGuid().ToString("n") + ".umap");
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(copy)!);
-        File.Copy(path, copy, overwrite: true);
+        string copy = CopyOf(path);
 
-        UAsset asset;
-
-        try
-        {
-            asset = new(copy, EngineVersion.VER_UE5_4, null, CustomSerializationFlags.None);
-        }
-        finally
-        {
-            try
-            {
-                File.Delete(copy);
-            }
-            catch (IOException)
-            {
-                // A handle that is still open does not matter; the temp folder can hold it.
-            }
-        }
+        UAsset asset = new(copy, EngineVersion.VER_UE5_4, null, CustomSerializationFlags.None);
         var layers = new List<RoomArtLayer>();
         string prefix = RoomOf(path) + "_";
 
@@ -111,9 +97,24 @@ public static class RoomArt
         }
 
         RoomActorReport actors = RoomPackage.Read(room, path);
+
+        // One image per class, found through the class package and its sprite.
+        var sprites = new List<ActorSprite>();
+
+        foreach (string actorClass in actors.Actors.Select(actor => actor.Class).Distinct(StringComparer.Ordinal))
+        {
+            sprites.Add(SpriteArt.Resolve(copy, actorClass, gameFolder));
+        }
+
         watch.Stop();
 
-        return new RoomArtReport(room, path, layers.OrderBy(layer => layer.Name, StringComparer.Ordinal).ToArray(), actors.Actors, (int)watch.ElapsedMilliseconds);
+        return new RoomArtReport(
+            room,
+            path,
+            layers.OrderBy(layer => layer.Name, StringComparer.Ordinal).ToArray(),
+            actors.Actors,
+            sprites.OrderBy(sprite => sprite.Class, StringComparer.Ordinal).ToArray(),
+            (int)watch.ElapsedMilliseconds);
     }
 
     /// <summary>Cut the PNG out of one layer package and say what it is.</summary>

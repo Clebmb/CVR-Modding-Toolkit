@@ -256,6 +256,7 @@ internal static class Program
                     bytes = layer.Bytes,
                 }),
                 actors = report.Actors,
+                sprites = report.Sprites,
             };
 
             Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
@@ -278,6 +279,17 @@ internal static class Program
         }
 
         Console.WriteLine($"actors     : {report.Actors.Count}");
+
+        int withArt = report.Sprites.Count(sprite => sprite.Ready);
+        Console.WriteLine($"sprites    : {withArt} of {report.Sprites.Count} classes have an image");
+
+        foreach (ActorSprite sprite in report.Sprites)
+        {
+            Console.WriteLine(sprite.Ready
+                ? $"  {sprite.Class}: {sprite.Width} × {sprite.Height} from {sprite.Texture}"
+                : $"  {sprite.Class}: cannot show — {sprite.Reason}");
+        }
+
         return 0;
     }
 

@@ -110,4 +110,48 @@ public sealed class RoomArtTests
             }
         }
     }
+
+    [Fact]
+    public void A_sprite_is_ready_only_with_an_image()
+    {
+        var ready = new ActorSprite("BP_FallingSpike_C", "/Game/Object/DamageTrap/FallingSpike/Texture/TEX_ChainLink", 6, 130, "AAAA", string.Empty);
+        var none = new ActorSprite("BP_CandleLarge_DAC_C", string.Empty, 0, 0, null, "its textures are cooked");
+
+        Assert.True(ready.Ready);
+        Assert.False(none.Ready);
+        Assert.Null(none.Image);
+    }
+
+    /// <summary>
+    /// One class in DAC_018 keeps a real PNG, and no class in DAC_000 does. The
+    /// numbers are from game 0.5.1 on 12 December 2026.
+    /// </summary>
+    [Fact]
+    public void Dac_018_has_one_real_actor_image_and_dac_000_has_none()
+    {
+        string? game = Environment.GetEnvironmentVariable("CVR_GAME");
+
+        if (string.IsNullOrWhiteSpace(game) || !Directory.Exists(game))
+        {
+            return;
+        }
+
+        RoomArtReport spikes = RoomArt.Read("DAC_018", game);
+        ActorSprite spike = spikes.Sprites.Single(sprite => sprite.Class == "BP_FallingSpike_C");
+
+        Assert.True(spike.Ready);
+        Assert.Equal(6, spike.Width);
+        Assert.Equal(130, spike.Height);
+        Assert.EndsWith("TEX_ChainLink", spike.Texture, StringComparison.Ordinal);
+        Assert.True(spikes.HasSprites);
+
+        // The other classes say why they have no image.
+        Assert.All(spikes.Sprites.Where(sprite => !sprite.Ready), sprite => Assert.False(string.IsNullOrWhiteSpace(sprite.Reason)));
+
+        RoomArtReport chapel = RoomArt.Read("DAC_000", game);
+
+        Assert.False(chapel.HasSprites);
+        Assert.Equal(9, chapel.Sprites.Count);
+        Assert.All(chapel.Sprites, sprite => Assert.Null(sprite.Image));
+    }
 }
