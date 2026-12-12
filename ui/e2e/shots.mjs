@@ -1,0 +1,209 @@
+/*
+ * Screenshots of every new panel, taken headless with the Playwright browser the
+ * UI tests already have. Chromium only: your own Edge is never opened.
+ *
+ * Run with:  node e2e/shots.mjs
+ * The server runs on the source project, and its state in a temp folder, so no
+ * game folder is written to. The Mods shot uses a temp game copy with one mod in it.
+ */
+import { spawn } from "node:child_process";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "@playwright/test";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, "../..");
+const shots = join(repo, "docs/shots");
+const source = "C:/Users/User/Documents/CVR";
+
+const exe = process.env.CVR_EXE ?? join(repo, "tools/Cvr.Cli/bin/Debug/net8.0/cvr.exe");
+
+if (!existsSync(exe)) {
+  console.error("shots.mjs: build the CLI first: dotnet build tools/Cvr.sln");
+  process.exit(1);
+}
+
+const root = await mkdtemp(join(tmpdir(), "cvr-shots-"));
+await mkdir(shots, { recursive: true });
+
+const children = [];
+
+function serve(game, state, port) {
+  const child = spawn(exe, ["serve", "--game", game, "--port", String(port), "--no-open", "--state", state], {
+    env: { ...process.env, DOTNET_ROOT: process.env.DOTNET_ROOT ?? "C:/Users/User/.dotnet" },
+    stdio: "ignore",
+  });
+
+  children.push(child);
+  return child;
+}
+
+async function waitFor(port) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      const answer = await fetch(`http://127.0.0.1:${port}/api/health`);
+
+      if (answer.ok) return;
+    } catch {
+      // Not up yet.
+    }
+
+    await new Promise((done) => setTimeout(done, 500));
+  }
+
+  throw new Error(`the server on ${port} did not answer`);
+}
+
+async function api(port, path, body) {
+  const answer = await fetch(`http://127.0.0.1:${port}${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  return answer.json();
+}
+
+function cli(args) {
+  return new Promise((done, fail) => {
+    const child = spawn(exe, args, { env: { ...process.env, DOTNET_ROOT: process.env.DOTNET_ROOT ?? "C:/Users/User/.dotnet" } });
+    let out = "";
+
+    child.stdout.on("data", (chunk) => (out += chunk));
+    child.stderr.on("data", (chunk) => (out += chunk));
+    child.on("exit", (code) => (code === 0 ? done(out) : fail(new Error(`${args.join(" ")}: ${out}`))));
+  });
+}
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1500, height: 940 }, deviceScaleFactor: 1 });
+const consoleErrors = [];
+
+page.on("console", (message) => {
+  if (message.type() === "error") consoleErrors.push(message.text());
+});
+
+page.on("pageerror", (error) => consoleErrors.push(String(error)));
+
+async function shot(name) {
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: join(shots, name), animations: "disabled" });
+  console.log(`shot ${name}`);
+}
+
+try {
+  /* ---------- the source project: the panels that need real game data ---------- */
+
+  const stateA = join(root, "state-a");
+  await mkdir(join(stateA, "content"), { recursive: true });
+
+  // A texture and a pack on the shelves, so those tabs hold something real.
+  const pack = join(root, "pack-demo");
+  await mkdir(join(pack, "Maps"), { recursive: true });
+  await copyFile(join(source, "CVR.png"), join(pack, "Maps", "art.png"));
+  await writeFile(
+    join(pack, "mod.json"),
+    JSON.stringify({ name: "Cozy Demo", version: "1.0.0", author: "Clebmb", description: "a pack to show the shelf", loadOrder: 0, files: [] }, null, 2),
+  );
+
+  await cli(["content", "add", "--kind", "textures", "--root", join(stateA, "content"), join(source, "CVR.png")]);
+  await cli(["content", "add", "--kind", "packs", "--root", join(stateA, "content"), pack]);
+  await cli(["content", "add", "--kind", "scripts", "--root", join(stateA, "content"), join(repo, "examples/hooks/example-mod/ExampleMod.cs")]);
+
+  serve(source, stateA, 1750);
+  await waitFor(1750);
+
+  await page.goto("http://127.0.0.1:1750/");
+  await page.locator("[data-map-row]").first().waitFor();
+  await page.locator("[data-map-row]", { hasText: "MAP_000.cvr" }).click();
+  await page.locator("[data-room]").first().waitFor();
+  await shot("01-tabs-and-map.png");
+
+  await page.locator('[data-tab="packs"]').click();
+  await page.locator('[data-shelf="packs"]').waitFor();
+  await shot("02-packs.png");
+
+  await page.locator('[data-tab="textures"]').click();
+  await page.locator('[data-shelf="textures"]').waitFor();
+  await shot("03-textures.png");
+
+  await page.locator('[data-tab="scripts"]').click();
+  await page.locator('[data-shelf="scripts"]').waitFor();
+  await shot("04-scripts.png");
+
+  await page.locator('[data-tab="map"]').click();
+  await page.locator('[data-room="DAC_000"]').click();
+  await page.getByRole("button", { name: "List actors" }).click();
+  await page.locator("#actor-name").waitFor();
+  await page.locator("#actor-name").selectOption("BP_ItemChest_C_1");
+  await page.getByRole("button", { name: "Properties", exact: true }).click();
+  await page.locator("[data-props]").waitFor();
+  await page.locator("[data-props]").scrollIntoViewIfNeeded();
+  await shot("05-properties-chest.png");
+
+  await page.locator("[data-drops]").scrollIntoViewIfNeeded();
+  await page.locator("[data-drop-table]").first().waitFor();
+  await shot("06-drops.png");
+
+  // A placement: pick the actor, arm the click, click the map.
+  await page.getByRole("button", { name: "Place a copy" }).scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Place a copy" }).click();
+  await page.locator("svg.map__svg, .map svg").first().click({ position: { x: 360, y: 260 } });
+  await page.waitForTimeout(900);
+  await shot("07-placement.png");
+
+  // A real diff: the save flag on one room, then the Changes tab.
+  await api(1750, "/api/save", { room: "DAC_000", save: true });
+  await page.locator('[data-tab="changes"]').click();
+  await page.locator("[data-changes-count]").waitFor();
+  await shot("08-changes.png");
+
+  await page.locator('[data-tab="seeds"]').click();
+  await page.locator('[data-seeds-page]').waitFor();
+  await page.getByLabel("seed text").fill("my-run-7");
+  await page.getByRole("button", { name: "Pick", exact: true }).click();
+  await page.locator("[data-seed-pick]").waitFor();
+  await page.getByRole("button", { name: "Keep this one" }).click();
+  await page.locator("[data-seed-row]").first().waitFor();
+  await shot("09-seeds.png");
+
+  /* ---------- a temp game copy: Mods with Undo ---------- */
+
+  const stateB = join(root, "state-b");
+  const gameB = join(root, "game-b");
+  await mkdir(join(gameB, "Maps"), { recursive: true });
+  await mkdir(join(gameB, "Content/Level/DAC"), { recursive: true });
+  await copyFile(join(source, "Maps", "MAP_000.cvr"), join(gameB, "Maps", "MAP_000.cvr"));
+
+  const mod = join(root, "mod-demo");
+  await mkdir(join(mod, "Maps"), { recursive: true });
+  await copyFile(join(source, "Maps", "MAP_000.cvr"), join(mod, "Maps", "DEMO.cvr"));
+  await writeFile(
+    join(mod, "mod.json"),
+    JSON.stringify({ name: "demo-layout", version: "1.0.0", author: "Clebmb", description: "one layout, to show an undo", loadOrder: 0, files: [{ path: "Maps/DEMO.cvr" }] }, null, 2),
+  );
+
+  await cli(["mod", "install", mod, "--game", gameB]);
+  serve(gameB, stateB, 1751);
+  await waitFor(1751);
+
+  await page.goto("http://127.0.0.1:1751/");
+  await page.locator("[data-mod-row]").first().waitFor({ timeout: 20_000 });
+  await page.locator("[data-mods-section]").scrollIntoViewIfNeeded();
+  await shot("10-mods-undo.png");
+
+  if (consoleErrors.length > 0) {
+    console.log("page errors:");
+    for (const error of consoleErrors) console.log(`  ${error}`);
+  } else {
+    console.log("page errors: none");
+  }
+} finally {
+  await browser.close();
+  for (const child of children) child.kill();
+  await new Promise((done) => setTimeout(done, 500));
+  await rm(root, { recursive: true, force: true }).catch(() => undefined);
+}
