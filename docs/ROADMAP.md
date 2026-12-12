@@ -941,9 +941,27 @@ by verify, install/list/uninstall restoring the previous file, the `Maps/`-only
 rule (five refusals), a second version refused without force, a manifest with no
 files, the name rule, and one game-gated test on the real layout.
 
-**Not built yet:** the loader contract (the game-side hook), the page panel, and
-the MCP tools. Those wait for the owner's call on game hooks, and for rooms,
-sprites, items, audio and text — a layout needs none of it.
+**Built after that, same day: the page panel and the API.** `GET /api/games` lists
+the folders this machine knows, with a name and a kind: the shipped build
+(`C:\Games\CVR\CVR`) and the source project. `GET /api/mods` lists the installed
+mods; `POST /api/mods/pack|verify|install|uninstall` do the four actions. Every
+refusal over these routes has the one error shape the other routes use, and an
+already-installed version is a 409.
+
+The **Mods** panel lists each mod with its name, version, author, file count and
+load order, and it names the folder it writes into. Pack, Verify, Install and
+Remove all sit in the panel, and Install and Remove ask in a dialog first. The
+header lists the known folders as buttons, so the shipped build is one click away
+and never confused with the source.
+
+**Tests:** 8 server contract tests over a temp game folder, 4 core tests for the
+folder kinds, and one Playwright test that packs a fixture mod, verifies it,
+refuses install when the dialog is cancelled, installs, and removes it again —
+all inside the temp game copy `e2e/serve.mjs` makes.
+
+**Not built yet:** the loader contract (the game-side hook) and the MCP tools.
+Those wait for the owner's call on game hooks, and for rooms, sprites, items,
+audio and text — a layout needs none of it.
 
 ### Phase 18 — Polish and distribution **[HUMAN]**
 

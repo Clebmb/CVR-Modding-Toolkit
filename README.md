@@ -15,22 +15,28 @@ Read a run layout file, print its rooms, write it back, turn it into a project
 you can read and edit as JSON, check any of it for problems, edit it in a
 browser, and give an agent the same commands over MCP.
 
+The game folder in these examples is the **shipped build**, `C:\Games\CVR\CVR`: the
+folder that holds `Maps` and `Content`, beside `Castlevania Remembrance.exe`. That
+is the folder the game reads when it runs. The **source project**,
+`C:\Users\User\Documents\CVR`, is what the editor saves; the page lists both
+under **Known folders**. [RUNNING.md](docs/RUNNING.md) section 0 says more.
+
 ```
-cvr layout info "C:/Games/CVR/Maps/MAP_000.cvr"
-cvr layout write "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.cvr"
-cvr layout export "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.json"
+cvr layout info "C:/Games/CVR/CVR/Maps/MAP_000.cvr"
+cvr layout write "C:/Games/CVR/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.cvr"
+cvr layout export "C:/Games/CVR/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.json"
 cvr layout import "C:/work/MAP_000.json" --out "C:/work/MAP_000.cvr"
 cvr layout move "C:/work/MAP_000.json" --room STR_000 --to 0,40 --out "C:/work/MAP_000.json"
 cvr layout add "C:/work/MAP_000.json" --area DAC --at 40,40 --out "C:/work/MAP_000.json"
 cvr layout duplicate "C:/work/MAP_000.json" --room DAC_005 --out "C:/work/MAP_000.json"
 cvr layout diff "C:/work/MAP_000.json" "C:/work/MAP_001.json"
-cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr"
+cvr layout validate "C:/Games/CVR/CVR/Maps/MAP_000.cvr"
 cvr layout validate "C:/work/MAP_000.json" --json
-cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr" --game "C:/Games/CVR"
-cvr index build "C:/Games/CVR"
-cvr room actors "C:/Games/CVR" --room DAC_000
-cvr room check "C:/Games/CVR" --room DAC_000
-cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR" --as MAP_000.cvr
+cvr layout validate "C:/Games/CVR/CVR/Maps/MAP_000.cvr" --game "C:/Games/CVR/CVR"
+cvr index build "C:/Games/CVR/CVR"
+cvr room actors "C:/Games/CVR/CVR" --room DAC_000
+cvr room check "C:/Games/CVR/CVR" --room DAC_000
+cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR/CVR" --as MAP_000.cvr
 cvr areas
 cvr mcp                     # the same commands, for an agent
 ```
@@ -147,8 +153,8 @@ A room is a package in `Content/Level/<area>/<area>_<nnn>.umap`. Two commands
 read one and change nothing:
 
 ```
-cvr room actors "C:/Games/CVR" --room DAC_000
-cvr room check "C:/Games/CVR" --room DAC_000
+cvr room actors "C:/Games/CVR/CVR" --room DAC_000
+cvr room check "C:/Games/CVR/CVR" --room DAC_000
 ```
 
 `room actors` lists every object in the package that has a root component, with
@@ -159,7 +165,7 @@ same 68,461 bytes.
 
 ```
 room       : DAC_000
-file       : C:/Games/CVR\Content\Level\DAC\DAC_000.umap
+file       : C:/Games/CVR/CVR\Content\Level\DAC\DAC_000.umap
 bytes      : 68461
 actors     : 16
 read       : 244 ms
@@ -187,19 +193,19 @@ was there as `.bak`. It refuses a folder that is not a game, and it refuses a
 name that is a path or does not end in `.cvr`.
 
 ```
-cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR" --as MAP_000.cvr
+cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR/CVR" --as MAP_000.cvr
 ```
 
 ```
-game       : C:/Games/CVR
-maps       : C:/Games/CVR/Maps
+game       : C:/Games/CVR/CVR
+maps       : C:/Games/CVR/CVR/Maps
 file       : MAP_000.cvr
 bytes      : 2040
 sha256     : 8d5edc7a…
 rooms      : 118
 result     : MAP_000.cvr is in the game folder with 118 rooms; the file that was there is kept as MAP_000.cvr.bak.
-replaced   : C:/Games/CVR/Maps/MAP_000.cvr (2040 bytes, sha256 8d5edc7a…)
-kept       : C:/Games/CVR/Maps/MAP_000.cvr.bak (2040 bytes, sha256 6ad693ce…)
+replaced   : C:/Games/CVR/CVR/Maps/MAP_000.cvr (2040 bytes, sha256 8d5edc7a…)
+kept       : C:/Games/CVR/CVR/Maps/MAP_000.cvr.bak (2040 bytes, sha256 6ad693ce…)
 
 the Maps folder now:
   MAP_000.cvr            2040 bytes
@@ -222,9 +228,9 @@ file in place, keeps what was there as `.bak`, and writes a record under
 ```
 cvr mod pack "C:/work/my-mod" --out "C:/work/my-mod.cvrmod"
 cvr mod verify "C:/work/my-mod.cvrmod"
-cvr mod install "C:/work/my-mod.cvrmod" --game "C:/Games/CVR"
-cvr mod list --game "C:/Games/CVR"
-cvr mod uninstall my-mod --game "C:/Games/CVR"
+cvr mod install "C:/work/my-mod.cvrmod" --game "C:/Games/CVR/CVR"
+cvr mod list --game "C:/Games/CVR/CVR"
+cvr mod uninstall my-mod --game "C:/Games/CVR/CVR"
 ```
 
 ```
@@ -238,6 +244,10 @@ cvr mod uninstall my-mod --game "C:/Games/CVR"
 }
 ```
 
+The page has the same four actions in its **Mods** panel: pack, verify, install
+and remove, with a confirmation before anything goes into a game folder, and it
+names the folder it writes into.
+
 This build installs layout mods only: a `.cvr` under `Maps/`, which the game
 reads with no change of its own. A path outside `Maps/`, a path with `..`, and a
 file that is not a layout are refused, and the reason is printed. Rooms, sprites,
@@ -250,7 +260,7 @@ real game folder: it lists layouts, draws the castle, edits rooms and writes a
 `.cvr`. It binds to `127.0.0.1` only, so nothing on your network can reach it.
 
 ```
-cvr serve --game "C:/Games/CVR"
+cvr serve --game "C:/Games/CVR/CVR"
 ```
 
 Then open **http://127.0.0.1:1747/** in a browser. The command prints both the

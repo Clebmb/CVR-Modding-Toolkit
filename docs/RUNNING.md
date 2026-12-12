@@ -7,6 +7,29 @@ The toolkit writes into the game's `Maps` folder only when you press a button
 and name the file. A file that is there is kept as `.bak`, and the page lists
 every file the install added, replaced or kept.
 
+## 0. Two folders, and which one is the game
+
+This machine has two copies of the game's content, and they have different jobs.
+
+| Folder | What it is | What it holds |
+| --- | --- | --- |
+| `C:\Games\CVR\CVR` | **The shipped build.** The game you play. | `Castlevania Remembrance.exe` in `..`, `CVR-Win64-Shipping.exe` in `Binaries\Win64`, `Content\Paks\CVR-Windows.ucas`, and `Maps` with `MAP_000.cvr`, `MAP_001.cvr`, `MAP_Base.cvr`. |
+| `C:\Users\User\Documents\CVR` | **The source project.** What the editor saves, and where the toolkit's documents live. | `CVR.uproject`, `Content\Level` with the room maps, `Maps` with the same three files. |
+
+The shipped build keeps its `Maps` beside the executable, so a playtest most
+likely reads `C:\Games\CVR\CVR\Maps`, not the source project's `Maps`. A file in
+the source project changes what the editor sees, not what the game plays. Part 1
+of section 6 checks this with one install.
+
+So: **install into the shipped build, and play there.** Point the toolkit at
+`C:\Games\CVR\CVR`. The page lists both folders under **Known folders** at the
+top, with the name of each, so no one has to remember a path. Both folders hold
+the same three layouts, so an install into the shipped build is easy to see.
+
+Both folders hold the same three layouts with the same bytes today
+(`MAP_000.cvr` is sha256 `8d5edc7a…`, 2040 bytes). They differ only in date, so a
+change made in one never appears in the other on its own.
+
 ## 1. Keep the originals
 
 Copy your game's `Maps` folder somewhere safe before the first change. The
@@ -16,7 +39,7 @@ second write leaves you a copy of the first.
 ## 2. Turn the layout into a project you can edit
 
 ```
-cvr layout export "C:/Games/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.json"
+cvr layout export "C:/Games/CVR/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.json"
 ```
 
 You get 118 rooms, 11 of them save rooms, in one readable JSON document.
@@ -56,7 +79,7 @@ there.
 Start the page:
 
 ```
-cvr serve --game "C:/Games/CVR"
+cvr serve --game "C:/Games/CVR/CVR"
 ```
 
 Open **http://127.0.0.1:1747/**, open `MAP_000.cvr`, and edit a room: move
@@ -78,8 +101,8 @@ The install writes the open layout, so you do not need `layout import` first.
 ### The command line
 
 ```
-cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR" --as MAP_000.cvr
-cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR" --as MAP_000.cvr --dry-run
+cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR/CVR" --as MAP_000.cvr
+cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR/CVR" --as MAP_000.cvr --dry-run
 ```
 
 `install` checks that the folder is a game (it has `Maps`, and `Content`,
@@ -102,7 +125,9 @@ and send the answers; parts 2 to 4 can wait for another day.
 ### Part 1: the playtest (5 minutes)
 
 1. Do section 5 with `MAP_000.cvr`, after you moved `STR_000` to a free cell.
-2. Start the game.
+   Install it into the shipped build, `C:\Games\CVR\CVR`.
+2. Start the game: run `C:\Games\CVR\Castlevania Remembrance.exe`. The Windows
+   shortcut starts the same file.
 3. Choose **New Game**. To keep your save, choose **Continue** and go to the
    castle map instead.
 4. Open the castle map.
