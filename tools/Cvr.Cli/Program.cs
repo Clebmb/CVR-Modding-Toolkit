@@ -117,8 +117,234 @@ internal static class Program
             "actors" => RoomActorsCommand(args[1..]),
             "check" => RoomCheckCommand(args[1..]),
             "art" => RoomArtCommand(args[1..]),
+            "move" => RoomEditCommand(args[1..], "move"),
+            "duplicate" => RoomEditCommand(args[1..], "duplicate"),
+            "delete" => RoomEditCommand(args[1..], "delete"),
+            "install" => RoomInstallCommand(args[1..]),
             _ => Unknown($"room {args[0]}"),
         };
+    }
+
+    /// <summary>
+    /// Edit one actor in a room package: move it and turn it, copy it, or delete it.
+    /// The edit is made on a copy; the game's own package is only touched by the
+    /// install step.
+    /// </summary>
+    private static int RoomEditCommand(string[] args, string kind)
+    {
+        string? game = null;
+        string? room = null;
+        string? actorName = null;
+        string? output = null;
+        string? point = null;
+        string? rotation = null;
+        string? by = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--actor":
+                    if (!TryValue(args, ref index, "--actor", out actorName)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--to":
+                    if (!TryValue(args, ref index, "--to", out point)) return Usage(2);
+                    break;
+                case "--rotate":
+                    if (!TryValue(args, ref index, "--rotate", out rotation)) return Usage(2);
+                    break;
+                case "--by":
+                    if (!TryValue(args, ref index, "--by", out by)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown room {kind} option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(room) || string.IsNullOrWhiteSpace(actorName))
+        {
+            Console.Error.WriteLine($"{ToolName}: room {kind} needs --game <folder>, --room <name> and --actor <name>.");
+            return Usage(2);
+        }
+
+        if (string.IsNullOrWhiteSpace(output))
+        {
+            Console.Error.WriteLine($"{ToolName}: room {kind} needs --out <file.umap>. Nothing is written without --out.");
+            return Usage(2);
+        }
+
+        if (!Directory.Exists(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: no game folder at {game}");
+            return 1;
+        }
+
+        string path = RoomPackage.PathOf(game, room!);
+
+        if (!File.Exists(path))
+        {
+            Console.Error.WriteLine($"{ToolName}: the game folder has no package for {room}: {path}");
+            return 1;
+        }
+
+        try
+        {
+            RoomEditor.RefuseGameWrite(game!, output!);
+
+            if (kind == "move" && !TryTriple(point, out double x, out double y, out double z))
+            {
+                Console.Error.WriteLine($"{ToolName}: room move needs --to <x>,<y>,<z>, for example 682,0.0075,128.");
+                return Usage(2);
+            }
+
+            if (kind == "duplicate" && !TryTriple(by, out _, out _, out _))
+            {
+                Console.Error.WriteLine($"{ToolName}: room duplicate needs --by <dx>,<dy>,<dz>, for example 0,0,200.");
+                return Usage(2);
+            }
+
+            RoomEditResult result;
+
+            if (kind == "move")
+            {
+                TryTriple(point, out double px, out double py, out double pz);
+                bool turn = !string.IsNullOrWhiteSpace(rotation);
+                double pitch = 0;
+                double yaw = 0;
+                double roll = 0;
+
+                if (turn && !TryTriple(rotation, out pitch, out yaw, out roll))
+                {
+                    Console.Error.WriteLine($"{ToolName}: --rotate takes <pitch>,<yaw>,<roll>, for example 0,90,0.");
+                    return Usage(2);
+                }
+
+                result = RoomEditor.Move(room!, path, actorName!, new ActorPlace(px, py, pz, pitch, yaw, roll), output!, turn);
+            }
+            else if (kind == "duplicate")
+            {
+                TryTriple(by, out double dx, out double dy, out double dz);
+                result = RoomEditor.Duplicate(room!, path, actorName!, dx, dy, dz, output!);
+            }
+            else
+            {
+                result = RoomEditor.Delete(room!, path, actorName!, output!);
+            }
+
+            if (json)
+            {
+                Console.Out.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+            }
+            else
+            {
+                Console.Out.WriteLine($"room       : {result.Room}");
+                Console.Out.WriteLine($"actor      : {result.Actor}");
+                Console.Out.WriteLine($"change     : {result.Summary}");
+                Console.Out.WriteLine($"copy       : {result.Output}" + (result.Backup is null ? string.Empty : $" (the file there is kept as {Path.GetFileName(result.Backup)})"));
+                Console.Out.WriteLine($"bytes      : {result.BytesBefore} -> {result.BytesAfter} ({result.ChangedBytes} byte(s) changed in {result.Changes.Count} run(s))");
+                Console.Out.WriteLine($"sha256     : {result.Sha256Before} -> {result.Sha256After}");
+                Console.Out.WriteLine($"actors     : {result.ActorsBefore.Count} -> {result.ActorsAfter.Count}, {result.Changed} changed, {result.Added} added, {result.Removed} removed");
+                Console.Out.WriteLine($"checks     : the actor list is as asked, every other actor is unchanged, the package reads back");
+            }
+
+            return 0;
+        }
+        catch (RoomEditException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>Put an edited package into the game folder, keeping what was there as .bak.</summary>
+    private static int RoomInstallCommand(string[] args)
+    {
+        string? game = null;
+        string? room = null;
+        string? file = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--file":
+                    if (!TryValue(args, ref index, "--file", out file)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown room install option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(room) || string.IsNullOrWhiteSpace(file))
+        {
+            Console.Error.WriteLine($"{ToolName}: room install needs --game <folder>, --room <name> and --file <file.umap>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            RoomInstallResult result = RoomEditor.Install(room!, game!, file!);
+
+            if (json)
+            {
+                Console.Out.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+            }
+            else
+            {
+                Console.Out.WriteLine($"room       : {result.Room}");
+                Console.Out.WriteLine($"installed  : {result.Target} ({result.Bytes} bytes, sha256 {result.Sha256[..16]}…)");
+                Console.Out.WriteLine($"backup     : {result.Backup ?? "none, there was no package to keep"}");
+            }
+
+            return 0;
+        }
+        catch (RoomEditException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>Three numbers written as <c>a,b,c</c>.</summary>
+    private static bool TryTriple(string? text, out double a, out double b, out double c)
+    {
+        a = 0;
+        b = 0;
+        c = 0;
+
+        if (string.IsNullOrWhiteSpace(text)) return false;
+
+        string[] parts = text.Split(',');
+
+        return parts.Length == 3
+            && double.TryParse(parts[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out a)
+            && double.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out b)
+            && double.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out c);
     }
 
     private static bool TryRoomOptions(string[] args, out string? game, out string? room, out string? output, out bool json)
@@ -2492,6 +2718,10 @@ internal static class Program
               {{ToolName}} room actors --game <folder> --room <name> [--json]
               {{ToolName}} room check --game <folder> --room <name> [--out <file>] [--json]
               {{ToolName}} room art --game <folder> --room <name> [--out <folder>] [--json]
+              {{ToolName}} room move --game <folder> --room <name> --actor <name> --to <x>,<y>,<z> [--rotate <pitch>,<yaw>,<roll>] --out <file.umap>
+              {{ToolName}} room duplicate --game <folder> --room <name> --actor <name> --by <dx>,<dy>,<dz> --out <file.umap>
+              {{ToolName}} room delete --game <folder> --room <name> --actor <name> --out <file.umap>
+              {{ToolName}} room install --game <folder> --room <name> --file <file.umap>
               {{ToolName}} install <file.cvr> --game <folder> [--as <name>] [--maps <folder>] [--dry-run] [--json]
               {{ToolName}} mod pack <folder> [--out <file.cvrmod>] [--json]
               {{ToolName}} mod verify <file.cvrmod> [--json]
@@ -2520,6 +2750,10 @@ internal static class Program
               room actors    list every actor in one room map, with its class and place
               room check     write a room map out again and say whether every byte survived
               room art       list the art layers of a room, and write their images out
+              room move      move an actor to a place, and turn it, into a copy of the package
+              room duplicate copy an actor beside itself into a copy of the package
+              room delete    delete an actor from a copy of the package
+              room install   put an edited package in the game folder, keeping what was there
               install        put a layout in the game's Maps folder, keeping what was there
               editor         the answers the Unreal editor plugin asks for, as JSON
               serve          start the local page and API on 127.0.0.1, and open it
