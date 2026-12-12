@@ -1,4 +1,19 @@
-import type { AppState, DiffResult, InstallResult, MapsResult, RoomActorsResult, RoomArtResult, RoomCheckResult, WriteResult } from "./types";
+import type {
+  AppState,
+  DiffResult,
+  GamesResult,
+  InstallResult,
+  MapsResult,
+  ModCheckResult,
+  ModInstallResult,
+  ModPackResult,
+  ModsResult,
+  ModUninstallResult,
+  RoomActorsResult,
+  RoomArtResult,
+  RoomCheckResult,
+  WriteResult,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -49,4 +64,10 @@ export const api = {
   roomActors: (room: string) => call<RoomActorsResult>("/api/room/actors", { room }),
   roomCheck: (room: string) => call<RoomCheckResult>("/api/room/check", { room }),
   install: (name: string, force: boolean) => call<InstallResult>("/api/install", { name, force }),
+  games: () => call<GamesResult>("/api/games"),
+  mods: () => call<ModsResult>("/api/mods"),
+  modPack: (folder: string, output: string) => call<ModPackResult>("/api/mods/pack", { folder, output }),
+  modVerify: (file: string) => call<ModCheckResult>("/api/mods/verify", { file }),
+  modInstall: (file: string, force: boolean) => call<ModInstallResult>("/api/mods/install", { file, force }),
+  modUninstall: (name: string) => call<ModUninstallResult>("/api/mods/uninstall", { name }),
 };

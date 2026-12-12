@@ -1,8 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
 import { shortcutFor } from "./keyboard";
 import { MapView } from "./MapView";
-import type { AppState, DiffResult, InstallResult, MapSummary, Room, RoomActorsResult, RoomArtResult, RoomCheckResult, WriteResult } from "./types";
+import type {
+  AppState,
+  DiffResult,
+  GameFolderInfo,
+  GamesResult,
+  InstallResult,
+  MapSummary,
+  ModCheckResult,
+  ModInstallResult,
+  ModPackResult,
+  ModsResult,
+  Room,
+  RoomActorsResult,
+  RoomArtResult,
+  RoomCheckResult,
+  WriteResult,
+} from "./types";
 
 type Notice = { kind: "ok" | "error" | "info"; text: string };
 
@@ -30,6 +46,15 @@ export function App() {
   const [roomArt, setRoomArt] = useState<RoomArtResult | null>(null);
   const [visibleRooms, setVisibleRooms] = useState<string[]>([]);
   const [artError, setArtError] = useState<string | null>(null);
+  // Mods work on whatever folder is connected, and the page names that folder
+  // beside every button, so a shipped build never gets confused with a source.
+  const [games, setGames] = useState<GamesResult | null>(null);
+  const [mods, setMods] = useState<ModsResult | null>(null);
+  const [modFolder, setModFolder] = useState("");
+  const [modArchive, setModArchive] = useState("");
+  const [modForce, setModForce] = useState(false);
+  const [modCheck, setModCheck] = useState<ModCheckResult | null>(null);
+  const [lastMod, setLastMod] = useState<ModPackResult | ModInstallResult | null>(null);
 
   const layout = state?.layout ?? null;
   const history = state?.history ?? null;
@@ -54,7 +79,10 @@ export function App() {
         if (next.game) {
           const list = await api.maps();
           setMaps(list.maps);
+          setMods(await api.mods());
         }
+
+        setGames(await api.games());
       } catch (error) {
         setNotice({ kind: "error", text: describe(error) });
       }
@@ -68,7 +96,9 @@ export function App() {
     }
   }, [layoutName]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Before the paint, so the two number fields always show the room the page
+    // has selected, and never the cell of the room before it.
     if (room) setPos({ x: room.x, z: room.z });
   }, [room?.name, room?.x, room?.z]);
 
@@ -203,6 +233,147 @@ export function App() {
       }
 
       setNotice({ kind: "ok", text: `Connected ${next.game ?? folder}` });
+      void refreshMods();
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refreshMods() {
+    try {
+      setMods(await api.mods());
+    } catch {
+      // No game folder yet is not an error for this panel.
+      setMods(null);
+    }
+  }
+
+  async function packMod() {
+    if (modFolder.trim().length === 0) {
+      setNotice({ kind: "error", text: "Name the mod folder to pack." });
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.modPack(modFolder.trim(), modArchive.trim());
+      setLastMod(result);
+      setModArchive(result.archive);
+      setModCheck(null);
+      setNotice({ kind: "ok", text: result.summary });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyMod() {
+    if (modArchive.trim().length === 0) {
+      setNotice({ kind: "error", text: "Name the archive to check." });
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.modVerify(modArchive.trim());
+      setModCheck(result);
+      setNotice({
+        kind: result.ok ? "ok" : "error",
+        text: result.ok
+          ? `${result.manifest.name} ${result.manifest.version}: ${result.files} file(s) match their hashes, ${result.milliseconds} ms`
+          : `${result.bad} of ${result.files} file(s) changed or are missing`,
+      });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function installMod() {
+    if (!state?.game) {
+      setNotice({ kind: "error", text: "Connect a game folder first." });
+      return;
+    }
+
+    if (modArchive.trim().length === 0) {
+      setNotice({ kind: "error", text: "Pack or name an archive first." });
+      return;
+    }
+
+    const where = games?.current?.kind === "shipped" ? `${games.current.name} (${state.game})` : state.game;
+    const name = modCheck?.manifest.name ?? fileName(modArchive.trim());
+
+    if (!window.confirm(`Install ${name} into ${where}?\n\nEach file goes into the game folder, and a file that is there is kept as .bak.`)) {
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.modInstall(modArchive.trim(), modForce);
+      setLastMod(result);
+      await refreshMods();
+      setNotice({ kind: "ok", text: result.summary });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uninstallMod(name: string) {
+    if (!state?.game) return;
+
+    if (!window.confirm(`Remove ${name} from ${state.game}?\n\nThe files it put there are taken away, and the ones it replaced come back.`)) {
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.modUninstall(name);
+      await refreshMods();
+      setNotice({ kind: result.removed > 0 ? "ok" : "info", text: result.summary });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function connectTo(path: string) {
+    setFolder(path);
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const next = await api.connect(path);
+      setState(next);
+
+      const list = await api.maps();
+      setMaps(list.maps);
+
+      const first = list.maps.find((map) => map.name === "MAP_000.cvr") ?? list.maps[0];
+
+      if (first) {
+        const opened = await api.open(first.name);
+        setState(opened);
+        setSelected(null);
+      }
+
+      setNotice({ kind: "ok", text: `Connected ${next.game ?? path}` });
+      setGames(await api.games());
+      await refreshMods();
     } catch (error) {
       setNotice({ kind: "error", text: describe(error) });
     } finally {
@@ -405,7 +576,7 @@ export function App() {
             type="text"
             value={folder}
             spellCheck={false}
-            placeholder="C:\Games\CVR"
+            placeholder="C:\Games\CVR\CVR"
             onChange={(event) => setFolder(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") void connect();
@@ -415,6 +586,26 @@ export function App() {
             Connect
           </button>
         </div>
+
+        {games && games.folders.length > 0 && (
+          <div className="folders" data-games={games.folders.length}>
+            <span className="folders__label">Known folders</span>
+            {games.folders.map((known: GameFolderInfo) => (
+              <button
+                key={known.path}
+                className={`folder-btn${known.kind === "shipped" ? " folder-btn--shipped" : ""}${state?.game === known.path ? " is-active" : ""}`}
+                data-folder-kind={known.kind}
+                data-folder-name={known.name}
+                title={known.isGame ? `${known.path} — ${known.layouts} layout(s)` : `${known.path} — ${known.why}`}
+                disabled={busy || !known.isGame}
+                onClick={() => void connectTo(known.path)}
+              >
+                <strong>{known.name}</strong>
+                <span>{known.isGame ? `${known.layouts} layout${known.layouts === 1 ? "" : "s"}` : "not a game folder"}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {state?.index && (
           <span className="chip chip--live" title={state.index.game}>
@@ -974,6 +1165,112 @@ export function App() {
               </>
             ) : (
               <div className="note">Connect a game folder to install the layout into it.</div>
+            )}
+          </div>
+
+          <div className="section" data-mods-section>
+            <div className="section__title">
+              <span>Mods</span>
+              {mods && (
+                <span className="mono" data-mod-count={mods.mods.length}>
+                  {mods.mods.length} installed
+                </span>
+              )}
+            </div>
+
+            {!state?.game ? (
+              <div className="note">Connect a game folder to list and install mods.</div>
+            ) : (
+              <>
+                <div className={mods?.shipped ? "note note--ok" : "note"} data-mods-folder={mods?.kind ?? "unknown"}>
+                  mods go into {state.game}
+                  {mods?.kind === "shipped" && <div>This is the shipped build: the folder the game reads when it runs.</div>}
+                  {mods?.kind === "source" && <div>This is the source project, not the build the game runs.</div>}
+                </div>
+
+                {mods && mods.mods.length === 0 && <div className="note" data-mods-empty="true">No mod is installed in this folder.</div>}
+
+                {mods && mods.mods.length > 0 && (
+                  <div className="mods">
+                    {mods.mods.map((mod) => (
+                      <div className="mod-row" key={mod.name} data-mod-row={mod.name}>
+                        <div className="mod-row__head">
+                          <strong data-mod-title>{mod.name}</strong>
+                          <span className="mono">{mod.version}</span>
+                        </div>
+                        <div className="mono">{mod.author || "no author"} · {mod.files} file{mod.files === 1 ? "" : "s"} · load order {mod.loadOrder}</div>
+                        <button className="btn btn--danger btn--sm" onClick={() => void uninstallMod(mod.name)} disabled={busy}>
+                          Remove {mod.name}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <label className="field-label" htmlFor="mod-folder">Mod folder (with mod.json)</label>
+                <input
+                  id="mod-folder"
+                  type="text"
+                  value={modFolder}
+                  spellCheck={false}
+                  placeholder="C:\\work\\my-mod"
+                  onChange={(event) => setModFolder(event.target.value)}
+                />
+
+                <button className="btn btn--sm" onClick={() => void packMod()} disabled={busy || modFolder.trim().length === 0}>
+                  Pack
+                </button>
+
+                <label className="field-label" htmlFor="mod-archive">Archive (.cvrmod)</label>
+                <input
+                  id="mod-archive"
+                  type="text"
+                  value={modArchive}
+                  spellCheck={false}
+                  placeholder="C:\\work\\my-mod.cvrmod"
+                  onChange={(event) => setModArchive(event.target.value)}
+                />
+
+                <div className="field-row">
+                  <button className="btn btn--sm" onClick={() => void verifyMod()} disabled={busy || modArchive.trim().length === 0}>
+                    Verify
+                  </button>
+                  <button className="btn btn--primary btn--sm" onClick={() => void installMod()} disabled={busy || modArchive.trim().length === 0}>
+                    Install
+                  </button>
+                </div>
+
+                <label className="check">
+                  <input type="checkbox" checked={modForce} onChange={(event) => setModForce(event.target.checked)} />
+                  Replace a mod that is already installed
+                </label>
+
+                {modCheck && (
+                  <div className={modCheck.ok ? "note note--ok" : "note note--error"} data-mod-check={modCheck.ok ? "ok" : "bad"}>
+                    <div>
+                      {modCheck.manifest.name} {modCheck.manifest.version}: {modCheck.files} file(s), {modCheck.bad} bad · {modCheck.milliseconds} ms
+                    </div>
+                    {modCheck.entries.map((entry) => (
+                      <div className="mono" key={entry.path}>
+                        {entry.status} {entry.path} · {entry.bytes} B
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {lastMod && "archive" in lastMod && (
+                  <div className="note note--ok" data-mod-pack={lastMod.manifest.name}>
+                    <div>{lastMod.summary}</div>
+                    <div className="mono">{lastMod.archive}</div>
+                    <div className="mono">sha256 {lastMod.sha256.slice(0, 16)}… · {lastMod.milliseconds} ms</div>
+                  </div>
+                )}
+
+                <div className="note">
+                  This build installs layout mods only: a .cvr under Maps. A path outside Maps, a path with .., and a file
+                  that is not a layout are refused. Rooms, sprites, items, audio and text wait for the loader.
+                </div>
+              </>
             )}
           </div>
 

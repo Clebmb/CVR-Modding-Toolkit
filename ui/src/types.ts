@@ -229,6 +229,85 @@ export type InstallResult = {
   mapsFiles: { name: string; bytes: number; writtenAt: string }[];
 };
 
+export type GameFolderInfo = {
+  path: string;
+  name: string;
+  kind: "shipped" | "source" | "unknown";
+  isGame: boolean;
+  why: string;
+  layouts: number;
+  layoutNames: string[];
+};
+
+export type GamesResult = {
+  folders: GameFolderInfo[];
+  current: GameFolderInfo | null;
+  shipped: string | null;
+};
+
+export type ModManifest = {
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  loadOrder: number;
+  files: { path: string; bytes: number; sha256: string }[];
+};
+
+export type InstalledMod = {
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  loadOrder: number;
+  files: number;
+  folder: string;
+  installedAt: string;
+};
+
+export type ModsResult = {
+  game: string;
+  kind: string;
+  shipped: boolean;
+  count: number;
+  mods: InstalledMod[];
+};
+
+export type ModPackResult = {
+  archive: string;
+  bytes: number;
+  sha256: string;
+  milliseconds: number;
+  manifest: ModManifest;
+  summary: string;
+};
+
+export type ModCheckResult = {
+  archive: string;
+  ok: boolean;
+  bad: number;
+  files: number;
+  milliseconds: number;
+  manifest: ModManifest;
+  entries: { path: string; expected: string; actual: string; bytes: number; status: string }[];
+};
+
+export type ModInstallResult = {
+  game: string;
+  unchanged: boolean;
+  manifest: ModManifest;
+  summary: string;
+  changes: { path: string; action: string; bytes: number; sha256: string }[];
+};
+
+export type ModUninstallResult = {
+  game: string;
+  name: string;
+  removed: number;
+  summary: string;
+  changes: { path: string; action: string; bytes: number; sha256: string }[];
+};
+
 export type WriteResult = {
   path: string;
   bytes: number;

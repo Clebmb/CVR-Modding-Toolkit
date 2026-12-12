@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { dirname, join } from "node:path";
 
 type Room = { name: string; x: number; z: number; width: number; height: number };
 
@@ -271,4 +272,56 @@ test("the room view is off at first and says which room it cannot read", async (
 
   await actors.uncheck();
   await expect(page.locator("[data-room-art]")).toContainText("Turn on");
+});
+
+test("the mods panel packs, checks, installs and removes a mod in the test folder", async ({ page }) => {
+  const state = await (await page.request.get("/api/state")).json();
+  const modSource = `${String(state.game).replace(/[\/]game$/, "")}/mod-source`;
+
+  // The panel names the folder it writes into, and this folder is the copy.
+  await expect(page.locator("[data-mods-section]")).toContainText(String(state.game));
+  await expect(page.locator("[data-mods-empty]")).toBeVisible();
+
+  await page.locator("#mod-folder").fill(modSource);
+  const panel = page.locator("[data-mods-section]");
+
+  await panel.getByRole("button", { name: "Pack", exact: true }).click();
+
+  await expect(page.locator("[data-mod-pack=\"page-mod\"]")).toBeVisible();
+  const archive = await page.locator("#mod-archive").inputValue();
+  expect(archive).toContain("mod-source.cvrmod");
+
+  await panel.getByRole("button", { name: "Verify", exact: true }).click();
+  await expect(page.locator('[data-mod-check="ok"]')).toContainText("page-mod 1.0.0");
+  await expect(page.locator('[data-mod-check="ok"]')).toContainText("ok Maps/MOD_000.cvr");
+
+  // A person must confirm before a file goes into a game folder.
+  let asked = "";
+  page.once("dialog", async (dialog) => {
+    asked = dialog.message();
+    await dialog.dismiss();
+  });
+  await panel.getByRole("button", { name: "Install", exact: true }).click();
+  expect(asked).toContain("page-mod");
+  await expect(page.locator("[data-mod-row]")).toHaveCount(0);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await panel.getByRole("button", { name: "Install", exact: true }).click();
+
+  await expect(page.locator('[data-mod-row="page-mod"]')).toContainText("1.0.0");
+  await expect(page.locator('[data-mod-row="page-mod"]')).toContainText("the page test");
+  await expect(page.locator('[data-mod-row="page-mod"]')).toContainText("1 file");
+  await expect(page.locator("[data-mod-count]")).toHaveText("1 installed");
+
+  // A refused archive keeps the panel and the folder as they were.
+  await page.locator("#mod-archive").fill(`${modSource}/not-here.cvrmod`);
+  await panel.getByRole("button", { name: "Verify", exact: true }).click();
+  await expect(page.locator(".footer")).toContainText("no archive at");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await panel.getByRole("button", { name: "Remove page-mod", exact: true }).click();
+
+  await expect(page.locator("[data-mod-row]")).toHaveCount(0);
+  await expect(page.locator("[data-mods-empty]")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Remove page-mod", exact: true })).toHaveCount(0);
 });

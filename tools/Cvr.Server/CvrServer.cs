@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Threading.Channels;
 using Cvr.Core.Formats;
+using Cvr.Core.Mods;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -170,6 +171,22 @@ public static class CvrServer
             }
         });
 
+        app.MapGet("/api/games", (HttpContext context, ServerSession s) => Handle(context, () => s.Games()));
+
+        app.MapGet("/api/mods", (HttpContext context, ServerSession s) => ModHandle(context, () => s.Mods()));
+
+        app.MapPost("/api/mods/pack", (HttpContext context, ModPackRequest body, ServerSession s) =>
+            ModHandle(context, () => s.PackMod(body.Folder, body.Output)));
+
+        app.MapPost("/api/mods/verify", (HttpContext context, ModFileRequest body, ServerSession s) =>
+            ModHandle(context, () => s.CheckMod(body.File)));
+
+        app.MapPost("/api/mods/install", (HttpContext context, ModInstallRequest body, ServerSession s) =>
+            ModHandle(context, () => s.InstallMod(body.File, body.Force)));
+
+        app.MapPost("/api/mods/uninstall", (HttpContext context, ModNameRequest body, ServerSession s) =>
+            ModHandle(context, () => s.UninstallMod(body.Name)));
+
         app.MapGet("/api/events", async (HttpContext context, EventHub hub) =>
         {
             context.Response.ContentType = "text/event-stream";
@@ -218,6 +235,38 @@ public static class CvrServer
 
     private static IResult Fail(HttpContext context, string code, string message, int status) =>
         Results.Json(new { error = new { code, message, requestId = context.Items[RequestIdKey] as string ?? string.Empty } }, Json, statusCode: status);
+
+    /// <summary>
+    /// One error shape for the mod routes. A refusal a person can act on is a 400,
+    /// a mod that is already there is a 409, and a failed read or write is a 500.
+    /// </summary>
+    private static IResult ModHandle(HttpContext context, Func<object?> action)
+    {
+        try
+        {
+            return Ok(action());
+        }
+        catch (SessionException error)
+        {
+            return Fail(context, error.Code, error.Message, error.Status);
+        }
+        catch (InvalidDataException error)
+        {
+            return Fail(context, "mod_bad", error.Message, 400);
+        }
+        catch (InvalidOperationException error)
+        {
+            return Fail(context, "mod_conflict", error.Message, 409);
+        }
+        catch (ArgumentException error)
+        {
+            return Fail(context, "mod_bad", error.Message, 400);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return Fail(context, "mod_io", error.Message, 500);
+        }
+    }
 
     private static IResult Handle(HttpContext context, Func<object?> action)
     {
@@ -268,6 +317,12 @@ public static class CvrServer
             ["/api/room/check"] = Post("Write a room map out again and say whether every byte survived.", "room"),
             ["/api/write"] = Post("Write the open layout to a path.", "path", "force"),
             ["/api/install"] = Post("Write the open layout into the game's Maps folder, keeping what was there as .bak.", "name", "force"),
+            ["/api/games"] = Get("Every game folder this machine knows: the shipped build and the source project, with their layouts."),
+            ["/api/mods"] = Get("The mods installed in the connected game folder, in load order."),
+            ["/api/mods/pack"] = Post("Pack a mod folder into one archive, with a hash for every file.", "folder", "output"),
+            ["/api/mods/verify"] = Post("Check an archive against its own manifest.", "file"),
+            ["/api/mods/install"] = Post("Install a checked archive into the game folder, keeping what was there as .bak.", "file", "force"),
+            ["/api/mods/uninstall"] = Post("Remove a mod and put the previous files back.", "name"),
             ["/api/events"] = Get("Server-sent events: layout-changed, layout-written, layout-opened, game-connected."),
         },
     };
@@ -317,6 +372,14 @@ public static class CvrServer
     public sealed record InstallRequest(string? Name, bool Force);
 
     public sealed record DiffRequest(string? Path);
+
+    public sealed record ModPackRequest(string? Folder, string? Output);
+
+    public sealed record ModFileRequest(string? File);
+
+    public sealed record ModInstallRequest(string? File, bool Force);
+
+    public sealed record ModNameRequest(string? Name);
 }
 
 /// <summary>Fans change notices out to every open event stream.</summary>

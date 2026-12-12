@@ -52,6 +52,29 @@ const state = join(root, "state");
 await mkdir(state, { recursive: true });
 
 /*
+ * A mod folder for the Mods panel, inside the game copy. The test packs it, installs
+ * it into the same copy and takes it out again, so no real game folder is touched.
+ */
+const modSource = join(game, "mod-source");
+await mkdir(join(modSource, "Maps"), { recursive: true });
+await copyFile(join(repo, "tools/fixtures/MAP_000.cvr"), join(modSource, "Maps/MOD_000.cvr"));
+await writeFile(
+  join(modSource, "mod.json"),
+  JSON.stringify(
+    {
+      name: "page-mod",
+      version: "1.0.0",
+      author: "the page test",
+      description: "one layout",
+      loadOrder: 1,
+      files: [{ path: "Maps/MOD_000.cvr" }],
+    },
+    null,
+    2,
+  ),
+);
+
+/*
  * A .NET installed into the user's folder needs DOTNET_ROOT, and the tests may
  * run from a shell that has none. Point the child at the usual place when the
  * variable is missing, so `npm run test:e2e` works on its own.

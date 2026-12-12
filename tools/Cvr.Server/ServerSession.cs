@@ -38,7 +38,7 @@ public sealed class SessionException : Exception
 /// workspace file, which carries the session across a restart, and one saved
 /// import per layout, so reopening a map does not convert it again.
 /// </remarks>
-public sealed class ServerSession
+public sealed partial class ServerSession
 {
     private readonly AreaRegistry _registry;
     private readonly RoomPool _pool;
