@@ -50,7 +50,11 @@ export const api = {
   connect: (folder: string) => call<AppState>("/api/game", { folder }),
   open: (name: string) => call<AppState>("/api/open", { name }),
   move: (room: string, x: number, z: number) => call<AppState>("/api/move", { room, x, z }),
-  add: (area: string, x: number, z: number) => call<AppState>("/api/add", { area, x, z }),
+  add: (area: string, x: number, z: number, width?: number, height?: number, doors?: string[]) =>
+    call<AppState>("/api/add", { area, x, z, width: width ?? null, height: height ?? null, doors: doors ?? null }),
+  newMap: (name: string) => call<AppState>("/api/new", { name }),
+  pair: (room: string, side: string, area: string, width?: number, height?: number, doors?: string[]) =>
+    call<AppState>("/api/pair", { room, side, area, width: width ?? null, height: height ?? null, doors: doors ?? null }),
   remove: (room: string) => call<AppState>("/api/remove", { room }),
   duplicate: (room: string) => call<AppState>("/api/duplicate", { room }),
   undo: () => call<AppState>("/api/undo", {}),

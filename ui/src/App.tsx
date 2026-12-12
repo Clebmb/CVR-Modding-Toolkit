@@ -36,6 +36,13 @@ export function App() {
   const [lastInstall, setLastInstall] = useState<InstallResult | null>(null);
   const [pos, setPos] = useState({ x: 0, z: 0 });
   const [addArea, setAddArea] = useState("DAC");
+  // A room made here can have an entered size and one door on a side chosen, so a
+  // new map holds no door that faces nothing.
+  const [newName, setNewName] = useState("NEW_000.cvr");
+  const [roomWidth, setRoomWidth] = useState(1);
+  const [roomHeight, setRoomHeight] = useState(1);
+  const [doorSide, setDoorSide] = useState("right");
+  const [pairContinue, setPairContinue] = useState(false);
   const [addPos, setAddPos] = useState({ x: 0, z: 0 });
   const [diff, setDiff] = useState<DiffResult | null>(null);
   const [actors, setActors] = useState<RoomActorsResult | null>(null);
@@ -429,7 +436,38 @@ export function App() {
   }
 
   function add() {
-    void run(() => api.add(addArea, addPos.x, addPos.z), `Room added to ${addArea} at (${addPos.x}, ${addPos.z})`);
+    void run(
+      () => api.add(addArea, addPos.x, addPos.z, roomWidth, roomHeight, [`${doorSide}:${middle(roomWidth, roomHeight, doorSide)}`]),
+      `Room added to ${addArea} at (${addPos.x}, ${addPos.z})`,
+    );
+  }
+
+  function newMap() {
+    void run(() => api.newMap(newName.trim()), `New map ${newName.trim()} made`);
+    setSelected(null);
+    setLastWrite(null);
+    setLastInstall(null);
+    setDiff(null);
+  }
+
+  function pair(target: Room) {
+    void run(
+      () =>
+        api.pair(
+          target.name,
+          doorSide,
+          addArea,
+          roomWidth,
+          roomHeight,
+          pairContinue
+            ? [
+                `${opposite(doorSide)}:${middle(roomWidth, roomHeight, opposite(doorSide))}`,
+                `${doorSide}:${middle(roomWidth, roomHeight, doorSide)}`,
+              ]
+            : [`${opposite(doorSide)}:${middle(roomWidth, roomHeight, opposite(doorSide))}`],
+        ),
+      `Room paired beside ${target.name} on its ${doorSide} side`,
+    );
   }
 
   function revert() {
@@ -1036,11 +1074,59 @@ export function App() {
             )}
           </div>
 
+          <div className="section" data-new-map="true">
+            <div className="section__title">New map</div>
+
+            <div className="field-row">
+              <label htmlFor="new-name">file name</label>
+              <input
+                id="new-name"
+                type="text"
+                value={newName}
+                spellCheck={false}
+                onChange={(event) => setNewName(event.target.value)}
+              />
+              <button className="btn btn--primary btn--sm" onClick={newMap} disabled={busy || newName.trim().length === 0}>
+                Make a new map
+              </button>
+            </div>
+
+            <div className="note">
+              A new map starts with no rooms. A name that is already in the game's Maps folder is refused, so a shipped file is
+              never replaced. Add a start room first: STR, one cell, one door.
+            </div>
+          </div>
+
           <div className="section">
             <div className="section__title">Add a room</div>
 
             <div className="field-row">
-              <select value={addArea} onChange={(event) => setAddArea(event.target.value)} disabled={!layout || busy}>
+              <label htmlFor="room-width">size</label>
+              <input
+                id="room-width"
+                type="number"
+                min={1}
+                value={roomWidth}
+                onChange={(event) => setRoomWidth(Math.max(1, Number(event.target.value)))}
+              />
+              <input
+                id="room-height"
+                type="number"
+                min={1}
+                value={roomHeight}
+                onChange={(event) => setRoomHeight(Math.max(1, Number(event.target.value)))}
+              />
+              <label htmlFor="door-side">door</label>
+              <select id="door-side" value={doorSide} onChange={(event) => setDoorSide(event.target.value)}>
+                <option value="left">left</option>
+                <option value="right">right</option>
+                <option value="up">up</option>
+                <option value="down">down</option>
+              </select>
+            </div>
+
+            <div className="field-row">
+              <select id="add-area" value={addArea} onChange={(event) => setAddArea(event.target.value)} disabled={!layout || busy}>
                 {(state?.areas ?? []).map((area) => (
                   <option key={area.code} value={area.code}>
                     {area.code} {area.shipped ? `· ${area.rooms} rooms` : "· reserved"}
@@ -1063,10 +1149,23 @@ export function App() {
               />
             </div>
 
-            <button className="btn btn--sm" onClick={add} disabled={!layout || busy}>
-              Add room
-            </button>
-            <div className="note">The name is the area code and the first free number, as the Map Builder does it.</div>
+            <div className="field-row">
+              <button className="btn btn--sm" onClick={add} disabled={!layout || busy}>
+                Add room
+              </button>
+              <button className="btn btn--sm" onClick={() => room && pair(room)} disabled={!room || busy} title="Put a room beside the selected room, with the doors meeting">
+                Pair beside {room?.name ?? "a room"}
+              </button>
+            </div>
+
+            <label className="check">
+              <input type="checkbox" checked={pairContinue} onChange={(event) => setPairContinue(event.target.checked)} />
+              Leave a door for the next room
+            </label>
+            <div className="note">
+              The name is the area code and the first free number, as the Map Builder does it. A paired room is placed so one of its
+              doors meets a door of the room selected, so no door faces nothing.
+            </div>
           </div>
 
           <div className="section">
@@ -1395,6 +1494,33 @@ function Crest() {
       <path d="M10 20v-5h4v5" />
     </svg>
   );
+}
+
+/** The middle cell of one side of a room, as the door text the API takes. */
+function middle(width: number, height: number, side: string): string {
+  switch (side) {
+    case "left":
+      return `0,${Math.floor(height / 2)}`;
+    case "up":
+      return `${Math.floor(width / 2)},${height - 1}`;
+    case "down":
+      return `${Math.floor(width / 2)},0`;
+    default:
+      return `${width - 1},${Math.floor(height / 2)}`;
+  }
+}
+
+function opposite(side: string): string {
+  switch (side) {
+    case "left":
+      return "right";
+    case "right":
+      return "left";
+    case "up":
+      return "down";
+    default:
+      return "up";
+  }
 }
 
 function fileName(path: string): string {

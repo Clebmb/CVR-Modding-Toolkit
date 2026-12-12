@@ -325,3 +325,65 @@ test("the mods panel packs, checks, installs and removes a mod in the test folde
   await expect(page.locator("[data-mods-empty]")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Remove page-mod", exact: true })).toHaveCount(0);
 });
+
+test("a map made from nothing pairs its doors and installs into the test folder", async ({ page }) => {
+  // A new map starts with no rooms and a name of its own.
+  await page.fill("#new-name", "E2E_000.cvr");
+  await page.getByRole("button", { name: "Make a new map" }).click();
+  await expect(page.locator(".footer")).toContainText("New map E2E_000.cvr made");
+  await expect(page.locator("[data-room]")).toHaveCount(0);
+
+  // The start room: STR, one cell, one door on its right.
+  await page.selectOption("#add-area", "STR");
+  await page.fill("#add-x", "0");
+  await page.fill("#add-z", "0");
+  await page.fill("#room-width", "1");
+  await page.fill("#room-height", "1");
+  await page.selectOption("#door-side", "right");
+  await page.getByRole("button", { name: "Add room", exact: true }).click();
+  await expect(page.locator("[data-room=\"STR_000\"]")).toBeVisible();
+
+  // A DAC room beside it, its door meeting the start room's door.
+  await page.locator("[data-room=\"STR_000\"]").click();
+  await page.selectOption("#add-area", "DAC");
+  await page.getByRole("button", { name: "Pair beside STR_000" }).click();
+
+  await expect(page.locator(".footer")).toContainText("Room paired beside STR_000 on its right side");
+  await expect(page.locator("[data-room=\"DAC_000\"]")).toBeVisible();
+
+  const state = await (await page.request.get("/api/state")).json();
+  expect(state.layout.rooms).toBe(2);
+
+  // Both doors meet, so the map is clean and the install goes through in one click.
+  const findings = state.layout.findings.filter((finding: { level: string }) => finding.level === "error");
+  expect(findings).toEqual([]);
+  await expect(page.locator("[data-install-section]")).toContainText("Install in the game");
+  await expect(page.locator("#install-name")).toHaveValue("E2E_000.cvr");
+  await page.getByRole("button", { name: /Write and install E2E_000.cvr/ }).click();
+
+  const result = page.locator("[data-install-result]");
+  await expect(result).toHaveAttribute("data-install-result", "changed");
+  await expect(result).toContainText("added E2E_000.cvr");
+
+  // The map is in the temp game folder with the two rooms that were made.
+  const maps = await (await page.request.get("/api/maps")).json();
+  const installed = (maps.maps ?? maps.files ?? []).find((entry: { name?: string; fileName?: string }) =>
+    (entry.name ?? entry.fileName) === "E2E_000.cvr",
+  );
+
+  expect(installed).toBeTruthy();
+});
+
+test("a new map with a shipped name is refused and the shipped file stays", async ({ page }) => {
+  await page.fill("#new-name", "MAP_000.cvr");
+  await page.getByRole("button", { name: "Make a new map" }).click();
+
+  await expect(page.locator(".footer")).toContainText("'MAP_000.cvr' is already in");
+  await expect(page.locator(".footer")).toContainText("pick another name");
+
+  // The shipped file is untouched: it still opens with all 118 rooms.
+  const opened = await (await page.request.post("/api/open", { data: { name: "MAP_000.cvr" } })).json();
+  expect(opened.layout.name).toBe("MAP_000.cvr");
+  expect(opened.layout.rooms).toBe(118);
+  expect(opened.layout.roomList.filter((room: { name: string }) => room.name === "STR_000")).toHaveLength(1);
+});
