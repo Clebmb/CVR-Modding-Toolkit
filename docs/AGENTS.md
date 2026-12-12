@@ -39,7 +39,9 @@ Every tool has one CLI command behind it. Nothing is implemented twice.
 | `layout_export` | `layout export` | `.cvr` to a JSON project |
 | `layout_import` | `layout import` | JSON project to `.cvr`, with `.bak`, force rule |
 | `layout_move` | `layout move` | move a room to a cell |
-| `layout_add` | `layout add` | add a room to an area |
+| `layout_add` | `layout add` | add a room to an area, with a size and doors you give or the base map's |
+| `layout_new` | `layout new` | make an empty layout with a file name |
+| `layout_pair` | `layout pair` | put a room beside one and pair their doors in one step |
 | `layout_duplicate` | `layout duplicate` | copy a room to the next free name |
 | `layout_remove` | `layout remove` | remove a room |
 | `layout_save` | `layout save` | set or clear the save flag |
@@ -50,6 +52,36 @@ Every tool has one CLI command behind it. Nothing is implemented twice.
 Paths are full paths. Every edit tool takes an `output` path and writes a new
 file; nothing is edited in place. `layout_import` refuses a layout with errors
 unless `force` is true, and keeps an existing file at the output path as `.bak`.
+
+## Build a map from nothing
+
+A layout does not have to start from one that ships. `layout_new` writes an empty
+project, `layout_add` puts the start room on a cell, and `layout_pair` puts each
+later room beside a room that is already there and pairs the two doors in the
+same step. That is how an agent builds a map where no door faces nothing:
+
+```
+cvr layout new  --name NEW_000.cvr --out NEW_000.json --game "C:/Games/CVR/CVR"
+cvr layout add  NEW_000.json --area STR --at 0,0 --width 1 --height 1 --door right:0,0 --out NEW_000.json
+cvr layout pair NEW_000.json --room STR_000 --side right --area DAC --width 1 --height 1 --door left:0,0 --door right:0,0 --out NEW_000.json
+cvr layout save NEW_000.json --room STR_000 --on --out NEW_000.json
+cvr layout validate NEW_000.json --game "C:/Games/CVR/CVR"
+cvr layout import   NEW_000.json --out NEW_000.cvr
+```
+
+- `layout new` writes no rooms. With `--game` it refuses a name that is already
+  in that game's `Maps` folder, so a shipped file is never replaced.
+- `layout add` without `--width`, `--height` or `--door` fills the size and the
+  doors from the base map, as the page's own add does. Give any of them and the
+  room has exactly what you gave.
+- `layout pair` reads the room named, finds the first free cell beside it on that
+  side, and gives the new room a door facing the room named. Name the outward
+  doors yourself to continue a chain; leave them out and the room holds one door
+  only, so the map stays clean.
+- `layout pair` refuses, using the validator's own rules: a side of the room that
+  has no door, a room that is not there, a cell that is already taken, and a door
+  that would open into a cell with no room. The refused run writes nothing and
+  exits 1.
 
 ## Resources
 

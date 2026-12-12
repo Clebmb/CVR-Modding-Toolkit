@@ -3,6 +3,28 @@
 One page per decision that shapes the toolkit, newest last. Each says what was
 chosen, what was measured, and what is still unproven.
 
+## D0 — A layout made from nothing counts its rooms only when it is complete
+
+**Chosen:** `AREA_ROOM_COUNT` fires only when a layout holds rooms in **every**
+shipped area (MET, UMZ, DAC, END, STR). A map that is being built in two or three
+areas gets no count warning, so a small scratch map can validate to zero errors
+and zero warnings, and `layout import` will write it.
+
+**Why:** the rule was written for a full replacement of `MAP_000`, where one
+area missing rooms is a mistake worth a warning. A new layout starts with no
+rooms at all and is built one area at a time; applying the full-map rule there
+reports the map's whole growth as a defect. The gate keeps the original check for
+the case it was written for and stops it from punishing a new map.
+
+**Measured:** a 6-room map (STR 1, DAC 3, MET 2) made with `layout add` and
+`layout pair` validates clean and imports to 108 bytes; the shipped `MAP_000`
+still validates clean with all five areas present. `MAP_Base` still gets its
+empty-layout warning.
+
+**Unproven:** whether the game itself cares that a custom layout covers every
+area. Nobody has run a custom layout in the game yet, so the count rule stays a
+toolkit rule, not a game rule.
+
 ## D1 — Room assets: the editor plugin writes, UAssetAPI reads (phase 12)
 
 **Chosen:** an Unreal editor plugin will be the only thing that writes a room

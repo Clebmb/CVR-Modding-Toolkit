@@ -56,6 +56,19 @@ cvr layout remove "C:/work/MAP_000.json" --room DAC_026             --out "C:/wo
 cvr layout save   "C:/work/MAP_000.json" --room DAC_005 --on        --out "C:/work/MAP_000.json"
 ```
 
+A map can also start from nothing. `layout new` writes an empty project and
+refuses a file name that is already in the game's `Maps` folder; `layout pair`
+puts a room beside one that is there and pairs their doors in one step:
+
+```
+cvr layout new  --name NEW_000.cvr --out "C:/work/NEW_000.json" --game "C:/Games/CVR/CVR"
+cvr layout add  "C:/work/NEW_000.json" --area STR --at 0,0 --door right:0,0 --out "C:/work/NEW_000.json"
+cvr layout pair "C:/work/NEW_000.json" --room STR_000 --side right --area DAC --door left:0,0 --door right:0,0 --out "C:/work/NEW_000.json"
+```
+
+`--width`, `--height` and `--door side:x,z` work on `layout add` too; leave them
+out and the base map fills in the size and the doors it knows.
+
 Each command prints what changed and then runs the validator on the result. A
 move that leaves the castle inconsistent gives errors: a door with no room
 behind it, rooms on top of each other. The project is still written, so you can

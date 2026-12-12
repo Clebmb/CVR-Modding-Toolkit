@@ -116,6 +116,28 @@ Five commands change a project document: `layout move`, `layout add`, `layout
 remove`, `layout save` and `layout duplicate`. Each one needs `--out`, writes
 JSON, prints what changed, and then runs the validator on the result.
 
+## Make a map from nothing
+
+A map does not have to start from one that ships. `layout new` writes an empty
+project with a file name; with `--game` it refuses a name that is already in that
+game's `Maps` folder. Then `layout add` places the first room (the validator
+needs `STR_000`) and `layout pair` puts each later room beside a room that is
+there, pairing the two doors in the same step:
+
+```
+cvr layout new  --name NEW_000.cvr --out NEW_000.json --game "C:/Games/CVR/CVR"
+cvr layout add  NEW_000.json --area STR --at 0,0 --door right:0,0 --out NEW_000.json
+cvr layout pair NEW_000.json --room STR_000 --side right --area DAC --door left:0,0 --door up:0,0 --out NEW_000.json
+cvr layout save NEW_000.json --room STR_000 --on --out NEW_000.json
+```
+
+A room given a size or a door has exactly those; without them the base map fills
+in what it knows. `layout pair` refuses a side with no door, a room that is not
+there and a cell that is taken, and it never leaves a door that faces nothing.
+Proven end to end: 3 DAC rooms, 2 MET rooms and 1 save room, chained from nothing,
+validate clean (0 errors, 0 warnings), import to a **108-byte** `.cvr`, and the
+install path puts it in a copy of the game folder with 6 rooms and 1 save room.
+
 `layout duplicate` copies a room into the next free name of its area, on the
 first free cell beside it. The new name takes its base map details when the game
 knows that room, so a copy of `DAC_005` is `DAC_027`, one cell away.

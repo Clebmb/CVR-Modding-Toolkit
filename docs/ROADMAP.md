@@ -1021,6 +1021,31 @@ name with `.CVR`, or a path; and the exact bit pattern of the engine's
 this game build. One save file with the file name, plus the folder listing and one
 screenshot of the castle map, would settle all three.
 
+### Phase 20 — A new layout from scratch
+
+**Built, 12 December 2026.** A map no longer has to start from one that ships.
+`layout new` makes an empty project with a file name and refuses a name that is
+already in the game's `Maps` folder; `layout add` places a room at a cell with a
+size and doors the caller gives, or with the base map's; `layout pair` puts a room
+beside a room that is there and pairs the two doors in one step, so no door faces
+nothing. The page has the same three actions, the MCP server has `layout_new` and
+`layout_pair` and an extended `layout_add`, and the name rule, the next-free name
+and the nearest free cell are the editor's own code, not a copy.
+
+A refusal uses the validator's own findings: a side of the room with no door, a
+missing start room, a door that would face nothing, and a cell already taken all
+stop the command, write nothing and exit 1.
+
+**Proof:** from nothing, 3 DAC rooms, 2 MET rooms and STR_000, built one pair at
+a time, validates with 0 errors and 0 warnings, imports to a 108-byte `.cvr` with
+6 rooms and 1 save room, and the install path puts it in a copy of the game folder
+(`Maps/NEW_000.cvr`, 108 bytes). The broken version — a DAC room with no start
+room and a door that faces nothing — is refused by `layout import` with
+`DOOR_NO_ROOM` and `START_ROOM_MISSING`.
+
+**Still open:** whether the game loads a layout with no rooms in some areas.
+Phase 12 and a playtest answer that, and the count rule already allows it.
+
 Dependency note: phases 1–11 do not need the Unreal editor at all. Phase 12 is
 the gate to all asset work. Phases 15–17 can start in parallel with 13–14 once the
 plugin exists.
