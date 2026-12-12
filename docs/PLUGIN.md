@@ -1,9 +1,23 @@
-# The Unreal Editor plugin
+# The Unreal Editor plugin (optional, needs Unreal)
 
-The plugin is **source in this repo, and it is not compiled yet**. No Unreal
-Engine is installed on the machine that wrote it, so no one has built it, opened
-it or seen it run. The first build may need small fixes; that is expected. This
-page says what to do and what to look for.
+**The toolkit does not need Unreal Engine, and it does not need this plugin.**
+Rooms are read and edited in C# with `UAssetAPI`: `cvr room actors`, `cvr room
+move`, `cvr room duplicate` and `cvr room delete` move one actor, copy it, or
+delete it in a copy of the package, and `cvr room install` puts the copy in the
+game folder. No editor, no project file, no engine install.
+
+The plugin is for the work that is easier inside the editor, and it is optional:
+
+- seeing a room with the engine's own viewport, gizmos and snapping while you
+  move an actor;
+- changing what the engine serialises for a component or a blueprint default
+  that the toolkit refuses to guess at;
+- cooking a package for a build, which only the engine can do.
+
+It is **source in this repo, and it is not compiled**. No Unreal Engine is
+installed on the machine that wrote it, so no one has built it, opened it or seen
+it run. The first build may need small fixes; that is expected. This page says
+what to do and what to look for. Nothing in the toolkit waits for it.
 
 It lives in `Plugins/CvrModding/`:
 
@@ -20,6 +34,9 @@ Plugins/CvrModding/
 
 The plugin adds no code to the game. It is an editor module: it opens packages,
 moves actors in a transaction and mounts a folder, and it does nothing at run time.
+It asks the toolkit for every rule (`cvr editor layouts|rooms|room-path`), so a
+room moved in the editor and a room moved by `cvr room move` follow the same
+rules. The plugin is not a second implementation.
 
 **Which folder to point it at.** The editor can only open *project* content. Point
 the panel at the **source project** (`C:\Users\User\Documents\CVR`, the folder with

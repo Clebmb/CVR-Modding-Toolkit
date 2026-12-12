@@ -3,6 +3,12 @@
 How to change a layout and see it in the game, and how one sitting at the game
 answers every question the toolkit still has about it.
 
+No Unreal Engine install is needed for any step here. The toolkit reads and
+writes layouts and room packages in C#. An Unreal editor (and the optional plugin
+in `Plugins/CvrModding`) only helps with four things: a room seen in the engine
+viewport while an actor moves, an engine-only default the toolkit refuses to
+guess at, cooking a package for a build, and opening a blueprint.
+
 The toolkit writes into the game's `Maps` folder only when you press a button
 and name the file. A file that is there is kept as `.bak`, and the page lists
 every file the install added, replaced or kept.

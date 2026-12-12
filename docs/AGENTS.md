@@ -46,6 +46,11 @@ Every tool has one CLI command behind it. Nothing is implemented twice.
 | `layout_remove` | `layout remove` | remove a room |
 | `layout_save` | `layout save` | set or clear the save flag |
 | `layout_diff` | `layout diff` | added, removed, moved and changed rooms |
+| `room_actors` | `room actors` | every actor in one room package, with class, place and rotation |
+| `room_move` | `room move` | move an actor in a copy, and turn it |
+| `room_duplicate` | `room duplicate` | copy an actor and its parts into a copy |
+| `room_delete` | `room delete` | delete an actor from a copy |
+| `room_install` | `room install` | put an edited copy in the game folder, keeping `.bak` |
 | `index_build` | `index build` | what the game folder holds |
 | `areas` | `areas` | the 14 area codes and their colours |
 
@@ -82,6 +87,26 @@ cvr layout import   NEW_000.json --out NEW_000.cvr
   has no door, a room that is not there, a cell that is already taken, and a door
   that would open into a cell with no room. The refused run writes nothing and
   exits 1.
+
+## Room packages, without Unreal
+
+No Unreal Engine is needed. `room_actors` reads a room, and the three edit tools
+write a copy of the package, read it back, and check that the actor list is what
+was asked and every other actor is unchanged. They refuse rather than guess when
+the package holds a field that cannot be moved safely.
+
+```
+cvr room actors --game "C:/Games/CVR/CVR" --room DAC_000
+cvr room move --game "C:/Games/CVR/CVR" --room DAC_000 --actor BP_CandleSmall_DarkChapel_C_1 --to 682,0.0075,128 --out "C:/work/DAC_000.umap"
+cvr room duplicate --game "C:/Games/CVR/CVR" --room DAC_000 --actor BP_CandleSmall_DarkChapel_C_1 --by 0,0,200 --out "C:/work/DAC_000.copy.umap"
+cvr room delete --game "C:/Games/CVR/CVR" --room DAC_000 --actor BP_CandleSmall_DarkChapel_C_2 --out "C:/work/DAC_000.smaller.umap"
+cvr room install --game "C:/Games/CVR/CVR" --room DAC_000 --file "C:/work/DAC_000.umap"
+```
+
+`room_move`, `room_duplicate` and `room_delete` refuse an `--out` inside the
+game's own `Content/Level` folder. Only `room_install` writes there, and it keeps
+the package that was there as `.bak`. Every result gives the byte counts, the
+sha256 before and after, the runs of bytes that changed, and the checks.
 
 ## Resources
 

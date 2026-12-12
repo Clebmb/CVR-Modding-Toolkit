@@ -9,11 +9,21 @@ they validate the same way and produce the same files.
 The plan is in [docs/ROADMAP.md](docs/ROADMAP.md). The file format is written
 down in [docs/FORMATS.md](docs/FORMATS.md).
 
+**No Unreal Engine install is needed.** The toolkit reads and writes layouts and
+room packages in C# with `UAssetAPI`. An Unreal editor and the optional plugin in
+`Plugins/CvrModding` are only better for four things: seeing a room in the engine
+viewport while you move an actor, changing an engine-only default the toolkit
+refuses to guess at, cooking a package for a build, and opening a blueprint. The
+plugin is not compiled and nothing waits for it. See
+[docs/PLUGIN.md](docs/PLUGIN.md).
+
 ## What it does today
 
 Read a run layout file, print its rooms, write it back, turn it into a project
 you can read and edit as JSON, check any of it for problems, edit it in a
-browser, and give an agent the same commands over MCP.
+browser, and give an agent the same commands over MCP. Make a map from nothing.
+Read the actors in a room package, and move, copy or delete one in a copy of the
+package, without the editor.
 
 The game folder in these examples is the **shipped build**, `C:\Games\CVR\CVR`: the
 folder that holds `Maps` and `Content`, beside `Castlevania Remembrance.exe`. That
@@ -28,6 +38,8 @@ cvr layout export "C:/Games/CVR/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.jso
 cvr layout import "C:/work/MAP_000.json" --out "C:/work/MAP_000.cvr"
 cvr layout move "C:/work/MAP_000.json" --room STR_000 --to 0,40 --out "C:/work/MAP_000.json"
 cvr layout add "C:/work/MAP_000.json" --area DAC --at 40,40 --out "C:/work/MAP_000.json"
+cvr room actors --game "C:/Games/CVR/CVR" --room DAC_000
+cvr room move --game "C:/Games/CVR/CVR" --room DAC_000 --actor BP_CandleSmall_DarkChapel_C_1 --to 682,0.0075,128 --out "C:/work/DAC_000.umap"
 cvr layout duplicate "C:/work/MAP_000.json" --room DAC_005 --out "C:/work/MAP_000.json"
 cvr layout diff "C:/work/MAP_000.json" "C:/work/MAP_001.json"
 cvr layout validate "C:/Games/CVR/CVR/Maps/MAP_000.cvr"
