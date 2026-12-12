@@ -5,6 +5,7 @@ using System.Text.Json;
 using Cvr.Core.Content;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
+using Cvr.Core.Install;
 using Cvr.Core.Model;
 using Cvr.Core.Rooms;
 using Cvr.Core.Validation;
@@ -37,6 +38,7 @@ internal static class Program
             "serve" => ServeCommand(args[1..]),
             "mcp" => McpCommand(args[1..]),
             "room" => RoomCommand(args[1..]),
+            "install" => InstallCommand(args[1..]),
             _ => Unknown(args[0]),
         };
     }
@@ -251,6 +253,152 @@ internal static class Program
         Console.WriteLine($"same bytes : {(check.SameBytes ? "yes" : "no")}");
         Console.WriteLine($"same actors: {(check.SameActors ? "yes" : "no")} ({check.Actors})");
         Console.WriteLine($"time       : read {check.ReadMilliseconds} ms, write {check.WriteMilliseconds} ms");
+        return 0;
+    }
+
+    private static int InstallCommand(string[] args)
+    {
+        string? game = null;
+        string? name = null;
+        string? maps = null;
+        bool json = false;
+        bool dryRun = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--as":
+                    if (!TryValue(args, ref index, "--as", out name)) return Usage(2);
+                    break;
+                case "--maps":
+                    if (!TryValue(args, ref index, "--maps", out maps)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                case "--dry-run":
+                    dryRun = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-'))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: unknown install option '{args[index]}'.");
+                        return Usage(2);
+                    }
+
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: install takes one layout file, for example MAP_000.cvr.");
+            return Usage(2);
+        }
+
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: install needs --game <folder>: the game folder to put the layout in.");
+            return Usage(2);
+        }
+
+        string source = operands[0];
+
+        if (!File.Exists(source))
+        {
+            Console.Error.WriteLine($"{ToolName}: no layout file at {source}");
+            return 1;
+        }
+
+        GameFolderCheck check = GameInstall.CheckGameFolder(game);
+
+        if (!check.IsGame)
+        {
+            Console.Error.WriteLine($"{ToolName}: {check.Why}");
+            return 1;
+        }
+
+        string fileName;
+        Layout layout;
+
+        try
+        {
+            fileName = GameInstall.CheckName(name ?? Path.GetFileName(source));
+            layout = CvrLayoutReader.Read(source);
+        }
+        catch (Exception error) when (error is ArgumentException or LayoutFormatException or IOException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+
+        if (dryRun)
+        {
+            string target = Path.Combine(maps ?? check.MapsFolder, fileName);
+            bool exists = File.Exists(target);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new { game, maps = check.MapsFolder, fileName, path = target, exists, rooms = layout.RoomCount, dryRun = true }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"game       : {Path.GetFullPath(game)}");
+            Console.WriteLine($"maps       : {check.MapsFolder}");
+            Console.WriteLine($"file       : {fileName}");
+            Console.WriteLine($"target     : {target}");
+            Console.WriteLine($"there now  : {(exists ? "yes, it would be kept as .bak" : "no, it would be added")}");
+            Console.WriteLine($"rooms      : {layout.RoomCount}");
+            Console.WriteLine("dry run    : nothing was written");
+            return 0;
+        }
+
+        InstallReport report;
+
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(source);
+            report = GameInstall.Install(game, bytes, fileName, layout.RoomCount, maps);
+        }
+        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+
+        if (json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"game       : {report.GameFolder}");
+        Console.WriteLine($"maps       : {report.MapsFolder}");
+        Console.WriteLine($"file       : {report.FileName}");
+        Console.WriteLine($"bytes      : {report.Bytes}");
+        Console.WriteLine($"sha256     : {report.Sha256}");
+        Console.WriteLine($"rooms      : {report.Rooms}");
+        Console.WriteLine($"result     : {report.Summary()}");
+
+        foreach (InstallChange change in report.Changes)
+        {
+            Console.WriteLine($"{change.Action,-10} : {change.Path} ({change.Bytes} bytes, sha256 {change.Sha256[..12]}…)");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("the Maps folder now:");
+
+        foreach (MapsFile file in report.Maps)
+        {
+            Console.WriteLine($"  {file.Name,-20} {file.Bytes,8} bytes");
+        }
+
         return 0;
     }
 
@@ -1614,6 +1762,7 @@ internal static class Program
               {{ToolName}} index build <game-folder> [--json] [--refresh]
               {{ToolName}} room actors --game <folder> --room <name> [--json]
               {{ToolName}} room check --game <folder> --room <name> [--out <file>] [--json]
+              {{ToolName}} install <file.cvr> --game <folder> [--as <name>] [--maps <folder>] [--dry-run] [--json]
               {{ToolName}} serve [--game <folder>] [--port 1747] [--ui <folder>] [--state <folder>] [--no-open]
 
             Commands:
@@ -1630,6 +1779,7 @@ internal static class Program
               index build    read the game folder and list its room packages, from the cache when it still matches
               room actors    list every actor in one room map, with its class and place
               room check     write a room map out again and say whether every byte survived
+              install        put a layout in the game's Maps folder, keeping what was there
               serve          start the local page and API on 127.0.0.1, and open it
 
             Options:
@@ -1647,6 +1797,9 @@ internal static class Program
               --ui <folder>  the page folder serve reads, ui next to the exe by default
               --state <folder>  where the workspace file and the saved imports go
               --no-open      do not open a browser
+              --as <name>    the file name an install uses in Maps
+              --maps <folder>  install into this folder instead of the game's Maps
+              --dry-run      say what an install would change, and change nothing
             """);
         return exitCode;
     }
