@@ -17,6 +17,34 @@ refuses to guess at, cooking a package for a build, and opening a blueprint. The
 plugin is not compiled and nothing waits for it. See
 [docs/PLUGIN.md](docs/PLUGIN.md).
 
+## Run it
+
+You need the .NET 8 SDK on your `PATH`. Clone the repo, build it once, then
+start the page against your own copy of the game:
+
+```
+git clone https://github.com/Clebmb/CVR-Modding-Toolkit
+cd CVR-Modding-Toolkit
+dotnet build tools/Cvr.sln
+tools/Cvr.Cli/bin/Debug/net8.0/cvr serve --game "C:/Games/CVR/CVR"
+```
+
+Then open **http://127.0.0.1:1747/** in a browser. The server binds to
+`127.0.0.1` only, so nothing on your network can reach it. Add
+`tools/Cvr.Cli/bin/Debug/net8.0` to your `PATH` if you want to type `cvr` on its
+own. `--port` changes the port, `--no-open` does not open a browser for you, and
+`--game` can be left off: the page has a box for the game folder, with
+**Known folders** beside it.
+
+The page is already built into the CLI in `ui/dist`, so `npm` is not needed to
+run the toolkit. You need Node 20 and `npm` only to change the page:
+
+```
+cd ui
+npm install
+npm run build                     # writes ui/dist, which the next dotnet build copies
+```
+
 ## What it does today
 
 Read a run layout file, print its rooms, write it back, turn it into a project
@@ -542,7 +570,7 @@ ui/                   React app over that API; ui/dist is built into the CLI
 ui/e2e                Playwright page tests, on a test game folder
 tools/Cvr.Core.Tests  unit tests
 tools/Cvr.Server.Tests HTTP contract tests
-ue/CVRModBridge       Unreal 5.4 editor plugin, for the work only the editor can do
+Plugins/CvrModding    Unreal 5.4 editor plugin (source only), for the work only the editor can do
 ```
 
 The core is C# on .NET 8. The game is a wall of `.uasset` packages, and reading
@@ -562,6 +590,7 @@ dotnet build tools/Cvr.sln
 dotnet test tools/Cvr.sln          # 166 tests: core, the API and MCP
 
 cd ui
+npm install
 npm run build                     # typecheck and build the page
 npm test                          # 23 unit tests: map maths and shortcuts
 npm run test:e2e                  # 7 page tests in Edge, on a test game folder
