@@ -1,0 +1,8 @@
+{
+  "name": "example-hooks",
+  "version": "1.0.0",
+  "author": "CVR Modding Toolkit",
+  "description": "One hook for each game event: damage halved, a potion pays one more, a chest gives 3 Gold, a door can stay shut, a kill is counted.",
+  "loadOrder": 1,
+  "hooks": [ "ExampleMod.dll" ]
+}

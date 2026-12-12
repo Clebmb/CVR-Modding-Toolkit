@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The one example hook mod. It proves that a hook fires and that a change to
+       the call reaches the game's outcome. Build it, then point `cvr hook` at
+       this folder. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Cvr.ExampleHooks</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../tools/Cvr.Core/Cvr.Core.csproj" Private="false" />
+  </ItemGroup>
+
+  <!-- The mod folder names ExampleMod.dll beside its mod.json, so the build puts
+       the assembly there. -->
+  <Target Name="CopyHookToModFolder" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)" />
+  </Target>
+
+</Project>

@@ -1146,6 +1146,148 @@ moves rooms and objects, adds an enemy with its own sprite, saves, presses Play,
 and an agent can do the same work through MCP with the same commands and the same
 validation.
 
+---
+
+# Part II — the next roadmap (phases 21–28)
+
+Written 12 December 2026 from a read of this toolkit. Same rules as part I: one
+item is one change with its tests, a number proves it, and any step that needs a
+person says so.
+
+**Why this order.** It is the order the owner asked for, and the code agrees with
+it. Items 22 and 23 share one writer, so drops come after the property editor that
+makes the writer. Item 26 already has its file and backup half in
+`Cvr.Core.Mods`. Items 27 and 28 already have their core in `LayoutDiff` and
+`SeedPick`, so they are views, not new formats. The one change is inside item 2:
+first every property the package holds, labelled, then the named drops of item 3,
+because a drop is a property whose name has to be read before it can be labelled.
+
+Markers: **[BUILT]** done and proved here. **[HUMAN]** needs Clemb at the
+keyboard. **[BLOCKED]** waits for a file or a game run.
+
+## Phase 21 — Hooks for C# mods [BUILT]
+
+A mod folder with a `mod.json` and one DLL loads in C#, asks for the events it
+wants, and changes the outcome where that is safe. Five events: damage, item
+pickup, door, chest opened, enemy killed. One example mod proves a hook fires.
+
+**Done when** the example mod loads, five events fire through it, and a change it
+makes to a call is the change the report shows. `docs/HOOKS.md` is the guide.
+
+**Evidence, measured 12 December 2026:** the example mod loaded as one mod with 5
+handlers, `cvr hook test` fired 5 events, 4 of them changed, 0 errors. Damage 10
+became 5, a `Potion` pickup gave 2 instead of 1, a chest gave 3 `Gold` instead of
+1, a door stayed open in `DAC_000` and shut in `TST_000`, and a kill was counted
+without a change. A hook that throws in `ERR_000` lost only its own change: the
+damage stayed 10 and the error was named.
+
+**Tests:** 12 in `Cvr.Core.Tests/HookTests.cs`: the load of a real DLL, each of
+the five events, the error guard, the unchanged path, an empty folder, a manifest
+that names a file outside the folder, a manifest that names a missing file, and
+the event names.
+
+**Not wired:** the game never calls the host. A hook is proven in the toolkit, not
+in a run. `docs/LOADER.md` says what the game would add.
+
+## Phase 22 — Property editors for any placed thing [HUMAN]
+
+Pick an actor in a room and edit its real properties: enemy type, health, drops,
+chest contents, flags. Each property is shown with the name the game has, and a
+plain label beside it. Values are checked before a write, and the write goes
+through the copy-and-verify path that `RoomEditor` already uses for a move.
+
+**Done when** a property of one actor in `DAC_000` is changed in the page, the
+copy is written, read back, and the new value is there while every other actor is
+unchanged. Evidence target: 16 actors in `DAC_000`, every property of one listed,
+one change read back.
+
+**Tests:** property listing for a fixture package; a refused value; a write that
+reads back; a second write that keeps the first.
+
+## Phase 23 — Drops
+
+Set what an enemy, a crate or a chest drops, how many, and the chance. Shown in
+the room view with a marker on the actor that drops it.
+
+**Done when** one enemy in one room drops one named item with a count and a
+chance, the value reads back from the written package, and the room view draws a
+marker on that actor. Evidence target: one drop set, one marker, one read-back.
+
+**Tests:** the drop rule (count and chance ranges), a marker position for each
+actor of the room, a refused chance outside 0 to 1.
+
+## Phase 24 — Placement tools
+
+Place an enemy, a prop or a drop by clicking in the room, move it, and move it to
+another room. Rooms already exist, so this gives them contents.
+
+**Done when** three actors are placed by a click, one is moved, one is moved to a
+second room, and both packages read back with the counts expected. Evidence
+target: 3 placed, 2 packages, every actor still listed.
+
+**Tests:** click-to-world maths at two zooms; a copy into a second room keeps the
+class and the place; a refused place outside the room.
+
+## Phase 25 — Tabs for custom content
+
+His own tabs beside the map editor: content packs, textures and art, scripts. Each
+lists what is installed, and each can add, remove and inspect one.
+
+**Done when** three tabs open on real folders, each lists what is there, and add
+and remove change the list and the folder. Evidence target: 3 tabs, the counts
+they show, one add and one remove.
+
+**Tests:** the folder rule per kind; a list of a folder that does not exist; a
+remove that keeps a copy.
+
+## Phase 26 — Mod installer with rollback
+
+Drop a mod folder or a zip, check it, install it into the shipped build, and undo
+the whole install in one click. A backup is made first, always.
+
+**Done when** one install writes its files, one click puts back every file it
+replaced, and the hashes match what was there before.
+
+**Tests:** rollback after one install; rollback after two; a rollback with a
+changed file refused; the backup named before anything is written.
+
+## Phase 27 — Changes view
+
+The edited map beside the original, room by room, with a revert button.
+
+**Done when** a moved room, an added room and a removed room each show beside the
+original, and revert puts the file back to its earlier hash. Evidence target: 3
+kinds of change, 1 revert, the before hash restored.
+
+**Tests:** the diff sides for the three kinds; revert restoring the hash.
+
+## Phase 28 — Seed browser
+
+Pick a seed, see the map it makes, keep the good ones. It also proves the pool
+order that is still unproven in phase 19.
+
+**Done when** a seed text shows the layout it picks from the pool, the page opens
+that layout, and a kept seed is saved with a name. The pool order proof needs one
+recorded game run. **[HUMAN]** **[BLOCKED]**
+
+**Tests:** the picked index for a pinned seed; a kept seed read back; a pool with
+one file.
+
+## What needs your hands, in this part
+
+| Item | Phase | Why |
+| --- | --- | --- |
+| Judge the property editor and the new tabs | 22, 25 | "Beautiful" is a human call, and only you know the labels you want |
+| Place actors and judge the room flow | 24 | Layout quality is design, not validation |
+| Install a mod into the shipped build and roll it back | 26 | Only you should write into `C:\Games\CVR` |
+| One game run with a recorded seed and folder listing | 28 | That is the pool order proof |
+
+## What stays blocked
+
+Art decode waits for `oo2core_win64.dll` 2.9.12. It is named, it is not faked, and
+no page draws a placeholder for it. See D3, D3a and D3b in
+[DECISIONS.md](DECISIONS.md).
+
 
 
 

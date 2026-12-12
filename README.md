@@ -6,8 +6,9 @@ One set of tools, three ways in: a browser UI for people, a command line for
 scripts, and an MCP server for agents. All of them call the same commands, so
 they validate the same way and produce the same files.
 
-The plan is in [docs/ROADMAP.md](docs/ROADMAP.md). The file format is written
-down in [docs/FORMATS.md](docs/FORMATS.md).
+The plan is in [docs/ROADMAP.md](docs/ROADMAP.md), which ends with the next eight
+items. The file format is written down in [docs/FORMATS.md](docs/FORMATS.md), and
+C# mods that react to the game are in [docs/HOOKS.md](docs/HOOKS.md).
 
 **No Unreal Engine install is needed.** The toolkit reads and writes layouts and
 room packages in C# with `UAssetAPI`. An Unreal editor and the optional plugin in
@@ -51,7 +52,8 @@ Read a run layout file, print its rooms, write it back, turn it into a project
 you can read and edit as JSON, check any of it for problems, edit it in a
 browser, and give an agent the same commands over MCP. Make a map from nothing.
 Read the actors in a room package, and move, copy or delete one in a copy of the
-package, without the editor.
+package, without the editor. Load a C# mod and fire the five game events through
+it, so a mod can change damage, a pickup, a door, a chest or a death.
 
 The game folder in these examples is the **shipped build**, `C:\Games\CVR\CVR`: the
 folder that holds `Maps` and `Content`, beside `Castlevania Remembrance.exe`. That
@@ -326,6 +328,41 @@ reads with no change of its own. A path outside `Maps/`, a path with `..`, and a
 file that is not a layout are refused, and the reason is printed. Rooms, sprites,
 items, audio and text wait for the loader (phase 17 in the roadmap).
 
+## Hooks for C# mods
+
+A mod does not have to be a file. A C# mod can look at five things the game is
+about to do and change the outcome where that is safe: damage, an item pickup, a
+door, a chest, and an enemy death.
+
+```
+cvr hook list examples/hooks/example-mod
+cvr hook test examples/hooks/example-mod
+cvr hook fire examples/hooks/example-mod --event damage --room DAC_000 --amount 10
+```
+
+```
+folder     : ...\examples\hooks\example-mod
+mods       : 1, 5 handler(s)
+
+event      : damage
+call       : DAC_000 BP_EnemyPlaceholder_C_1
+result     : allowed, changed
+  hook     : example-hooks: amount 10 -> 5, example: damage halved
+
+summary    : 5 event(s) fired, 4 changed, 0 error(s)
+```
+
+The mod is a folder with a `mod.json` and one DLL that holds a class implementing
+`ICvrMod`. `examples/hooks/example-mod` is the one example: it halved the damage,
+paid one more `Potion`, gave 3 `Gold` from every chest, shut one door in one test
+room, and counted a kill without changing it. A hook that throws loses only its
+own change, and the report names the error.
+
+Read [docs/HOOKS.md](docs/HOOKS.md) for the five events, the interface and the
+rules. The game does not call the host yet: the loader in
+[docs/LOADER.md](docs/LOADER.md) is the game-side half, so a hook is proved in the
+toolkit and not in a run.
+
 ## The Unreal Editor plugin
 
 `Plugins/CvrModding/` holds an editor plugin: a **CVR Modding** entry in the Window
@@ -587,7 +624,7 @@ contains a hex colour.
 
 ```
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 166 tests: core, the API and MCP
+dotnet test tools/Cvr.sln          # 300 tests: core, the API and MCP
 
 cd ui
 npm install
@@ -596,8 +633,8 @@ npm test                          # 23 unit tests: map maths and shortcuts
 npm run test:e2e                  # 7 page tests in Edge, on a test game folder
 ```
 
-The 166 are 136 in `Cvr.Core.Tests`, 20 HTTP contract tests in `Cvr.Server.Tests`
-and 10 MCP harness tests in `Cvr.Mcp.Tests`. The HTTP tests cover the import stamp
+The 300 are 234 in `Cvr.Core.Tests`, 55 HTTP contract tests in `Cvr.Server.Tests`
+and 11 MCP harness tests in `Cvr.Mcp.Tests`. The HTTP tests cover the import stamp
 and the workspace that brings a session back after a restart. The MCP ones start a real client
 over HTTP and over stdio, call every tool, read the resources and run a ten-step
 agent script whose written file is read back.

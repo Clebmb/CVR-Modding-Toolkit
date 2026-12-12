@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cvr.Mcp", "Cvr.Mcp\Cvr.Mcp.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cvr.Mcp.Tests", "Cvr.Mcp.Tests\Cvr.Mcp.Tests.csproj", "{CF1F9C6B-215B-4C71-9E43-5BEED744D1B6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ExampleMod", "..\examples\hooks\example-mod\ExampleMod.csproj", "{65CC5C1B-12CF-4BF0-A514-2F1826F5EAE7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -54,5 +56,9 @@ Global
 		{CF1F9C6B-215B-4C71-9E43-5BEED744D1B6}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CF1F9C6B-215B-4C71-9E43-5BEED744D1B6}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{CF1F9C6B-215B-4C71-9E43-5BEED744D1B6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{65CC5C1B-12CF-4BF0-A514-2F1826F5EAE7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{65CC5C1B-12CF-4BF0-A514-2F1826F5EAE7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{65CC5C1B-12CF-4BF0-A514-2F1826F5EAE7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{65CC5C1B-12CF-4BF0-A514-2F1826F5EAE7}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

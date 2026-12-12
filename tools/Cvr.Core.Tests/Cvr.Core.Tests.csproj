@@ -13,11 +13,22 @@
 
   <ItemGroup>
     <ProjectReference Include="../Cvr.Core/Cvr.Core.csproj" />
+    <!-- Built for the hook tests, which load it the way a real mod is loaded. -->
+    <ProjectReference Include="../../examples/hooks/example-mod/ExampleMod.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="../fixtures/*.cvr" CopyToOutputDirectory="PreserveNewest" Link="fixtures/%(Filename)%(Extension)" />
     <None Include="../data/*.json" CopyToOutputDirectory="PreserveNewest" Link="data/%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- The example hook mod, copied beside the test that loads it. -->
+  <Target Name="CopyExampleHook" AfterTargets="Build">
+    <ItemGroup>
+      <ExampleHookFiles Include="../../examples/hooks/example-mod/ExampleMod.dll" />
+      <ExampleHookFiles Include="../../examples/hooks/example-mod/mod.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ExampleHookFiles)" DestinationFolder="$(OutDir)hooks/example" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

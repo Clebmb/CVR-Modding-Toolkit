@@ -20,6 +20,9 @@ dist/
 test-results/
 playwright-report/
 
+# The example hook mod's build output, copied beside its mod.json
+/examples/hooks/example-mod/*.dll
+
 # Local tool state
 artifacts/
 publish/

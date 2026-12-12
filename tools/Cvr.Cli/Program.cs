@@ -9,6 +9,7 @@ using Cvr.Core.Editor;
 using Cvr.Core.Seeding;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
+using Cvr.Core.Hooks;
 using Cvr.Core.Install;
 using Cvr.Core.Model;
 using Cvr.Core.Mods;
@@ -46,12 +47,208 @@ internal static class Program
             "seed" => SeedCommand(args[1..]),
             "install" => InstallCommand(args[1..]),
             "mod" => ModCommand(args[1..]),
+            "hook" => HookCommand(args[1..]),
             "editor" => EditorCommand(args[1..]),
             _ => Unknown(args[0]),
         };
     }
 
     private static string DataDirectory => Path.Combine(AppContext.BaseDirectory, "data");
+
+    /// <summary>
+    /// The hook host at the command line: what a mod asks for, and what one event
+    /// does after every hook has had its turn.
+    /// </summary>
+    private static int HookCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: hook needs an action: list, test or fire.");
+            return Usage(2);
+        }
+
+        string action = args[0];
+        string? folder = null;
+        string? room = "DAC_000";
+        string? subject = null;
+        string? item = null;
+        string? eventText = null;
+        double amount = 0;
+        bool json = false;
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--subject":
+                    if (!TryValue(args, ref index, "--subject", out subject)) return Usage(2);
+                    break;
+                case "--item":
+                    if (!TryValue(args, ref index, "--item", out item)) return Usage(2);
+                    break;
+                case "--event":
+                    if (!TryValue(args, ref index, "--event", out eventText)) return Usage(2);
+                    break;
+                case "--amount":
+                    if (!TryValue(args, ref index, "--amount", out string? number)
+                        || !double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out amount))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --amount needs a number, for example 10.");
+                        return Usage(2);
+                    }
+
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (folder is null)
+                    {
+                        folder = args[index];
+                        break;
+                    }
+
+                    Console.Error.WriteLine($"{ToolName}: unexpected hook argument '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (folder is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: hook {action} needs a mod folder.");
+            return Usage(2);
+        }
+
+        HookHost host;
+
+        try
+        {
+            host = HookHost.Load(folder);
+        }
+        catch (HookException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+
+        using (host)
+        {
+            return action switch
+            {
+                "list" => HookList(host, folder, json),
+                "test" => HookTest(host, folder, json),
+                "fire" => HookFire(host, eventText, room, subject, item, amount, json),
+                _ => UnknownHookAction(action),
+            };
+        }
+    }
+
+    private static int UnknownHookAction(string action)
+    {
+        Console.Error.WriteLine($"{ToolName}: unknown hook action '{action}'. Use list, test or fire.");
+        return 2;
+    }
+
+    private static int HookList(HookHost host, string folder, bool json)
+    {
+        if (json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new { folder = Path.GetFullPath(folder), handlers = host.Handlers, mods = host.Mods }, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"folder     : {Path.GetFullPath(folder)}");
+        Console.WriteLine($"mods       : {host.Mods.Count}");
+        Console.WriteLine($"handlers   : {host.Handlers}");
+
+        foreach (LoadedHookMod mod in host.Mods)
+        {
+            Console.WriteLine($"  {mod.Name} {mod.Version} ({mod.File})");
+            Console.WriteLine($"    events   : {string.Join(", ", mod.Events)}");
+            Console.WriteLine($"    handlers : {mod.Handlers}");
+        }
+
+        return 0;
+    }
+
+    private static int HookTest(HookHost host, string folder, bool json)
+    {
+        IReadOnlyList<HookOutcome> outcomes = host.FireAll();
+        int errors = outcomes.Sum(outcome => outcome.Errors.Count);
+
+        if (json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new { folder = Path.GetFullPath(folder), mods = host.Mods, events = outcomes }, JsonOptions));
+            return errors == 0 ? 0 : 1;
+        }
+
+        Console.WriteLine($"folder     : {Path.GetFullPath(folder)}");
+        Console.WriteLine($"mods       : {host.Mods.Count}, {host.Handlers} handler(s)");
+
+        foreach (HookOutcome outcome in outcomes)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"event      : {GameEvents.Name(outcome.Event)}");
+            Console.WriteLine($"call       : {outcome.Room} {outcome.Subject}{(string.IsNullOrEmpty(outcome.Item) ? string.Empty : " " + outcome.Item)}");
+            Console.WriteLine($"result     : {(outcome.Allowed ? "allowed" : "stopped")}, {(outcome.Changed ? "changed" : "unchanged")}");
+
+            foreach (string step in outcome.Steps)
+            {
+                Console.WriteLine($"  hook     : {step}");
+            }
+
+            foreach (string error in outcome.Errors)
+            {
+                Console.WriteLine($"  error    : {error}");
+            }
+        }
+
+        int changed = outcomes.Count(outcome => outcome.Changed);
+
+        Console.WriteLine();
+        Console.WriteLine($"summary    : {outcomes.Count} event(s) fired, {changed} changed, {errors} error(s)");
+
+        return errors == 0 ? 0 : 1;
+    }
+
+    private static int HookFire(HookHost host, string? eventText, string? room, string? subject, string? item, double amount, bool json)
+    {
+        if (!GameEvents.TryParse(eventText, out GameEvent kind))
+        {
+            Console.Error.WriteLine($"{ToolName}: fire needs --event with one of: {string.Join(", ", GameEvents.All.Select(GameEvents.Name))}.");
+            return Usage(2);
+        }
+
+        HookOutcome outcome = host.Fire(new HookCall(kind, room ?? string.Empty, subject ?? string.Empty, item ?? string.Empty, amount));
+
+        if (json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(outcome, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"event      : {GameEvents.Name(outcome.Event)}");
+        Console.WriteLine($"room       : {outcome.Room}");
+        Console.WriteLine($"subject    : {outcome.Subject}");
+        Console.WriteLine($"item       : {(string.IsNullOrEmpty(outcome.Item) ? "none" : outcome.Item)}");
+        Console.WriteLine($"amount     : in {amount:0.###} -> out {outcome.Amount:0.###}");
+        Console.WriteLine($"allowed    : {(outcome.Allowed ? "yes" : "no")}");
+
+        foreach (string step in outcome.Steps)
+        {
+            Console.WriteLine($"  hook     : {step}");
+        }
+
+        foreach (string error in outcome.Errors)
+        {
+            Console.WriteLine($"  error    : {error}");
+        }
+
+        return 0;
+    }
 
     private static int Version()
     {
@@ -2886,6 +3083,8 @@ internal static class Program
               {{ToolName}} mod install <file.cvrmod> --game <folder> [--force] [--json]
               {{ToolName}} mod list --game <folder> [--json]
               {{ToolName}} mod uninstall <name> --game <folder> [--json]
+              {{ToolName}} hook list|test <mod-folder> [--json]
+              {{ToolName}} hook fire <mod-folder> --event <name> [--room R] [--subject S] [--item I] [--amount N] [--json]
               {{ToolName}} editor layouts --game <folder> [--out <file.json>] [--json]
               {{ToolName}} editor rooms <file.cvr> [--out <file.json>] [--json]
               {{ToolName}} editor room-path --game <folder> --room <name> [--out <file.json>] [--json]
@@ -2915,6 +3114,9 @@ internal static class Program
               seed           the layout a seed picks from Maps, and the index of the one draw
               seed save      compare what a save names with what the seed picks
               install        put a layout in the game's Maps folder, keeping what was there
+              hook list      what a C# mod asks for, without running the game
+              hook test      fire one event of each kind through the mod and show each outcome
+              hook fire      fire one named event and show what the mods did with it
               editor         the answers the Unreal editor plugin asks for, as JSON
               serve          start the local page and API on 127.0.0.1, and open it
 
