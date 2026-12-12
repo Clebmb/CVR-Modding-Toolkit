@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Cvr.Core.Art;
 using Cvr.Core.Content;
+using Cvr.Core.Editor;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Install;
@@ -42,6 +43,7 @@ internal static class Program
             "room" => RoomCommand(args[1..]),
             "install" => InstallCommand(args[1..]),
             "mod" => ModCommand(args[1..]),
+            "editor" => EditorCommand(args[1..]),
             _ => Unknown(args[0]),
         };
     }
@@ -2121,6 +2123,119 @@ internal static class Program
         }
     }
 
+    /// <summary>
+    /// The answers the Unreal editor plugin asks for. The plugin runs one of these
+    /// and reads the JSON from <c>--out</c>, so no rule lives in C++ twice.
+    /// </summary>
+    private static int EditorCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: editor needs a word: layouts, rooms or room-path.");
+            return Usage(2);
+        }
+
+        string? game = null;
+        string? room = null;
+        string? output = null;
+        string? input = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    input = args[index];
+                    break;
+            }
+        }
+
+        object payload;
+
+        try
+        {
+            switch (args[0])
+            {
+                case "layouts":
+                    if (game is null) return Missing("--game");
+                    payload = new
+                    {
+                        ok = true,
+                        game = Path.GetFullPath(game),
+                        layouts = EditorBridge.Layouts(game),
+                    };
+                    break;
+
+                case "rooms":
+                    if (input is null) return Missing("a layout file");
+                    payload = new { ok = true, layout = EditorBridge.Rooms(input) };
+                    break;
+
+                case "room-path":
+                    if (game is null) return Missing("--game");
+                    if (room is null) return Missing("--room");
+                    payload = new { ok = true, room, package = EditorBridge.PackagePath(game, room) };
+                    break;
+
+                default:
+                    return Unknown($"editor {args[0]}");
+            }
+        }
+        catch (ArgumentException error)
+        {
+            payload = new { ok = false, error = new { code = "bad_request", message = error.Message } };
+        }
+        catch (FileNotFoundException error)
+        {
+            payload = new { ok = false, error = new { code = "not_found", message = error.Message } };
+        }
+        catch (LayoutFormatException error)
+        {
+            payload = new { ok = false, error = new { code = "layout_unreadable", message = error.Message } };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            payload = new { ok = false, error = new { code = "io", message = error.Message } };
+        }
+
+        string text = JsonSerializer.Serialize(payload, JsonOptions);
+        bool ok = payload.GetType().GetProperty("ok")?.GetValue(payload) is true;
+
+        if (string.IsNullOrWhiteSpace(output))
+        {
+            Console.Out.WriteLine(text);
+        }
+        else
+        {
+            string path = Path.GetFullPath(output);
+            string? folder = Path.GetDirectoryName(path);
+
+            if (folder is not null)
+            {
+                Directory.CreateDirectory(folder);
+            }
+
+            File.WriteAllText(path, text);
+
+            if (json) Console.Out.WriteLine(path);
+        }
+
+        return ok ? 0 : 1;
+    }
+
     private static void PrintJson(Layout layout)
     {
         var payload = new
@@ -2153,6 +2268,12 @@ internal static class Program
     private static object? Describe(Room? room) => room is null
         ? null
         : new { name = room.Name, x = room.X, z = room.Z, save = room.SaveRoom, offset = room.OffsetInFile };
+
+    private static int Missing(string what)
+    {
+        Console.Error.WriteLine($"{ToolName}: editor needs {what}.");
+        return Usage(2);
+    }
 
     private static int Unknown(string command)
     {
@@ -2194,6 +2315,9 @@ internal static class Program
               {{ToolName}} mod install <file.cvrmod> --game <folder> [--force] [--json]
               {{ToolName}} mod list --game <folder> [--json]
               {{ToolName}} mod uninstall <name> --game <folder> [--json]
+              {{ToolName}} editor layouts --game <folder> [--out <file.json>] [--json]
+              {{ToolName}} editor rooms <file.cvr> [--out <file.json>] [--json]
+              {{ToolName}} editor room-path --game <folder> --room <name> [--out <file.json>] [--json]
               {{ToolName}} serve [--game <folder>] [--port 1747] [--ui <folder>] [--state <folder>] [--no-open]
 
             Commands:
@@ -2212,6 +2336,7 @@ internal static class Program
               room check     write a room map out again and say whether every byte survived
               room art       list the art layers of a room, and write their images out
               install        put a layout in the game's Maps folder, keeping what was there
+              editor         the answers the Unreal editor plugin asks for, as JSON
               serve          start the local page and API on 127.0.0.1, and open it
 
             Options:
