@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
 import { shortcutFor } from "./keyboard";
 import { MapView } from "./MapView";
-import type { AppState, DiffResult, InstallResult, MapSummary, Room, RoomActorsResult, RoomCheckResult, WriteResult } from "./types";
+import type { AppState, DiffResult, InstallResult, MapSummary, Room, RoomActorsResult, RoomArtResult, RoomCheckResult, WriteResult } from "./types";
 
 type Notice = { kind: "ok" | "error" | "info"; text: string };
 
@@ -24,6 +24,12 @@ export function App() {
   const [diff, setDiff] = useState<DiffResult | null>(null);
   const [actors, setActors] = useState<RoomActorsResult | null>(null);
   const [roomCheck, setRoomCheck] = useState<RoomCheckResult | null>(null);
+  // The room view is a view, not a rewrite: two switches, both off at first.
+  const [showArt, setShowArt] = useState(false);
+  const [showActors, setShowActors] = useState(false);
+  const [roomArt, setRoomArt] = useState<RoomArtResult | null>(null);
+  const [visibleRooms, setVisibleRooms] = useState<string[]>([]);
+  const [artError, setArtError] = useState<string | null>(null);
 
   const layout = state?.layout ?? null;
   const history = state?.history ?? null;
@@ -76,6 +82,44 @@ export function App() {
     setActors(null);
     setRoomCheck(null);
   }, [room?.name]);
+
+  const onVisible = useCallback((names: string[]) => setVisibleRooms(names), []);
+
+  // Art and actors come from the server cache, for the rooms in view only. The
+  // request runs after the view settles; the page never waits for it to draw.
+  useEffect(() => {
+    if (!showArt && !showActors) {
+      setRoomArt(null);
+      return;
+    }
+
+    const wanted = [...new Set([...(selected ? [selected] : []), ...visibleRooms])].slice(0, 8);
+
+    if (wanted.length === 0) return;
+
+    let live = true;
+
+    void (async () => {
+      try {
+        const result = await api.roomArt(wanted);
+        if (live) {
+          setRoomArt(result);
+          setArtError(null);
+        }
+      } catch (error) {
+        if (live) setArtError(describe(error));
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [showArt, showActors, selected, visibleRooms]);
+
+  const artByRoom = useMemo(
+    () => Object.fromEntries((roomArt?.rooms ?? []).map((item) => [item.room, item])),
+    [roomArt],
+  );
 
   // The selection and the write path belong to the person, so they outlive a reload.
   useEffect(() => {
@@ -443,7 +487,15 @@ export function App() {
         <section className="panel panel--map">
           {layout ? (
             <>
-              <MapView rooms={layout.roomList} selected={selected} onSelect={setSelected} />
+              <MapView
+                rooms={layout.roomList}
+                selected={selected}
+                onSelect={setSelected}
+                art={artByRoom}
+                showArt={showArt}
+                showActors={showActors}
+                onVisible={onVisible}
+              />
 
               <div className="map__overlay">
                 <div className="map__title">
@@ -452,6 +504,17 @@ export function App() {
                 </div>
                 <div className="map__sub">
                   {layout.rooms} rooms · {layout.saveRooms} save rooms · {counts.errors} errors · {counts.warnings} warnings
+                </div>
+
+                <div className="map__switches">
+                  <label className="switch">
+                    <input type="checkbox" checked={showActors} onChange={(event) => setShowActors(event.target.checked)} />
+                    <span>Actors</span>
+                  </label>
+                  <label className="switch">
+                    <input type="checkbox" checked={showArt} onChange={(event) => setShowArt(event.target.checked)} />
+                    <span>Room art</span>
+                  </label>
                 </div>
               </div>
 
@@ -634,6 +697,61 @@ export function App() {
               <div className="note">Reads the room map with the package reader. It only ever writes a copy, never the room.</div>
             </div>
           )}
+
+          <div className="section" data-room-art="true">
+            <div className="section__title">
+              <span>Room art</span>
+              {roomArt && (
+                <span className="mono">
+                  {roomArt.cache.entries} rooms · {(roomArt.cache.bytes / 1024).toFixed(1)} kB
+                </span>
+              )}
+            </div>
+
+            {!showArt && !showActors ? (
+              <div className="note">Turn on <b>Actors</b> or <b>Room art</b> on the map to read the rooms in view.</div>
+            ) : artError ? (
+              <div className="note note--error">{artError}</div>
+            ) : !roomArt ? (
+              <div className="note">Reading the rooms in view…</div>
+            ) : (
+              <>
+                {room && artByRoom[room.name] && (
+                  <div className="art-room" data-art-room={room.name}>
+                    <div className="mono">
+                      {room.name}: {(artByRoom[room.name].actors ?? []).length} actors · read in {artByRoom[room.name].milliseconds} ms
+                      {artByRoom[room.name].cached ? " · from the cache" : " · first read"}
+                    </div>
+
+                    {artByRoom[room.name].error && <div className="note note--error">{artByRoom[room.name].error}</div>}
+
+                    <div className="art-layers">
+                      {(artByRoom[room.name].layers ?? []).map((layer) => (
+                        <div className={layer.status === "ready" ? "art-layer art-layer--ready" : "art-layer"} key={layer.name} data-art-status={layer.status}>
+                          <span className="art-layer__name">{layer.name}</span>
+                          <span className="art-layer__text">
+                            {layer.status === "ready"
+                              ? `${layer.width} × ${layer.height} · ${(layer.bytes / 1024).toFixed(0)} kB`
+                              : `cannot show — ${layer.reason}`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {!artByRoom[room.name].layers.some((layer) => layer.status === "ready") && (
+                      <div className="note">No layer of this room could be decoded. Nothing is drawn for it, and no art is guessed.</div>
+                    )}
+                  </div>
+                )}
+
+                <div className="note" data-art-cache={String(roomArt.cache.entries)}>
+                  {roomArt.rooms.length} rooms in this answer, {roomArt.milliseconds} ms for the whole answer · cache holds{" "}
+                  {(roomArt.cache.bytes / 1024).toFixed(1)} kB for {roomArt.cache.entries} room(s).
+                  Actors sit at their own x and z, scaled into the room rectangle.
+                </div>
+              </>
+            )}
+          </div>
 
           {diff && (
             <div className="section">

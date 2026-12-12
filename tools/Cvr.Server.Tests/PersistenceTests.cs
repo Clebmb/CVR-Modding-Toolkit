@@ -163,6 +163,45 @@ public class PersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task Room_art_without_a_game_folder_is_a_typed_400()
+    {
+        await using var world = new World(_root);
+
+        HttpResponseMessage response = await world.Client.PostAsJsonAsync("/api/room/art", new { rooms = new[] { "DAC_000" } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("no_game", (await World.Read(response)).GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Room_art_names_a_room_it_cannot_read_and_keeps_the_cache_empty()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+
+        JsonElement result = await world.Post("/api/room/art", new { rooms = new[] { "DAC_000" } });
+        JsonElement room = result.GetProperty("rooms")[0];
+
+        Assert.Equal("DAC_000", room.GetProperty("room").GetString());
+        Assert.Contains("no room package", room.GetProperty("error").GetString(), StringComparison.Ordinal);
+        Assert.Empty(room.GetProperty("layers").EnumerateArray());
+        Assert.Equal(0, result.GetProperty("cache").GetProperty("entries").GetInt32());
+        Assert.Equal(0, result.GetProperty("cache").GetProperty("bytes").GetInt64());
+    }
+
+    [Fact]
+    public async Task Room_art_without_a_room_name_is_a_typed_400()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+
+        HttpResponseMessage response = await world.Client.PostAsJsonAsync("/api/room/art", new { rooms = Array.Empty<string>() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("no_rooms", (await World.Read(response)).GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task A_changed_source_is_reported_stale_and_a_reimport_clears_it()
     {
         await using var world = new World(_root);

@@ -61,6 +61,36 @@ export type RoomActorsResult = {
   milliseconds: number;
 };
 
+export type RoomArtLayer = {
+  name: string;
+  source: string;
+  path: string;
+  status: "ready" | "missing" | "no-image" | "unreadable";
+  reason: string;
+  width: number;
+  height: number;
+  bytes: number;
+  image: string | null;
+  worldWidth: number;
+  worldHeight: number;
+};
+
+export type RoomArtRoom = {
+  room: string;
+  path: string;
+  milliseconds: number;
+  cached: boolean;
+  actors: RoomActorInfo[];
+  layers: RoomArtLayer[];
+  error: string | null;
+};
+
+export type RoomArtResult = {
+  rooms: RoomArtRoom[];
+  cache: { entries: number; bytes: number; rooms: string[] };
+  milliseconds: number;
+};
+
 export type RoomCheckResult = {
   room: string;
   path: string;

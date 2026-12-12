@@ -83,3 +83,24 @@ time it. The numbers are kept in the import stamp, so a restart still knows them
 bytes, `MAP_001` with 122 rooms), so the large-layout branch has only been tested
 with a synthetic size, not a real file. If a bigger layout appears, the rule
 already covers it.
+
+## D3 — Room art waits for one image this build can read (phase 13A)
+
+**Chosen:** show the art the packages already hold, and show nothing where they
+hold nothing this build can decode. Each layer of a room is reported with its
+size or with the reason it has none; no colour, rectangle or placeholder stands
+in for art.
+
+**Why:** a room's background and foreground are Paper2D tile maps whose tiles
+come from one sheet, and the sheet is a cooked texture. The package keeps the
+tile grid (the cells and their indices are readable), and the tile set keeps the
+sheet's size (1350 × 576 for `TS_DAC`), but the pixel data is Oodle Texture
+output. UAssetAPI and CUE4Parse 1.2.0 both load the package and both report
+`PF_Unknown` with no mips, because the game writes one file per package with no
+`.uexp`. The sheet's PNG signature that first looked promising is a byte pattern
+inside compressed data, not an image: its chunk header is nonsense.
+
+**Unproven:** whether the engine's own cooked pixels can be read with a newer
+decoder. If a PNG of `TEX_Tileset_DAC` and `TEX_Tileset_DAC_Emissive` (or the
+editor's own export) arrives, `TileMapArt` composes the layers with no other
+change; the cache, the API and the page are already built for it.

@@ -250,3 +250,25 @@ test("everything the page keeps survives a reload", async ({ page }) => {
   // Put the layout back, so the next test starts clean.
   await page.request.post("/api/revert", { data: {} });
 });
+
+test("the room view is off at first and says which room it cannot read", async ({ page }) => {
+  const actors = page.getByRole("checkbox", { name: "Actors" });
+  const art = page.getByRole("checkbox", { name: "Room art" });
+
+  await expect(actors).not.toBeChecked();
+  await expect(art).not.toBeChecked();
+  await expect(page.locator("[data-room] [data-actor]")).toHaveCount(0);
+
+  await page.locator('[data-room="MET_001"]').click();
+  await actors.check();
+
+  await expect(page.locator("[data-room-art]")).toContainText("MET_001");
+  await expect(page.locator("[data-room-art]")).toContainText("no room package at");
+  await expect(page.locator("[data-art-cache]")).toContainText("cache holds");
+
+  // No package, so no marker is drawn, and nothing is guessed.
+  await expect(page.locator("[data-room=\"MET_001\"] [data-actor]")).toHaveCount(0);
+
+  await actors.uncheck();
+  await expect(page.locator("[data-room-art]")).toContainText("Turn on");
+});

@@ -9,15 +9,37 @@ import {
   zoomed,
   type View,
 } from "./mapGeometry";
-import type { Room } from "./types";
+import type { Room, RoomActorInfo, RoomArtRoom } from "./types";
 
 type Props = {
   rooms: Room[];
   selected: string | null;
   onSelect: (name: string | null) => void;
+  /** Art and actors per room, from the server cache. Empty until a switch is on. */
+  art?: Record<string, RoomArtRoom>;
+  showArt?: boolean;
+  showActors?: boolean;
+  /** The rooms the view draws now, so the page asks only for those. */
+  onVisible?: (rooms: string[]) => void;
 };
 
-export function MapView({ rooms, selected, onSelect }: Props) {
+/** How many rooms the view asks for at once. */
+const WANTED = 8;
+
+/** BG1, BG2, then FG, which is the order the game draws them. */
+const ORDER = ["BG1", "BG2", "FG"];
+
+function rank(name: string): number {
+  const index = ORDER.indexOf(name);
+  return index < 0 ? ORDER.length : index;
+}
+
+/** A class this build cannot place, kept visible and said to be unknown. */
+export function unknownClass(name: string): boolean {
+  return name.length === 0 || /unknown|^actor$|^object$|^default__/i.test(name);
+}
+
+export function MapView({ rooms, selected, onSelect, art = {}, showArt = false, showActors = false, onVisible }: Props) {
   const bounds = useMemo(() => boundsOf(rooms), [rooms]);
   const home = useMemo(() => homeView(bounds), [bounds]);
   const [view, setView] = useState<View>(home);
@@ -31,6 +53,26 @@ export function MapView({ rooms, selected, onSelect }: Props) {
 
   const frame = viewportRect(bounds, view);
   const showLabels = labelsVisible(view);
+
+  // Only the rooms in view are asked for, after the view settles, so a pan does
+  // not send a request for every frame.
+  useEffect(() => {
+    if (!onVisible) return;
+
+    const inside = rooms
+      .filter(
+        (room) =>
+          room.x + room.width >= frame.x &&
+          room.x <= frame.x + frame.width &&
+          room.z + room.height >= frame.y &&
+          room.z <= frame.y + frame.height,
+      )
+      .map((room) => room.name)
+      .slice(0, WANTED);
+
+    const timer = setTimeout(() => onVisible(inside), 260);
+    return () => clearTimeout(timer);
+  }, [frame.x, frame.y, frame.width, frame.height, rooms, onVisible]);
 
   function zoomBy(factor: number) {
     setView((current) => zoomed(current, factor));
@@ -61,6 +103,26 @@ export function MapView({ rooms, selected, onSelect }: Props) {
 
   function onPointerUp() {
     drag.current = null;
+  }
+
+  /**
+   * Where an actor stands inside its room. An actor's x and z are world units of
+   * the room, and the room's tile map world size comes with the layer. Without a
+   * size the mark goes to the middle, never to a guessed corner.
+   */
+  function place(room: Room, actor: RoomActorInfo): { cx: number; cy: number } {
+    const layer = (art[room.name]?.layers ?? []).find((item) => item.worldWidth > 0);
+    const worldWidth = layer?.worldWidth ?? 0;
+    const worldHeight = layer?.worldHeight ?? 0;
+
+    if (worldWidth <= 0 || worldHeight <= 0) {
+      return { cx: room.x + room.width / 2, cy: room.z + room.height / 2 };
+    }
+
+    const fx = Math.min(1, Math.max(0, actor.x / worldWidth));
+    const fz = Math.min(1, Math.max(0, actor.z / worldHeight));
+
+    return { cx: room.x + room.width * fx, cy: room.z + room.height * fz };
   }
 
   // The cell grid covers what is on screen, not only the rooms, so it never
@@ -105,6 +167,11 @@ export function MapView({ rooms, selected, onSelect }: Props) {
           <pattern id="cvr-dots" width="1" height="1" patternUnits="userSpaceOnUse">
             <circle cx="0.5" cy="0.5" r="0.038" fill="rgba(255,255,255,0.13)" />
           </pattern>
+          <clipPath id="cvr-room-clip">
+            {rooms.map((room) => (
+              <rect key={room.name} x={room.x} y={room.z} width={room.width} height={room.height} />
+            ))}
+          </clipPath>
         </defs>
 
         <rect
@@ -128,6 +195,8 @@ export function MapView({ rooms, selected, onSelect }: Props) {
           const hasError = room.findings.some((finding) => finding.level === "error");
           const hasWarning = room.findings.some((finding) => finding.level === "warning");
           const stroke = active ? "var(--amber)" : hasError ? "var(--red)" : hasWarning ? "var(--amber)" : room.hex;
+          const entry = art[room.name];
+          const layers = showArt && entry ? [...entry.layers].sort((left, right) => rank(left.name) - rank(right.name)) : [];
 
           return (
             <g
@@ -160,6 +229,52 @@ export function MapView({ rooms, selected, onSelect }: Props) {
                 vectorEffect="non-scaling-stroke"
               />
               <title>{`${room.name} · ${room.area} · cell ${room.x}, ${room.z}`}</title>
+
+              {layers
+                .filter((layer) => layer.image)
+                .map((layer) => (
+                  <image
+                    key={layer.name}
+                    data-art-layer={`${room.name}-${layer.name}`}
+                    href={`data:image/png;base64,${layer.image}`}
+                    x={room.x}
+                    y={room.z}
+                    width={room.width}
+                    height={room.height}
+                    preserveAspectRatio="none"
+                    clipPath="url(#cvr-room-clip)"
+                    pointerEvents="none"
+                  />
+                ))}
+
+              {showActors &&
+                (entry?.actors ?? []).map((actor, index) => {
+                  const { cx, cy } = place(room, actor);
+                  const unknown = unknownClass(actor.class);
+                  const text = `${actor.class} ${actor.name} at (${Math.round(actor.x)}, ${Math.round(actor.y)}, ${Math.round(actor.z)})${unknown ? " · unknown class" : ""}`;
+
+                  return (
+                    <g
+                      key={`${actor.name}-${index}`}
+                      data-actor={actor.name}
+                      data-class={actor.class}
+                      data-unknown={unknown ? "true" : "false"}
+                      pointerEvents="none"
+                    >
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={0.055}
+                        fill={unknown ? "var(--red)" : "var(--green)"}
+                        fillOpacity={0.9}
+                        stroke="rgba(0,0,0,0.6)"
+                        strokeWidth={0.6}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      <title>{text}</title>
+                    </g>
+                  );
+                })}
 
               {room.save && <circle cx={room.x + room.width - 0.22} cy={room.z + 0.22} r={0.1} fill="var(--green)" />}
 

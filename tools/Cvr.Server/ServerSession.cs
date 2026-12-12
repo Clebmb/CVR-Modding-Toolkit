@@ -4,6 +4,7 @@ using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
 using Cvr.Core.Install;
+using Cvr.Core.Art;
 using Cvr.Core.Rooms;
 using Cvr.Core.Validation;
 
@@ -46,6 +47,7 @@ public sealed class ServerSession
     private readonly ImportCache? _imports;
     private readonly object _gate = new();
     private readonly SemaphoreSlim _writeGate = new(1, 1);
+    private readonly RoomArtCache _art = new();
 
     private LayoutHistory? _history;
     private Project? _baseline;
@@ -129,6 +131,7 @@ public sealed class ServerSession
             LayoutPath = null;
             _seed = null;
             _seedLayout = null;
+            _art.Clear();
             PersistLocked();
         }
 
@@ -820,6 +823,61 @@ public sealed class ServerSession
         offset = finding.Offset,
         message = finding.Message,
     };
+
+    /// <summary>
+    /// The actors and art of the rooms the page draws. A room is read the first
+    /// time it is asked for and kept, so panning costs one request, not one read
+    /// per room per frame. A room without a package is reported, not thrown.
+    /// </summary>
+    public object RoomArt(string[]? rooms)
+    {
+        string folder = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+
+        string[] names = (rooms ?? Array.Empty<string>())
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(12)
+            .ToArray();
+
+        if (names.Length == 0)
+        {
+            throw new SessionException("no_rooms", "name at least one room.");
+        }
+
+        var watch = Stopwatch.StartNew();
+        var results = new List<object>();
+
+        foreach (string name in names)
+        {
+            try
+            {
+                RoomArtEntry entry = _art.Get(name, folder);
+
+                results.Add(new
+                {
+                    room = name,
+                    path = entry.Report.Path,
+                    milliseconds = entry.Report.Milliseconds,
+                    cached = entry.Cached,
+                    actors = entry.Report.Actors,
+                    layers = entry.Report.Layers,
+                    error = (string?)null,
+                });
+            }
+            catch (FileNotFoundException error)
+            {
+                results.Add(new { room = name, path = error.FileName ?? string.Empty, milliseconds = 0, cached = false, actors = Array.Empty<RoomActor>(), layers = Array.Empty<RoomArtLayer>(), error = error.Message });
+            }
+            catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException)
+            {
+                results.Add(new { room = name, path = string.Empty, milliseconds = 0, cached = false, actors = Array.Empty<RoomActor>(), layers = Array.Empty<RoomArtLayer>(), error = error.Message });
+            }
+        }
+
+        watch.Stop();
+
+        return new { rooms = results, cache = _art.State(), milliseconds = (int)watch.ElapsedMilliseconds };
+    }
 
     /// <summary>List every actor in one room map, with its class and place.</summary>
     public object RoomActors(string room)

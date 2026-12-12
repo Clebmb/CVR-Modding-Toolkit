@@ -827,6 +827,36 @@ game shows the change. **[HUMAN]** runs the editor and playtests.
 **Tests:** RPC contract tests against a fake server; one recorded end-to-end run
 on the owner's machine with a before/after screenshot.
 
+### Phase 13A — Room view: actors and art **[BUILT]**
+
+A view over the castle, not a rewrite of the map: the same rooms, with their
+actors and their art on top. Two switches, both off by default.
+
+- `Cvr.Core.Art.RoomArt` reads a room map and finds the background and foreground
+  tile maps it imports (`DAC_000_BG1`, `_BG2`, `_FG`), then the tile set each one
+  points at, then the sheet that tile set imports. `TileMapArt` puts the tiles on
+  one canvas from the sheet's PNG and reports the room's world size.
+- `Cvr.Core.Art.PngSource` cuts a PNG out of package bytes, with size checks.
+- `RoomArtCache` on the server keeps one entry per room: the report, the base64
+  text it holds and the time the first read took. `POST /api/room/art` takes the
+  rooms in view (up to 12) and reports a room it cannot read per room, not as an
+  error for the whole request.
+- The page: **Actors** draws a dot per actor at `x` and `z` inside the room
+  rectangle, with the class, name and place on hover, and unknown classes marked.
+  **Room art** draws every layer that decoded, in BG1, BG2, FG order, and lists
+  each layer with its size or its reason.
+
+**What the real game gives, 12 December 2026:** `DAC_000` has 16 actors and three
+layers. The layers are found and their world sizes read (BG1 2752 × 1472, FG
+3072 × 1472), but no layer decodes: the tile sheet `TEX_Tileset_DAC` is a cooked
+texture whose pixels are Oodle-compressed, and the build has no decoder for that.
+The page says so, layer by layer, and draws no art for the room. First read of
+`DAC_000`: 1210 ms; the same room from the cache: 0 ms. The cache held 0 kB for
+the rooms on screen, because no image was decoded.
+
+**Done when** a room's background, foreground and objects draw on the map. Blocked
+on one image this build can read: see D3 in [DECISIONS.md](DECISIONS.md).
+
 ### Phase 14 — UI: room interior editing
 
 Place and edit existing actor kinds on a room canvas: doors, candles, platforms,

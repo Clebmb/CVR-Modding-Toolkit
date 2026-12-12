@@ -245,6 +245,14 @@ duplicates, `Delete` removes, the arrow keys move the selected room by one cell
 the next free number, as the Map Builder does it.
 - **Findings** – the validator report for the open layout, each finding with its
 room, so a click selects that room.
+- **Room view** – two switches on the map, **Actors** and **Room art**, both off
+  at first. **Actors** draws a small dot for every actor in each room in view, at
+  its own x and z, and its class, name and place on hover; a class the build
+  cannot place is still drawn, marked as unknown. **Room art** asks for the room's
+  background and foreground layers and reports each one: the size it would draw,
+  or the reason it cannot. Nothing is guessed. The rooms in view are read once
+  each and kept in a cache on the server, which reports how long the first read
+  took and how much it holds.
 - **Room package** – for the selected room, **List actors** shows every actor
   with its class and place, and **Check write** says whether a written copy is the
   same bytes. It only ever writes a copy in the temp folder, never the room.

@@ -258,6 +258,64 @@ input[type="number"] {
 
 /* Left column ------------------------------------------------------------- */
 
+.map__switches {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  /* The overlay lets the map take the pointer; the switches take it back. */
+  pointer-events: auto;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+}
+
+.switch input {
+  accent-color: var(--amber);
+}
+
+.art-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.art-layer {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 2px solid var(--red);
+}
+
+.art-layer--ready {
+  border-left-color: var(--green);
+}
+
+.art-layer__name {
+  min-width: 34px;
+  font-weight: 600;
+}
+
+.art-layer__text {
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.art-room .mono {
+  overflow-wrap: anywhere;
+}
+
 .panel__head {
   display: flex;
   align-items: center;

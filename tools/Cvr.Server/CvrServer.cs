@@ -125,6 +125,9 @@ public static class CvrServer
         app.MapPost("/api/reimport", (HttpContext context, ServerSession s, EventHub h) =>
             Handle(context, () => { object state = s.Reimport(); h.Publish("layout-opened"); return state; }));
 
+        app.MapPost("/api/room/art", (HttpContext context, RoomsRequest body, ServerSession s) =>
+            Handle(context, () => s.RoomArt(body.Rooms)));
+
         app.MapPost("/api/room/actors", (HttpContext context, RoomRequest body, ServerSession s) =>
             Handle(context, () => s.RoomActors(body.Room ?? string.Empty)));
 
@@ -260,6 +263,7 @@ public static class CvrServer
             ["/api/save"] = Post("Set or clear the save room flag.", "room", "save"),
             ["/api/revert"] = Post("Load the open layout from disk again."),
             ["/api/reimport"] = Post("Read the open layout again and save a fresh import."),
+            ["/api/room/art"] = Post("Actors and art layers for the rooms the page draws, from a cache.", "rooms"),
             ["/api/room/actors"] = Post("List every actor in one room map, with its class and place.", "room"),
             ["/api/room/check"] = Post("Write a room map out again and say whether every byte survived.", "room"),
             ["/api/write"] = Post("Write the open layout to a path.", "path", "force"),
@@ -303,6 +307,8 @@ public static class CvrServer
     public sealed record AddRequest(string? Area, int X, int Z);
 
     public sealed record RoomRequest(string? Room);
+
+    public sealed record RoomsRequest(string[]? Rooms);
 
     public sealed record SaveRequest(string? Room, bool Save);
 
