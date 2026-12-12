@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Cvr.Core.Art;
 using Cvr.Core.Content;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
@@ -102,7 +103,7 @@ internal static class Program
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine($"{ToolName}: room needs a word: actors or check.");
+            Console.Error.WriteLine($"{ToolName}: room needs a word: actors, check or art.");
             return Usage(2);
         }
 
@@ -110,6 +111,7 @@ internal static class Program
         {
             "actors" => RoomActorsCommand(args[1..]),
             "check" => RoomCheckCommand(args[1..]),
+            "art" => RoomArtCommand(args[1..]),
             _ => Unknown($"room {args[0]}"),
         };
     }
@@ -202,6 +204,80 @@ internal static class Program
         }
 
         Console.WriteLine($"kinds      : {string.Join(", ", report.Kinds.Select(kind => $"{kind.Kind} {kind.Count}"))}");
+        return 0;
+    }
+
+    private static int RoomArtCommand(string[] args)
+    {
+        if (!TryRoomOptions(args, out string? game, out string? room, out string? output, out bool json)) return Usage(2);
+
+        if (!Directory.Exists(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: no game folder at {game}");
+            return 1;
+        }
+
+        RoomArtReport report;
+
+        try
+        {
+            report = RoomArt.Read(room!, game!);
+        }
+        catch (Exception error) when (error is FileNotFoundException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+
+        if (output is not null && Directory.Exists(output))
+        {
+            foreach (RoomArtLayer layer in report.Layers.Where(layer => layer.Ready))
+            {
+                string file = Path.Combine(output, $"{room}_{layer.Name}.png");
+                File.WriteAllBytes(file, Convert.FromBase64String(layer.Image!));
+            }
+        }
+
+        if (json)
+        {
+            var payload = new
+            {
+                room = report.Room,
+                path = report.Path,
+                milliseconds = report.Milliseconds,
+                layers = report.Layers.Select(layer => new
+                {
+                    name = layer.Name,
+                    source = layer.Source,
+                    status = layer.Status,
+                    reason = layer.Reason,
+                    width = layer.Width,
+                    height = layer.Height,
+                    bytes = layer.Bytes,
+                }),
+                actors = report.Actors,
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"room       : {report.Room}");
+        Console.WriteLine($"file       : {report.Path}");
+        Console.WriteLine($"time       : {report.Milliseconds} ms");
+        Console.WriteLine($"layers     : {report.Layers.Count}");
+
+        foreach (RoomArtLayer layer in report.Layers)
+        {
+            Console.WriteLine($"  {layer.Describe()}");
+
+            if (!layer.Ready)
+            {
+                Console.WriteLine($"             {layer.Source}");
+            }
+        }
+
+        Console.WriteLine($"actors     : {report.Actors.Count}");
         return 0;
     }
 
@@ -1762,6 +1838,7 @@ internal static class Program
               {{ToolName}} index build <game-folder> [--json] [--refresh]
               {{ToolName}} room actors --game <folder> --room <name> [--json]
               {{ToolName}} room check --game <folder> --room <name> [--out <file>] [--json]
+              {{ToolName}} room art --game <folder> --room <name> [--out <folder>] [--json]
               {{ToolName}} install <file.cvr> --game <folder> [--as <name>] [--maps <folder>] [--dry-run] [--json]
               {{ToolName}} serve [--game <folder>] [--port 1747] [--ui <folder>] [--state <folder>] [--no-open]
 
@@ -1779,6 +1856,7 @@ internal static class Program
               index build    read the game folder and list its room packages, from the cache when it still matches
               room actors    list every actor in one room map, with its class and place
               room check     write a room map out again and say whether every byte survived
+              room art       list the art layers of a room, and write their images out
               install        put a layout in the game's Maps folder, keeping what was there
               serve          start the local page and API on 127.0.0.1, and open it
 

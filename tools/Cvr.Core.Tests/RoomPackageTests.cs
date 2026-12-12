@@ -3,6 +3,7 @@ using Xunit;
 
 namespace Cvr.Core.Tests;
 
+[Collection("Game copy")]
 public class RoomPackageTests
 {
     [Fact]
