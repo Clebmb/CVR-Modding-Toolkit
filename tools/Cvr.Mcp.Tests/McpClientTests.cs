@@ -25,6 +25,8 @@ public sealed class McpClientTests : IAsyncLifetime
         ["layout_import"] = "layout import",
         ["layout_move"] = "layout move",
         ["layout_add"] = "layout add",
+        ["layout_new"] = "layout new",
+        ["layout_pair"] = "layout pair",
         ["layout_remove"] = "layout remove",
         ["layout_save"] = "layout save",
         ["layout_duplicate"] = "layout duplicate",
@@ -92,7 +94,7 @@ public sealed class McpClientTests : IAsyncLifetime
         Assert.Equal(commands.Length, commands.Distinct(StringComparer.Ordinal).Count());
         Assert.Contains("layout diff", commands);
         Assert.Contains("layout duplicate", commands);
-        Assert.Equal(12, ToolCommands.Count);
+        Assert.Equal(14, ToolCommands.Count);
     }
 
     [Fact]
@@ -140,6 +142,27 @@ public sealed class McpClientTests : IAsyncLifetime
         Assert.Equal(3, diff.GetProperty("total").GetInt32());
         Assert.Equal(2, diff.GetProperty("moved").GetInt32());
         Assert.Equal(1, diff.GetProperty("added").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_map_is_made_from_nothing_with_the_new_and_pair_tools()
+    {
+        string first = Path.Combine(_root, "new.json");
+        string second = Path.Combine(_root, "new-pair.json");
+
+        JsonElement made = await Call("layout_new", new() { ["name"] = "NEW_000.cvr", ["output"] = first });
+        Assert.Equal(0, made.GetProperty("rooms").GetInt32());
+
+        await Call("layout_add", new() { ["path"] = first, ["area"] = "STR", ["x"] = 0, ["z"] = 0, ["width"] = 1, ["height"] = 1, ["doors"] = new[] { "right:0,0" }, ["output"] = first });
+
+        JsonElement paired = await Call("layout_pair", new() { ["path"] = first, ["room"] = "STR_000", ["side"] = "right", ["area"] = "DAC", ["width"] = 1, ["height"] = 1, ["doors"] = new[] { "left:0,0" }, ["output"] = second });
+
+        Assert.Contains("DAC_000 placed at (1, 0) beside STR_000", paired.GetProperty("change").GetString(), StringComparison.Ordinal);
+        Assert.Equal(0, paired.GetProperty("errors").GetInt32());
+
+        JsonElement report = await Call("layout_validate", new() { ["path"] = second });
+        Assert.Equal(2, report.GetProperty("rooms").GetInt32());
+        Assert.True(report.GetProperty("clean").GetBoolean(), report.ToString());
     }
 
     [Fact]

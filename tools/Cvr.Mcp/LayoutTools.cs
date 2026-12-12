@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using Cvr.Core.Authoring;
 using Cvr.Core.Content;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
@@ -120,18 +121,109 @@ public static class LayoutTools
     }
 
     [McpServerTool(Name = "layout_add", ReadOnly = false, Idempotent = false)]
-    [Description("Add a room to an area on a cell. The name is the area code and the first free number.")]
+    [Description("Add a room to an area on a cell. The name is the area code and the first free number. Give a width, a height and doors to make a room with a size you chose; leave them out and the base map fills in size and doors when it knows the room.")]
     public static string LayoutAdd(
         [Description("The .json project or .cvr layout to start from.")] string path,
         [Description("Area code, for example DAC, MET or UMZ.")] string area,
         [Description("Cell X.")] int x,
         [Description("Cell Z.")] int z,
-        [Description("Where to write the edited .json project.")] string output)
+        [Description("Where to write the edited .json project.")] string output,
+        [Description("Room width in tiles. Leave out to use the base map.")] int? width = null,
+        [Description("Room height in tiles. Leave out to use the base map.")] int? height = null,
+        [Description("Doors as side:x,z, for example left:0,0. Repeat for each door.")] string[]? doors = null)
     {
         Project before = ReadProject(path);
-        Project after = Edit(before, project => LayoutEditor.Add(project, area, x, z, ToolData.Registry, ToolData.Pool), $"added a {area} room at ({x}, {z})");
+        RoomSpec? spec = Spec(width, height, doors);
+        Project after = Edit(before, project => spec is null
+            ? LayoutEditor.Add(project, area, x, z, ToolData.Registry, ToolData.Pool)
+            : NewMap.Add(project, area, x, z, spec, ToolData.Registry, ToolData.Pool), $"added a {area} room at ({x}, {z})");
 
         return SaveProject(after, output, $"{after.Rooms[^1].Name.Text} added to {area} at ({x}, {z})");
+    }
+
+    [McpServerTool(Name = "layout_new", ReadOnly = false, Idempotent = true)]
+    [Description("Make an empty layout file with no rooms, ready for layout_add and layout_pair. With a game folder, a name that is already in its Maps folder is refused, so a shipped layout is never replaced.")]
+    public static string LayoutNew(
+        [Description("File name of the new layout, for example NEW_000.cvr.")] string name,
+        [Description("Where to write the .json project.")] string output,
+        [Description("Optional game folder. With it, a name that is already in Maps is refused.")] string? game = null)
+    {
+        try
+        {
+            if (game is not null)
+            {
+                NewMap.RefuseExisting(name, System.IO.Path.Combine(System.IO.Path.GetFullPath(game), "Maps"));
+            }
+
+            Project project = NewMap.Create(name);
+
+            Remember(project, output);
+            WriteText(output, "the project");
+            ProjectJson.Write(project, output);
+
+            return Text(new
+            {
+                name = project.SourceLayout,
+                output = Full(output),
+                rooms = 0,
+                next = $"layout_add area=STR x=0 z=0 width=1 height=1 doors=[\"right:0,0\"] output={Full(output)}",
+            });
+        }
+        catch (LayoutEditException error)
+        {
+            throw new McpException(error.Message);
+        }
+    }
+
+    [McpServerTool(Name = "layout_pair", ReadOnly = false, Idempotent = false)]
+    [Description("Put a new room beside one that is there and pair their doors in one step. The new room is placed so a door of the room named and a door of the new room meet, so no door faces nothing. It refuses a side with no door, a room with no door on the facing side, and a cell that is taken.")]
+    public static string LayoutPair(
+        [Description("The .json project or .cvr layout to start from.")] string path,
+        [Description("Room to place the new room beside, for example STR_000.")] string room,
+        [Description("Side of that room: left, right, up or down.")] string side,
+        [Description("Area code of the new room, for example DAC.")] string area,
+        [Description("Where to write the edited .json project.")] string output,
+        [Description("Width of the new room in tiles. Default 1.")] int width = 1,
+        [Description("Height of the new room in tiles. Default 1.")] int height = 1,
+        [Description("Doors of the new room as side:x,z. Leave out for one door facing the room named.")] string[]? doors = null)
+    {
+        Project before = ReadProject(path);
+
+        Project after = Edit(before, project => NewMap.Pair(project, room, Sides.Of(side), area, Spec(width, height, doors), ToolData.Registry, ToolData.Pool), $"paired a {area} room beside {room}");
+
+        ValidationReport report = Validate(after);
+        ProjectRoom placed = after.Rooms[^1];
+
+        return SaveProject(after, output, $"{placed.Name.Text} placed at ({placed.X}, {placed.Z}) beside {room}, {report.ErrorCount} error(s)");
+    }
+
+    private static RoomSpec? Spec(int? width, int? height, string[]? doors)
+    {
+        if (width is null && height is null && (doors is null || doors.Length == 0)) return null;
+
+        var list = new List<Door>();
+
+        foreach (string text in doors ?? Array.Empty<string>())
+        {
+            list.Add(DoorOf(text));
+        }
+
+        return RoomSpec.With(width ?? 1, height ?? 1, list.ToArray());
+    }
+
+    private static Door DoorOf(string text)
+    {
+        int colon = text.IndexOf(':', StringComparison.Ordinal);
+        string[] cell = colon > 0 ? text[(colon + 1)..].Split(',') : Array.Empty<string>();
+
+        if (colon <= 0 || cell.Length != 2
+            || !int.TryParse(cell[0], out int x)
+            || !int.TryParse(cell[1], out int z))
+        {
+            throw new McpException($"'{text}' is not a door; write it as side:x,z, for example left:0,0.");
+        }
+
+        return new Door(x, z, Sides.Of(text[..colon]));
     }
 
     [McpServerTool(Name = "layout_duplicate", ReadOnly = false, Idempotent = false)]
@@ -246,6 +338,19 @@ public static class LayoutTools
             shipped = area.InShippedGame,
             shippedRooms = area.ShippedRooms,
         }));
+    }
+
+    /// <summary>The four sides, read from the words a person or an agent writes.</summary>
+    private static class Sides
+    {
+        public static Direction Of(string text) => text.Trim().ToLowerInvariant() switch
+        {
+            "left" => Direction.Left,
+            "right" => Direction.Right,
+            "up" => Direction.Up,
+            "down" => Direction.Down,
+            _ => throw new McpException($"'{text}' is not a side; write left, right, up or down."),
+        };
     }
 
     private static Project Edit(Project before, Func<Project, Project> change, string label)
