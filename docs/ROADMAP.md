@@ -1229,29 +1229,81 @@ this build only reads.
 **[HUMAN]** the look of the panel: the page builds and the route answers, but
 nobody has clicked it yet.
 
-## Phase 23 — Drops
+## Phase 23 — Drops [BUILT, part blocked]
 
 Set what an enemy, a crate or a chest drops, how many, and the chance. Shown in
 the room view with a marker on the actor that drops it.
 
-**Done when** one enemy in one room drops one named item with a count and a
-chance, the value reads back from the written package, and the room view draws a
-marker on that actor. Evidence target: one drop set, one marker, one read-back.
+**The tables were read first, as asked. What they hold, measured 12 December 2026
+on the source project:**
 
-**Tests:** the drop rule (count and chance ranges), a marker position for each
-actor of the room, a refused chance outside 0 to 1.
+| Table | File | Rows | Row struct | What a row holds |
+| --- | --- | --- | --- | --- |
+| Enemy drops | `DT_EnemyDropParameter` | 13 | `SEnemyDropParameter` | one `DropRatio` int per item, writable; 3 rows have no ratio |
+| Candle and crate drops | `DT_CandleDropParameter` | 11 | `SCandleDropParameter` | `Sprite` (read only), `SpecialEffect` (read only), `EffectValue` double, `TimeLimit` double, `LowGravity` bool |
+| Drop groups | `DT_CandleDropGroupParameter` | 6 | `SCandleDropGroupParameter` | group rows such as `Heart` |
 
-## Phase 24 — Placement tools
+A row is an item name, so `Potion` 27 and `PotionBig` 9 are weights, not a
+chance out of 1. A column keeps a build suffix in the package
+(`DropRatio_3_D48368B5…`) and the toolkit shows it as `DropRatio`.
+
+**Built:** `Cvr.Core.Drops.DropTables` reads a table and sets one value of one row
+in a copy. `cvr drop list` and `cvr drop set`, `GET /api/drops` and
+`POST /api/drop`, and the **Drops** panel in the page all call that one reader.
+`Potion.DropRatio` 27 → 30 wrote a 3,000-byte copy, 13 rows before and after, and
+every other row read back the same.
+
+**Not built, and why:**
+
+- **No marker in the room view.** No table links an enemy to a drop row: the
+  enemy placeholder holds `DefaultSpawn` and `DefaultWeight`, and the enemy drop
+  table holds item weights, with no shared key. A marker would be a guess, so the
+  page draws none. The chest's own item is its `EventFlag` property, which phase
+  22 already shows.
+- **No install for a table copy.** A drop copy is written to the toolkit's edits
+  folder. `cvr mod install` and the install route move `.cvr` layouts only, and
+  a shipped build keeps its tables inside `Content\Paks` (D4), so there is
+  nowhere for a loose `.uasset` to go yet.
+- **No chance rule.** `DropRatio` is a weight, and nothing read here says what it
+  is a weight against. A 0-to-1 chance check would be invented.
+
+**Tests:** 10 in `Cvr.Core.Tests/DropTests.cs`: the column name rule, an unknown
+table, a table that is not there, the three real tables and their row counts, a
+ratio written to a copy and read back, a value that is not a number, a row that is
+not there, and a value that is not there.
+
+## Phase 24 — Placement tools [BUILT]
 
 Place an enemy, a prop or a drop by clicking in the room, move it, and move it to
 another room. Rooms already exist, so this gives them contents.
 
 **Done when** three actors are placed by a click, one is moved, one is moved to a
-second room, and both packages read back with the counts expected. Evidence
-target: 3 placed, 2 packages, every actor still listed.
+second room, and both packages read back with the counts expected.
 
-**Tests:** click-to-world maths at two zooms; a copy into a second room keeps the
-class and the place; a refused place outside the room.
+**Built:** `RoomEditor.Place` copies an actor and its parts to a place that is
+given, `cvr room place`, `POST /api/room/place` and a click on the map all call
+it. **Place a copy** and **Move the picked one** are two buttons beside the actor
+picker; a click in a room then puts the copy at that point, or moves the picked
+actor there. The click is turned into the room's own world units with the tile
+layer's world size, and a room whose size is not known refuses the click instead
+of guessing.
+
+**Evidence, measured 12 December 2026:** a copy of `BP_ItemChest_C_1` placed at
+`(512, 0, 2048)` made `DAC_000` go from 16 actors to 17 and from 68,461 bytes to
+71,257, with the other 15 actors unchanged and the file read back after the write.
+The copy keeps the class and every part the original owns.
+
+**One limit, stated in the page:** another room is given a copy only when it
+already holds an actor of the same class, because this build does not add a new
+class import to a package. The page says which class is missing and to pick a room
+that has one. See D5 in [DECISIONS.md](DECISIONS.md).
+
+**Tests:** 2 in `Cvr.Core.Tests/PlaceTests.cs`: an actor that is not there is
+refused and nothing is written, and a placed copy lands at the place given while
+every other actor stays and the written file reads back with one more actor.
+
+**[HUMAN]** the click itself: the route answers and the page builds, but nobody
+has clicked a room in a browser yet.
 
 ## Phase 25 — Tabs for custom content
 

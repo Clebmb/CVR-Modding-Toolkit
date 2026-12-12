@@ -156,6 +156,26 @@ public static class RoomEditor
     public static RoomEditResult Duplicate(string room, string path, string actor, double dx, double dy, double dz, string output) =>
         Apply(room, path, output, "duplicate", actor, asset => CopyActor(asset, actor, dx, dy, dz));
 
+    /// <summary>
+    /// Put a copy of an actor at a place that is given, so a person can click where
+    /// a thing goes. The copy keeps the actor's class and every part it owns.
+    /// </summary>
+    public static RoomEditResult Place(string room, string path, string actor, ActorPlace place, string output) =>
+        Apply(room, path, output, "place", actor, asset =>
+        {
+            CopyActor(asset, actor, 0, 0, 0);
+
+            NormalExport copy = asset.Exports
+                .OfType<NormalExport>()
+                .Last(export => export.ObjectName.ToString().StartsWith(actor + "_copy", StringComparison.Ordinal)
+                    && export.Data is not null
+                    && export.Data.Any(property => property.Name.ToString() == "RootComponent"));
+
+            SetPlace(asset, RootComponent(asset, copy), place, true);
+
+            return $"{copy.ObjectName} placed at ({place.X:0.##}, {place.Y:0.##}, {place.Z:0.##})";
+        });
+
     /// <summary>Delete an actor and every part it owns.</summary>
     public static RoomEditResult Delete(string room, string path, string actor, string output) =>
         Apply(room, path, output, "delete", actor, asset => DeleteActor(asset, actor));
@@ -555,11 +575,11 @@ public static class RoomEditor
         bool expected = kind switch
         {
             "delete" => added == 0 && removed == 1 && !end.ContainsKey(actor),
-            "duplicate" => added == 1 && removed == 0 && start.Keys.All(end.ContainsKey) && changed == 0,
+            "duplicate" or "place" => added == 1 && removed == 0 && start.Keys.All(end.ContainsKey) && changed == 0,
             _ => added == 0 && removed == 0 && changed <= 1 && start.ContainsKey(actor) && end.ContainsKey(actor),
         };
 
-        bool othersUnchanged = kind == "duplicate"
+        bool othersUnchanged = kind is "duplicate" or "place"
             ? start.All(pair => end.TryGetValue(pair.Key, out RoomActor? now) && now == pair.Value)
             : start.Where(pair => pair.Key != actor).All(pair => end.TryGetValue(pair.Key, out RoomActor? now) && now == pair.Value)
                 && (kind == "delete" || end.Count == start.Count);
@@ -571,6 +591,8 @@ public static class RoomEditor
     {
         "duplicate" => "copied",
         "delete" => "deleted",
+        "place" => "placed",
+        "set" => "changed",
         _ => "moved",
     };
 

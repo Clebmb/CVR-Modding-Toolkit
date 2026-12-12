@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Cvr.Core.Authoring;
 using Cvr.Core.Content;
+using Cvr.Core.Drops;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
@@ -1035,6 +1036,88 @@ public sealed partial class ServerSession
         {
             throw new SessionException("bad_room_name", error.Message);
         }
+    }
+
+    /// <summary>
+    /// Put a copy of an actor at a place: in its own room, or in another room that
+    /// already holds one of the same class to copy.
+    /// </summary>
+    public object RoomPlace(string room, string actor, string? target, double x, double y, double z, double? pitch, double? yaw, double? roll, string? output)
+    {
+        string where = string.IsNullOrWhiteSpace(target) ? room : target!;
+        var place = new ActorPlace(x, y, z, pitch ?? 0, yaw ?? 0, roll ?? 0);
+        string template = actor;
+
+        if (!string.Equals(where, room, StringComparison.OrdinalIgnoreCase))
+        {
+            // Another room can only copy a class it already holds, because a new
+            // class import is not something this build writes.
+            string game = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+            RoomActor source = RoomPackage.Read(room, RoomPackage.PathOf(game, room)).Actors
+                .FirstOrDefault(item => item.Name == actor)
+                ?? throw new SessionException("bad_actor", $"no actor named '{actor}' in {room}");
+
+            RoomActor? match = RoomPackage.Read(where, RoomPackage.PathOf(game, where)).Actors
+                .FirstOrDefault(item => string.Equals(item.Kind, source.Kind, StringComparison.Ordinal));
+
+            if (match is null)
+            {
+                throw new SessionException("no_template", $"{where} holds no {source.Kind} to copy, and this build does not make a new class in a package. Place it in a room that already holds one.");
+            }
+
+            template = match.Name;
+        }
+
+        return RoomEdit(where, template, output, "place", (path, targetPath) => RoomEditor.Place(where, path, template, place, targetPath));
+    }
+
+    /// <summary>The game's drop tables, one report per table. A missing table is named, not thrown.</summary>
+    public object Drops()
+    {
+        string game = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+        var watch = Stopwatch.StartNew();
+        var tables = new List<object>();
+
+        foreach ((string key, string _, string title) in DropTables.Known)
+        {
+            try
+            {
+                tables.Add(DropTables.Read(game, key));
+            }
+            catch (DropException error)
+            {
+                tables.Add(new { table = key, title, error = error.Message, rows = Array.Empty<object>() });
+            }
+        }
+
+        watch.Stop();
+
+        return new { game, tables, milliseconds = (int)watch.ElapsedMilliseconds };
+    }
+
+    /// <summary>Set one value of one drop row, in a copy of the table.</summary>
+    public object DropSet(string table, string row, string field, string value, string? output)
+    {
+        string game = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+        string target = output ?? DropPath(table);
+
+        try
+        {
+            return DropTables.Set(game, table, row, field, value, target);
+        }
+        catch (DropException error)
+        {
+            throw new SessionException("bad_drop", error.Message);
+        }
+    }
+
+    /// <summary>Where a drop table copy goes: beside the workspace, never in the game folder.</summary>
+    private string DropPath(string table)
+    {
+        string? workspace = WorkspacePath;
+        string folder = (workspace is null ? null : System.IO.Path.GetDirectoryName(workspace)) ?? System.IO.Path.GetTempPath();
+
+        return System.IO.Path.Combine(folder, "drops", table + ".uasset");
     }
 
     /// <summary>Set one property of one actor in a copy of the room package.</summary>

@@ -218,3 +218,26 @@ here. A shipped build would also need the package cooked, so installing a loose
 **What would settle it:** one launch of the game with an edited room package in a
 development build, or an owner who wants the editor plugin route for the shipped
 build. **[HUMAN]**
+
+## D5 — A placed copy comes from a class the room already holds (phase 24)
+
+**Chosen:** placing a thing copies an actor that is already in the room, and moves
+the copy to the place a person clicked. Another room gets a copy only when it
+already holds an actor of the same class. When it holds none, the page refuses
+with the class name and asks for a room that has one.
+
+**Why:** a new actor needs its class and every part import added to the package,
+and a new import is not something this build writes. Copying an export that is
+already there keeps every reference inside the package it was copied from, which
+is the one case the read-back check can prove.
+
+**Measured:** a copy of `BP_ItemChest_C_1` at `(512, 0, 2048)` took `DAC_000` from
+16 actors to 17 and from 68,461 to 71,257 bytes; the other 15 actors read back
+unchanged. `DAC_001` holds no `BP_ItemChest`, so a place there is refused with
+`no_template` and the class name.
+
+**Unproven:** that the engine loads a package this toolkit wrote. The check reads
+the bytes back; it cannot show that Unreal accepts them, and no editor is here.
+
+**What would settle it:** one launch with a placed copy in a development build
+**[HUMAN]**, or an import writer, which is a bigger job than this phase.

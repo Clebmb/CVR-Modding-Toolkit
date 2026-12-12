@@ -1,6 +1,8 @@
 import type {
   ActorPropertyReport,
   AppState,
+  DropWriteResult,
+  DropsResult,
   DiffResult,
   GamesResult,
   InstallResult,
@@ -82,6 +84,11 @@ export const api = {
   seedOpen: (text: string) => call<{ pick: SeedPickResult; state: AppState }>("/api/seed/open", { text }),
   roomCheck: (room: string) => call<RoomCheckResult>("/api/room/check", { room }),
   roomProperties: (room: string, actor: string) => call<ActorPropertyReport>("/api/room/properties", { room, actor }),
+  roomPlace: (room: string, actor: string, target: string | null, x: number, y: number, z: number) =>
+    call<RoomEditResult>("/api/room/place", { room, actor, target, x, y, z }),
+  drops: () => call<DropsResult>("/api/drops"),
+  dropSet: (table: string, row: string, field: string, value: string) =>
+    call<DropWriteResult>("/api/drop", { table, row, field, value }),
   roomProperty: (room: string, actor: string, owner: string, name: string, part: string, value: string) =>
     call<RoomEditResult>("/api/room/property", { room, actor, owner, name, part, value }),
   install: (name: string, force: boolean) => call<InstallResult>("/api/install", { name, force }),

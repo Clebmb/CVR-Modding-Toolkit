@@ -5,6 +5,7 @@ using System.Text.Json;
 using Cvr.Core.Art;
 using Cvr.Core.Authoring;
 using Cvr.Core.Content;
+using Cvr.Core.Drops;
 using Cvr.Core.Editor;
 using Cvr.Core.Seeding;
 using Cvr.Core.Editing;
@@ -48,6 +49,7 @@ internal static class Program
             "install" => InstallCommand(args[1..]),
             "mod" => ModCommand(args[1..]),
             "hook" => HookCommand(args[1..]),
+            "drop" => DropCommand(args[1..]),
             "editor" => EditorCommand(args[1..]),
             _ => Unknown(args[0]),
         };
@@ -473,11 +475,248 @@ internal static class Program
             "check" => RoomCheckCommand(args[1..]),
             "art" => RoomArtCommand(args[1..]),
             "move" => RoomEditCommand(args[1..], "move"),
+            "place" => RoomPlaceCommand(args[1..]),
             "duplicate" => RoomEditCommand(args[1..], "duplicate"),
             "delete" => RoomEditCommand(args[1..], "delete"),
             "install" => RoomInstallCommand(args[1..]),
             _ => Unknown($"room {args[0]}"),
         };
+    }
+
+    /// <summary>Three numbers, as a place or a turn: <c>512,0,256</c>.</summary>
+    private static bool TryPlace(string text, out double x, out double y, out double z)
+    {
+        x = 0;
+        y = 0;
+        z = 0;
+
+        string[] parts = text.Replace(" ", string.Empty, StringComparison.Ordinal).Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+        return parts.Length == 3
+            && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out x)
+            && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out y)
+            && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out z);
+    }
+
+    /// <summary>
+    /// Put a copy of one actor at a place, so a person can click where a thing goes.
+    /// The copy is written to the path named and read back.
+    /// </summary>
+    private static int RoomPlaceCommand(string[] args)
+    {
+        string? game = null;
+        string? room = null;
+        string? actorName = null;
+        string? at = null;
+        string? rotation = null;
+        string? output = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--actor":
+                    if (!TryValue(args, ref index, "--actor", out actorName)) return Usage(2);
+                    break;
+                case "--at":
+                    if (!TryValue(args, ref index, "--at", out at)) return Usage(2);
+                    break;
+                case "--rotate":
+                    if (!TryValue(args, ref index, "--rotate", out rotation)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown room place option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(room) || string.IsNullOrWhiteSpace(actorName)
+            || string.IsNullOrWhiteSpace(at) || string.IsNullOrWhiteSpace(output))
+        {
+            Console.Error.WriteLine($"{ToolName}: room place needs --game, --room, --actor, --at <x>,<y>,<z> and --out <file.umap>.");
+            return Usage(2);
+        }
+
+        if (!TryPlace(at!, out double x, out double y, out double z))
+        {
+            Console.Error.WriteLine($"{ToolName}: --at needs three numbers, for example 512,0,256.");
+            return Usage(2);
+        }
+
+        double pitch = 0, yaw = 0, roll = 0;
+
+        if (!string.IsNullOrWhiteSpace(rotation) && !TryPlace(rotation!, out pitch, out yaw, out roll))
+        {
+            Console.Error.WriteLine($"{ToolName}: --rotate needs three numbers, for example 0,180,0.");
+            return Usage(2);
+        }
+
+        try
+        {
+            RoomEditResult result = RoomEditor.Place(room!, RoomPackage.PathOf(game!, room!), actorName!, new ActorPlace(x, y, z, pitch, yaw, roll), output!);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"room       : {result.Room}");
+            Console.WriteLine($"change     : {result.Summary}");
+            Console.WriteLine($"actors     : {result.ActorsBefore.Count} -> {result.ActorsAfter.Count}");
+            Console.WriteLine($"output     : {result.Output}");
+            Console.WriteLine($"bytes      : {result.BytesBefore} -> {result.BytesAfter}");
+            Console.WriteLine($"checks     : actors match {result.ActorsMatch}, others unchanged {result.OthersUnchanged}, parses {result.Parses}");
+
+            return 0;
+        }
+        catch (Exception error) when (error is RoomEditException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// The game's drop tables: what each row is, and the one value per row this
+    /// build may write. The tables are packages under <c>Content/DataTable</c>.
+    /// </summary>
+    private static int DropCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: drop needs a word: list or set.");
+            return Usage(2);
+        }
+
+        string action = args[0];
+        string? game = null;
+        string? table = null;
+        string? row = null;
+        string? field = null;
+        string? value = null;
+        string? output = null;
+        bool json = false;
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--table":
+                    if (!TryValue(args, ref index, "--table", out table)) return Usage(2);
+                    break;
+                case "--row":
+                    if (!TryValue(args, ref index, "--row", out row)) return Usage(2);
+                    break;
+                case "--field":
+                    if (!TryValue(args, ref index, "--field", out field)) return Usage(2);
+                    break;
+                case "--value":
+                    if (!TryValue(args, ref index, "--value", out value)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown drop {action} option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: drop {action} needs --game <folder>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            if (action == "list")
+            {
+                string[] wanted = string.IsNullOrWhiteSpace(table)
+                    ? DropTables.Known.Select(known => known.Key).ToArray()
+                    : new[] { table! };
+
+                var reports = wanted.Select(key => DropTables.Read(game!, key)).ToArray();
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(reports, JsonOptions));
+                    return 0;
+                }
+
+                foreach (DropTableReport report in reports)
+                {
+                    Console.WriteLine();
+                    Console.WriteLine($"table      : {report.Title} ({report.Table})");
+                    Console.WriteLine($"file       : {report.Path}");
+                    Console.WriteLine($"row struct : {report.RowStruct}");
+                    Console.WriteLine($"rows       : {report.Rows.Count}");
+                    Console.WriteLine($"writable   : {report.Editable} value(s)");
+
+                    foreach (DropRow item in report.Rows)
+                    {
+                        string fields = string.Join(" · ", item.Fields.Select(fieldValue => $"{fieldValue.Name} {fieldValue.Value}{(fieldValue.Editable ? string.Empty : " (read only)")}"));
+                        Console.WriteLine($"  {item.Name,-14} {fields}");
+                    }
+                }
+
+                return 0;
+            }
+
+            if (action == "set")
+            {
+                if (string.IsNullOrWhiteSpace(table) || string.IsNullOrWhiteSpace(row) || string.IsNullOrWhiteSpace(field) || value is null || string.IsNullOrWhiteSpace(output))
+                {
+                    Console.Error.WriteLine($"{ToolName}: drop set needs --table, --row, --field, --value and --out.");
+                    return Usage(2);
+                }
+
+                DropWriteResult result = DropTables.Set(game!, table!, row!, field!, value, output!);
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+                    return 0;
+                }
+
+                Console.WriteLine($"table      : {result.Table}");
+                Console.WriteLine($"change     : {result.Summary}");
+                Console.WriteLine($"rows       : {result.RowsBefore} -> {result.RowsAfter}");
+                Console.WriteLine($"bytes      : {result.BytesBefore} -> {result.BytesAfter}");
+                Console.WriteLine($"output     : {result.Output}");
+                Console.WriteLine($"checks     : other rows unchanged {result.SameRows}");
+
+                return 0;
+            }
+
+            Console.Error.WriteLine($"{ToolName}: unknown drop action '{action}'. Use list or set.");
+            return 2;
+        }
+        catch (DropException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
     }
 
     /// <summary>
@@ -3252,6 +3491,9 @@ internal static class Program
               {{ToolName}} room duplicate --game <folder> --room <name> --actor <name> --by <dx>,<dy>,<dz> --out <file.umap>
               {{ToolName}} room delete --game <folder> --room <name> --actor <name> --out <file.umap>
               {{ToolName}} room install --game <folder> --room <name> --file <file.umap>
+              {{ToolName}} room place --game <folder> --room <name> --actor <name> --at <x>,<y>,<z> [--rotate p,y,r] --out <file.umap>
+              {{ToolName}} drop list --game <folder> [--table enemy|candle|candle-group] [--json]
+              {{ToolName}} drop set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset>
               {{ToolName}} seed <text> --game <folder> [--json]
               {{ToolName}} seed save <text> --game <folder> --save <Data0.sav> [--json]
               {{ToolName}} install <file.cvr> --game <folder> [--as <name>] [--maps <folder>] [--dry-run] [--json]
@@ -3290,6 +3532,9 @@ internal static class Program
               room duplicate copy an actor beside itself into a copy of the package
               room delete    delete an actor from a copy of the package
               room install   put an edited package in the game folder, keeping what was there
+              room place     put a copy of an actor at a place, for placing by a click
+              drop list      read the drop tables: one row per item, with its values
+              drop set       set one value of one drop row, in a copy of the table
               seed           the layout a seed picks from Maps, and the index of the one draw
               seed save      compare what a save names with what the seed picks
               install        put a layout in the game's Maps folder, keeping what was there

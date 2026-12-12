@@ -245,6 +245,21 @@ cvr room set   --game "C:/Users/User/Documents/CVR" --room DAC_000 --actor BP_En
                --name DefaultWeight --value 3 --out "C:/work/DAC_000.umap"
 ```
 
+A click can put a thing in a room. Pick an actor, press **Place a copy**, then
+click a room: the copy lands at that point, with its class and every part the
+original owns. **Move the picked one** does the same for the actor itself. In the
+CLI it is one command:
+
+```
+cvr room place --game "C:/Users/User/Documents/CVR" --room DAC_000 \
+  --actor BP_ItemChest_C_1 --at 512,0,2048 --out "C:/work/DAC_000.umap"
+```
+
+A copy of `BP_ItemChest_C_1` at `(512, 0, 2048)` took `DAC_000` from 16 actors to
+17 and from 68,461 to 71,257 bytes, with the other 15 actors unchanged. Another
+room gets a copy only when it already holds one of that class; the page says so
+when it does not.
+
 The loose room packages are in the **source project**; the shipped build keeps its
 maps inside `Content\Paks`, so read and write a room there. `DAC_000` has 16
 actors; the chest holds 23 properties and 11 of them can be changed.
@@ -345,6 +360,38 @@ reads with no change of its own. A path outside `Maps/`, a path with `..`, and a
 file that is not a layout are refused, and the reason is printed. Rooms, sprites,
 items, audio and text wait for the loader (phase 17 in the roadmap).
 
+## Drops
+
+What a thing drops is a row in a data table. A row is an item, and a column keeps
+a build suffix in the package, so `DropRatio_3_D48368B5…` is shown as `DropRatio`.
+
+```
+cvr drop list --game "C:/Users/User/Documents/CVR" --table enemy
+cvr drop set  --game "C:/Users/User/Documents/CVR" --table enemy \
+              --row Potion --field DropRatio --value 30 --out "C:/work/DT_EnemyDropParameter.uasset"
+```
+
+```
+table      : Enemy drops (enemy)
+file       : ...\Content\DataTable\DT_EnemyDropParameter.uasset
+row struct : SEnemyDropParameter
+rows       : 13
+writable   : 10 value(s)
+  Potion         DropRatio 27
+  PotionBig      DropRatio 9
+  ...
+```
+
+Setting `Potion.DropRatio` to 30 wrote a 3,000-byte copy with 13 rows before and
+after, and every other row read back the same. The other two tables are
+`--table candle` (11 rows: `HeartSmall`, `StrUpLarge`, … with `EffectValue`,
+`TimeLimit` and a read-only `Sprite`) and `--table candle-group` (6 groups).
+
+Two things a drop does not have yet: no table links an enemy to a drop row, so the
+room view draws no marker on a dropper, and a drop copy is not installed into the
+game, because only `.cvr` layouts have an install path. The page's **Drops** panel
+lists all three tables and sets a value the same way.
+
 ## Hooks for C# mods
 
 A mod does not have to be a file. A C# mod can look at five things the game is
@@ -438,6 +485,9 @@ room, so a click selects that room.
   or the reason it cannot. Nothing is guessed. The rooms in view are read once
   each and kept in a cache on the server, which reports how long the first read
   took and how much it holds.
+- **Drops** – reads the three drop tables and lists one row per item, with the
+  value this build may write and a **Set** button. It names what it cannot do: no
+  marker, no install, no chance rule.
 - **Room package** – for the selected room, **List actors** shows every actor
   with its class and place, and **Check write** says whether a written copy is the
   same bytes. Pick an actor and press **Properties** to see every property it
@@ -645,7 +695,7 @@ contains a hex colour.
 
 ```
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 308 tests: core, the API and MCP
+dotnet test tools/Cvr.sln          # 319 tests: core, the API and MCP
 
 cd ui
 npm install
@@ -654,7 +704,7 @@ npm test                          # 23 unit tests: map maths and shortcuts
 npm run test:e2e                  # 7 page tests in Edge, on a test game folder
 ```
 
-The 308 are 242 in `Cvr.Core.Tests`, 55 HTTP contract tests in `Cvr.Server.Tests`
+The 319 are 253 in `Cvr.Core.Tests`, 55 HTTP contract tests in `Cvr.Server.Tests`
 and 11 MCP harness tests in `Cvr.Mcp.Tests`. The HTTP tests cover the import stamp
 and the workspace that brings a session back after a restart. The MCP ones start a real client
 over HTTP and over stdio, call every tool, read the resources and run a ten-step

@@ -148,6 +148,14 @@ public static class CvrServer
         app.MapPost("/api/room/property", (HttpContext context, RoomPropertyRequest body, ServerSession s) =>
             Handle(context, () => s.RoomProperty(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.Owner ?? "actor", body.Name ?? string.Empty, body.Part, body.Value ?? string.Empty, body.Output)));
 
+        app.MapPost("/api/room/place", (HttpContext context, RoomPlaceRequest body, ServerSession s) =>
+            Handle(context, () => s.RoomPlace(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.Target, body.X, body.Y, body.Z, body.Pitch, body.Yaw, body.Roll, body.Output)));
+
+        app.MapGet("/api/drops", (HttpContext context, ServerSession s) => Handle(context, () => s.Drops()));
+
+        app.MapPost("/api/drop", (HttpContext context, DropRequest body, ServerSession s) =>
+            Handle(context, () => s.DropSet(body.Table ?? string.Empty, body.Row ?? string.Empty, body.Field ?? string.Empty, body.Value ?? string.Empty, body.Output)));
+
         app.MapPost("/api/room/move", (HttpContext context, RoomMoveRequest body, ServerSession s) =>
             Handle(context, () => s.RoomMove(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.X, body.Y, body.Z, body.Pitch, body.Yaw, body.Roll, body.Output)));
 
@@ -357,6 +365,9 @@ public static class CvrServer
             ["/api/room/check"] = Post("Write a room map out again and say whether every byte survived.", "room"),
             ["/api/room/properties"] = Post("Every property of one actor, with the game's name and a plain label.", "room", "actor"),
             ["/api/room/property"] = Post("Set one property of one actor in a copy of the room package, and read it back.", "room", "actor", "owner", "name", "part", "value", "output"),
+            ["/api/room/place"] = Post("Put a copy of an actor at a place, in its room or in another room that holds the same class.", "room", "actor", "target", "x", "y", "z", "output"),
+            ["/api/drops"] = Get("The game's drop tables: enemy drops, candle and crate drops, and the drop groups."),
+            ["/api/drop"] = Post("Set one value of one drop row, in a copy of the table.", "table", "row", "field", "value", "output"),
             ["/api/room/move"] = Post("Move an actor in a copy of the room package, and turn it when a rotation is given.", "room", "actor", "x", "y", "z", "pitch", "yaw", "roll", "output"),
             ["/api/room/duplicate"] = Post("Copy an actor and its parts into a copy of the room package.", "room", "actor", "dx", "dy", "dz", "output"),
             ["/api/room/delete"] = Post("Delete an actor from a copy of the room package.", "room", "actor", "output"),
@@ -425,6 +436,10 @@ public static class CvrServer
     public sealed record RoomInstallRequest(string? Room, string? Path);
 
     public sealed record RoomPropertyRequest(string? Room, string? Actor, string? Owner, string? Name, string? Part, string? Value, string? Output);
+
+    public sealed record RoomPlaceRequest(string? Room, string? Actor, string? Target, double X, double Y, double Z, double? Pitch = null, double? Yaw = null, double? Roll = null, string? Output = null);
+
+    public sealed record DropRequest(string? Table, string? Row, string? Field, string? Value, string? Output);
 
     public sealed record SeedRequest(string? Text);
 

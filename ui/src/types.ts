@@ -103,6 +103,52 @@ export type ActorPropertyReport = {
   milliseconds: number;
 };
 
+export type DropField = {
+  column: string;
+  name: string;
+  kind: string;
+  value: string;
+  editable: boolean;
+};
+
+export type DropRow = {
+  name: string;
+  fields: DropField[];
+};
+
+export type DropTableReport = {
+  table: string;
+  title: string;
+  path: string;
+  rowStruct: string;
+  rows: DropRow[];
+  editable: number;
+  bytes: number;
+  milliseconds: number;
+  error?: string | null;
+};
+
+export type DropsResult = {
+  game: string;
+  tables: DropTableReport[];
+  milliseconds: number;
+};
+
+export type DropWriteResult = {
+  table: string;
+  row: string;
+  field: string;
+  value: string;
+  output: string;
+  backup: string | null;
+  bytesBefore: number;
+  bytesAfter: number;
+  rowsBefore: number;
+  rowsAfter: number;
+  sameRows: boolean;
+  summary: string;
+};
+
 export type RoomInstallResult = {
   room: string;
   source: string;

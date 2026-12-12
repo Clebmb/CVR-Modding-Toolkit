@@ -21,6 +21,10 @@ type Props = {
   showActors?: boolean;
   /** The rooms the view draws now, so the page asks only for those. */
   onVisible?: (rooms: string[]) => void;
+  /** A click puts a thing in the room, instead of picking the room. */
+  placing?: boolean;
+  /** Where the click landed in the room, in world units, or null when the room's size is unknown. */
+  onPlace?: (room: Room, point: { x: number; z: number } | null) => void;
 };
 
 /** How many rooms the view asks for at once. */
@@ -39,7 +43,7 @@ export function unknownClass(name: string): boolean {
   return name.length === 0 || /unknown|^actor$|^object$|^default__/i.test(name);
 }
 
-export function MapView({ rooms, selected, onSelect, art = {}, showArt = false, showActors = false, onVisible }: Props) {
+export function MapView({ rooms, selected, onSelect, art = {}, showArt = false, showActors = false, onVisible, placing = false, onPlace }: Props) {
   const bounds = useMemo(() => boundsOf(rooms), [rooms]);
   const home = useMemo(() => homeView(bounds), [bounds]);
   const [view, setView] = useState<View>(home);
@@ -103,6 +107,31 @@ export function MapView({ rooms, selected, onSelect, art = {}, showArt = false, 
 
   function onPointerUp() {
     drag.current = null;
+  }
+
+  /**
+   * Where a click landed inside a room. The room's world size comes with its tile
+   * layer, so this says null rather than guess when the size is not known.
+   */
+  function pointOf(event: React.MouseEvent, room: Room): { x: number; z: number } | null {
+    const element = svg.current;
+    const matrix = element?.getScreenCTM();
+
+    if (!element || !matrix) return null;
+
+    const point = element.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+
+    const local = point.matrixTransform(matrix.inverse());
+    const layer = (art[room.name]?.layers ?? []).find((item) => item.worldWidth > 0);
+
+    if (!layer) return null;
+
+    const fx = (local.x - room.x) / Math.max(1, room.width);
+    const fz = (local.y - room.z) / Math.max(1, room.height);
+
+    return { x: Math.round(fx * layer.worldWidth), z: Math.round(fz * layer.worldHeight) };
   }
 
   /**
@@ -210,9 +239,14 @@ export function MapView({ rooms, selected, onSelect, art = {}, showArt = false, 
                   return;
                 }
 
+                if (placing && onPlace) {
+                  onPlace(room, pointOf(event, room));
+                  return;
+                }
+
                 onSelect(room.name);
               }}
-              style={{ cursor: "pointer" }}
+              style={{ cursor: placing ? "crosshair" : "pointer" }}
             >
               <rect
                 x={room.x}

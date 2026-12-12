@@ -6,6 +6,8 @@ import type {
   ActorPropertyReport,
   ActorPropertyRow,
   AppState,
+  DropWriteResult,
+  DropsResult,
   DiffResult,
   GameFolderInfo,
   GamesResult,
@@ -62,6 +64,13 @@ export function App() {
   const [properties, setProperties] = useState<ActorPropertyReport | null>(null);
   const [propDraft, setPropDraft] = useState<Record<string, string>>({});
   const [writtenProps, setWrittenProps] = useState<Record<string, string>>({});
+  // A click on the map can put a copy in a room, or move the picked actor.
+  const [placeMode, setPlaceMode] = useState(false);
+  const [moveMode, setMoveMode] = useState(false);
+  // The game's drop tables, and the one value per row this build may write.
+  const [drops, setDrops] = useState<DropsResult | null>(null);
+  const [dropDraft, setDropDraft] = useState<Record<string, string>>({});
+  const [lastDrop, setLastDrop] = useState<DropWriteResult | null>(null);
   // What the game's randomizer would do with one seed text, and what a save says.
   const [seedText, setSeedText] = useState("MAP_000.CVR");
   const [seedPick, setSeedPick] = useState<SeedPickResult | null>(null);
@@ -146,7 +155,7 @@ export function App() {
   // Art and actors come from the server cache, for the rooms in view only. The
   // request runs after the view settles; the page never waits for it to draw.
   useEffect(() => {
-    if (!showArt && !showActors) {
+    if (!showArt && !showActors && !placeMode && !moveMode) {
       setRoomArt(null);
       return;
     }
@@ -172,7 +181,7 @@ export function App() {
     return () => {
       live = false;
     };
-  }, [showArt, showActors, selected, visibleRooms]);
+  }, [showArt, showActors, placeMode, moveMode, selected, visibleRooms]);
 
   const artByRoom = useMemo(
     () => Object.fromEntries((roomArt?.rooms ?? []).map((item) => [item.room, item])),
@@ -595,6 +604,96 @@ export function App() {
     }
   }
 
+  /** A click on the map: place a copy of the picked actor there, or move it there. */
+  async function onMapPlace(target: Room, point: { x: number; z: number } | null) {
+    if (!room || !actorName) {
+      setNotice({ kind: "error", text: "Pick the room and the actor first. The picked actor is the one that is copied or moved." });
+      return;
+    }
+
+    if (!point) {
+      setNotice({
+        kind: "error",
+        text: `The size of ${target.name} is not known, so a click there cannot be a place. Turn Room art on once for that room.`,
+      });
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      if (moveMode) {
+        if (target.name !== room.name) {
+          setNotice({ kind: "error", text: "A move only changes the picked room. Turn on Place a copy to put one in another room." });
+          return;
+        }
+
+        const result = await api.roomMove(target.name, actorName, point.x, actorPlace.y, point.z);
+        setRoomEdit(result);
+        setNotice({ kind: "ok", text: `${result.change}. The copy is in the edits folder; install it to put it in the game.` });
+        await listActors(target);
+        return;
+      }
+
+      const result = await api.roomPlace(room.name, actorName, target.name === room.name ? null : target.name, point.x, 0, point.z);
+      setRoomEdit(result);
+      setNotice({ kind: "ok", text: `${result.change}. The copy is in the edits folder; install it to put it in the game.` });
+
+      if (target.name === room.name) await listActors(target);
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadDrops() {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.drops();
+      setDrops(result);
+
+      const draft: Record<string, string> = {};
+      result.tables.forEach((table) =>
+        table.rows.forEach((row) => row.fields.forEach((field) => {
+          draft[`${table.table}.${row.name}.${field.name}`] = field.value;
+        })),
+      );
+      setDropDraft(draft);
+
+      const rows = result.tables.reduce((total, table) => total + table.rows.length, 0);
+      setNotice({ kind: "ok", text: `${result.tables.length} drop tables hold ${rows} rows between them` });
+    } catch (error) {
+      setDrops(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveDrop(table: string, row: string, field: string) {
+    const key = `${table}.${row}.${field}`;
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.dropSet(table, row, field, dropDraft[key] ?? "");
+      setLastDrop(result);
+      setNotice({
+        kind: "ok",
+        text: `${result.summary}. ${result.sameRows ? "Every other row is unchanged." : "Check the other rows."} The copy is in the edits folder, not in the game.`,
+      });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function askSeed() {
     setBusy(true);
     setNotice(null);
@@ -911,6 +1010,8 @@ export function App() {
                 showArt={showArt}
                 showActors={showActors}
                 onVisible={onVisible}
+                placing={placeMode || moveMode}
+                onPlace={onMapPlace}
               />
 
               <div className="map__overlay">
@@ -1107,6 +1208,32 @@ export function App() {
 
               {actors && actorName && (
                 <div className="field-row">
+                  <label>click the map to</label>
+                  <button
+                    className={placeMode ? "btn btn--primary btn--sm" : "btn btn--sm"}
+                    onClick={() => {
+                      setPlaceMode(!placeMode);
+                      setMoveMode(false);
+                    }}
+                    disabled={busy}
+                  >
+                    Place a copy
+                  </button>
+                  <button
+                    className={moveMode ? "btn btn--primary btn--sm" : "btn btn--sm"}
+                    onClick={() => {
+                      setMoveMode(!moveMode);
+                      setPlaceMode(false);
+                    }}
+                    disabled={busy}
+                  >
+                    Move the picked one
+                  </button>
+                </div>
+              )}
+
+              {actors && actorName && (
+                <div className="field-row">
                   <button className="btn btn--sm" onClick={() => room && void loadProperties(room, actorName)} disabled={busy}>
                     Properties
                   </button>
@@ -1249,6 +1376,82 @@ export function App() {
               </div>
             </div>
           )}
+
+          <div className="section" data-drops="true">
+            <div className="section__title">
+              <span>Drops</span>
+              {drops && <span className="mono">{drops.tables.length} tables</span>}
+            </div>
+
+            <div className="field-row">
+              <button className="btn btn--sm" onClick={() => void loadDrops()} disabled={busy}>
+                Read the drop tables
+              </button>
+              <span className="mono">Content/DataTable</span>
+            </div>
+
+            {drops &&
+              drops.tables.map((table) => (
+                <div className="drop-table" key={table.table} data-drop-table={table.table}>
+                  <div className="drop-table__title">
+                    {table.title} · {table.rows?.length ?? 0} rows · {table.rowStruct}
+                  </div>
+
+                  {table.error && <div className="note note--error">{table.error}</div>}
+
+                  {(table.rows ?? []).map((row) => (
+                    <div className="drop-row" key={row.name} data-drop-row={row.name}>
+                      <span className="drop-row__name">{row.name}</span>
+                      <span className="drop-row__fields">
+                        {row.fields.map((field) => {
+                          const key = `${table.table}.${row.name}.${field.name}`;
+
+                          return (
+                            <span className="drop-field" key={field.column}>
+                              <span className="drop-field__name mono">{field.name}</span>
+                              {field.editable ? (
+                                <>
+                                  <input
+                                    className="drop-field__value"
+                                    value={dropDraft[key] ?? field.value}
+                                    onChange={(event) => setDropDraft({ ...dropDraft, [key]: event.target.value })}
+                                  />
+                                  <button
+                                    className="btn btn--sm"
+                                    onClick={() => void saveDrop(table.table, row.name, field.name)}
+                                    disabled={busy}
+                                  >
+                                    Set
+                                  </button>
+                                </>
+                              ) : (
+                                <span className="drop-field__read mono">{field.value || field.kind}</span>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+
+            {lastDrop && (
+              <div className="note note--ok" data-drop-written={lastDrop.row}>
+                <div>{lastDrop.summary}</div>
+                <div className="mono">
+                  {lastDrop.rowsBefore} rows · {lastDrop.bytesBefore} → {lastDrop.bytesAfter} bytes · other rows unchanged {String(lastDrop.sameRows)}
+                </div>
+                <div className="mono">copy {lastDrop.output}</div>
+              </div>
+            )}
+
+            <div className="note">
+              A row is an item: <b>Potion</b> in the enemy table, <b>HeartSmall</b> in the candle table. A column keeps a build suffix in the
+              package, so <b>DropRatio_3_D4…</b> shows as <b>DropRatio</b>. A set writes a copy in the toolkit's edits folder, and the tables have
+              no install button yet: a copy is not put in the game from the page.
+            </div>
+          </div>
 
           <div className="section" data-room-art="true">
             <div className="section__title">
