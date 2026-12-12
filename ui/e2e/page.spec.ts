@@ -313,6 +313,16 @@ test("the mods panel packs, checks, installs and removes a mod in the test folde
   await expect(page.locator('[data-mod-row="page-mod"]')).toContainText("1 file");
   await expect(page.locator("[data-mod-count]")).toHaveText("1 installed");
 
+  // The mod put a layout in Maps, so the Layouts list must show it at once, with
+  // the same count the server reads from the new file. A list that is not read
+  // again would keep the old files and the old badges.
+  await expect(page.locator('[data-map-row="MOD_000.cvr"]')).toBeVisible();
+  const maps = await (await page.request.get("/api/maps")).json();
+  const listed = maps.maps.find((map: { name: string }) => map.name === "MOD_000.cvr");
+  expect(await page.locator('[data-map-row="MOD_000.cvr"] [data-count]').getAttribute("data-count")).toBe(
+    `${listed.errors}/${listed.warnings}`,
+  );
+
   // A refused archive keeps the panel and the folder as they were.
   await page.locator("#mod-archive").fill(`${modSource}/not-here.cvrmod`);
   await panel.getByRole("button", { name: "Verify", exact: true }).click();

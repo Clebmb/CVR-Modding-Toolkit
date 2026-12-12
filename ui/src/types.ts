@@ -61,6 +61,35 @@ export type RoomActorsResult = {
   milliseconds: number;
 };
 
+export type RoomEditResult = {
+  kind: string;
+  room: string;
+  actor: string;
+  change: string;
+  output: string;
+  backup: string | null;
+  bytesBefore: number;
+  bytesAfter: number;
+  changedBytes: number;
+  changes: { offset: number; length: number }[];
+  sha256Before: string;
+  sha256After: string;
+  actors: RoomActorInfo[];
+  added: number;
+  removed: number;
+  changed: number;
+  checks: { actorsMatch: boolean; othersUnchanged: boolean; parses: boolean };
+};
+
+export type RoomInstallResult = {
+  room: string;
+  source: string;
+  target: string;
+  backup: string | null;
+  bytes: number;
+  sha256: string;
+};
+
 export type RoomArtLayer = {
   name: string;
   source: string;

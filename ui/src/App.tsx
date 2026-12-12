@@ -15,6 +15,8 @@ import type {
   ModsResult,
   Room,
   RoomActorsResult,
+  RoomEditResult,
+  RoomInstallResult,
   RoomArtResult,
   RoomCheckResult,
   WriteResult,
@@ -46,6 +48,12 @@ export function App() {
   const [addPos, setAddPos] = useState({ x: 0, z: 0 });
   const [diff, setDiff] = useState<DiffResult | null>(null);
   const [actors, setActors] = useState<RoomActorsResult | null>(null);
+  // One actor of the room package, and what the room editor did to a copy of it.
+  const [actorName, setActorName] = useState("");
+  const [actorPlace, setActorPlace] = useState({ x: 0, y: 0, z: 0 });
+  const [actorDz, setActorDz] = useState(200);
+  const [roomEdit, setRoomEdit] = useState<RoomEditResult | null>(null);
+  const [roomInstalled, setRoomInstalled] = useState<RoomInstallResult | null>(null);
   const [roomCheck, setRoomCheck] = useState<RoomCheckResult | null>(null);
   // The room view is a view, not a rewrite: two switches, both off at first.
   const [showArt, setShowArt] = useState(false);
@@ -257,6 +265,21 @@ export function App() {
     }
   }
 
+  /**
+   * Read the layout list again. A mod install or uninstall changes the files in
+   * Maps, so the list has to be read again or its badges keep the old file.
+   */
+  async function refreshLayouts() {
+    if (!state?.game) return;
+
+    try {
+      const list = await api.maps();
+      setMaps(list.maps);
+    } catch {
+      // No game folder is already shown by the empty list.
+    }
+  }
+
   async function packMod() {
     if (modFolder.trim().length === 0) {
       setNotice({ kind: "error", text: "Name the mod folder to pack." });
@@ -329,6 +352,7 @@ export function App() {
       const result = await api.modInstall(modArchive.trim(), modForce);
       setLastMod(result);
       await refreshMods();
+      await refreshLayouts();
       setNotice({ kind: "ok", text: result.summary });
     } catch (error) {
       setNotice({ kind: "error", text: describe(error) });
@@ -350,6 +374,7 @@ export function App() {
     try {
       const result = await api.modUninstall(name);
       await refreshMods();
+      await refreshLayouts();
       setNotice({ kind: result.removed > 0 ? "ok" : "info", text: result.summary });
     } catch (error) {
       setNotice({ kind: "error", text: describe(error) });
@@ -503,6 +528,52 @@ export function App() {
       setNotice({ kind: "ok", text: `${result.actors.length} actors in ${target.name}` });
     } catch (error) {
       setActors(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function editRoom(kind: "move" | "duplicate" | "delete") {
+    if (!room) return;
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result =
+        kind === "move"
+          ? await api.roomMove(room.name, actorName, actorPlace.x, actorPlace.y, actorPlace.z)
+          : kind === "duplicate"
+            ? await api.roomDuplicate(room.name, actorName, actorDz)
+            : await api.roomDelete(room.name, actorName);
+
+      setRoomEdit(result);
+      setActors((current) => (current ? { ...current, actors: result.actors } : current));
+      setNotice({
+        kind: result.checks.actorsMatch && result.checks.othersUnchanged ? "ok" : "error",
+        text: `${result.change} (${result.changedBytes} byte(s) changed in a copy)`,
+      });
+    } catch (error) {
+      setRoomEdit(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function installRoom() {
+    if (!room) return;
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.roomInstall(room.name);
+      setRoomInstalled(result);
+      setNotice({ kind: "ok", text: `${room.name}.umap installed (${result.bytes} bytes)` });
+    } catch (error) {
+      setRoomInstalled(null);
       setNotice({ kind: "error", text: describe(error) });
     } finally {
       setBusy(false);
@@ -684,6 +755,7 @@ export function App() {
               <button
                 key={map.name}
                 className={`map-row${map.name === layoutName ? " is-active" : ""}`}
+                data-map-row={map.name}
                 onClick={() => void open(map.name)}
                 disabled={busy}
               >
@@ -895,6 +967,80 @@ export function App() {
               </div>
 
               {actors && (
+                <div className="field-row">
+                  <label htmlFor="actor-name">actor</label>
+                  <select
+                    id="actor-name"
+                    value={actorName}
+                    onChange={(event) => {
+                      setActorName(event.target.value);
+                      const picked = actors.actors.find((actor) => actor.name === event.target.value);
+                      if (picked) setActorPlace({ x: Math.round(picked.x), y: Math.round(picked.y), z: Math.round(picked.z) });
+                    }}
+                  >
+                    <option value="">pick one</option>
+                    {actors.actors.map((actor) => (
+                      <option key={actor.name} value={actor.name}>
+                        {actor.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {actors && (
+                <div className="field-row">
+                  <label htmlFor="actor-x">place</label>
+                  <input id="actor-x" type="number" value={actorPlace.x} onChange={(event) => setActorPlace({ ...actorPlace, x: Number(event.target.value) })} />
+                  <input id="actor-y" type="number" value={actorPlace.y} onChange={(event) => setActorPlace({ ...actorPlace, y: Number(event.target.value) })} />
+                  <input id="actor-z" type="number" value={actorPlace.z} onChange={(event) => setActorPlace({ ...actorPlace, z: Number(event.target.value) })} />
+                  <button className="btn btn--sm" onClick={() => void editRoom("move")} disabled={busy || !actorName}>
+                    Move actor
+                  </button>
+                </div>
+              )}
+
+              {actors && (
+                <div className="field-row">
+                  <label htmlFor="actor-dz">copy by Z</label>
+                  <input id="actor-dz" type="number" value={actorDz} onChange={(event) => setActorDz(Number(event.target.value))} />
+                  <button className="btn btn--sm" onClick={() => void editRoom("duplicate")} disabled={busy || !actorName}>
+                    Copy actor
+                  </button>
+                  <button className="btn btn--sm" onClick={() => void editRoom("delete")} disabled={busy || !actorName}>
+                    Delete actor
+                  </button>
+                </div>
+              )}
+
+              {actors && (
+                <div className="field-row">
+                  <button className="btn btn--sm" onClick={() => void installRoom()} disabled={busy || !roomEdit}>
+                    Install the edited copy in the game
+                  </button>
+                </div>
+              )}
+
+              {roomEdit && (
+                <div className="note note--ok" data-room-edit={roomEdit.kind}>
+                  <div>{roomEdit.change}</div>
+                  <div className="mono">
+                    {roomEdit.bytesBefore} → {roomEdit.bytesAfter} bytes · {roomEdit.changedBytes} changed · {roomEdit.added} added · {roomEdit.removed} removed
+                  </div>
+                  <div className="mono">
+                    sha256 {roomEdit.sha256Before.slice(0, 12)} → {roomEdit.sha256After.slice(0, 12)} · copy {roomEdit.output}
+                  </div>
+                </div>
+              )}
+
+              {roomInstalled && (
+                <div className="note note--ok" data-room-installed={roomInstalled.room}>
+                  <div>{roomInstalled.target} ({roomInstalled.bytes} bytes)</div>
+                  <div className="mono">{roomInstalled.backup ? `the package there is kept as ${roomInstalled.backup}` : "there was no package to keep"}</div>
+                </div>
+              )}
+
+              {actors && (
                 <div className="note" data-actors={String(actors.actors.length)}>
                   <div>
                     {actors.actors.length} actors in {actors.bytes} bytes, read in {actors.milliseconds} ms
@@ -923,7 +1069,10 @@ export function App() {
                 </div>
               )}
 
-              <div className="note">Reads the room map with the package reader. It only ever writes a copy, never the room.</div>
+              <div className="note">
+                Reads the room map with the package reader. Move, copy and delete write a copy in the toolkit's edits folder; only the install
+                button writes in the game folder, and it keeps the package that was there as .bak.
+              </div>
             </div>
           )}
 
@@ -1460,7 +1609,7 @@ export function App() {
 function CountBadge({ errors, warnings }: { errors: number; warnings: number }) {
   if (errors > 0) {
     return (
-      <span className="badge badge--error">
+      <span className="badge badge--error" data-count={`${errors}/${warnings}`}>
         {errors} error{errors === 1 ? "" : "s"}
       </span>
     );
@@ -1468,13 +1617,17 @@ function CountBadge({ errors, warnings }: { errors: number; warnings: number }) 
 
   if (warnings > 0) {
     return (
-      <span className="badge badge--warning">
+      <span className="badge badge--warning" data-count={`${errors}/${warnings}`}>
         {warnings} warning{warnings === 1 ? "" : "s"}
       </span>
     );
   }
 
-  return <span className="badge badge--clean">clean</span>;
+  return (
+    <span className="badge badge--clean" data-count={`${errors}/${warnings}`}>
+      clean
+    </span>
+  );
 }
 
 function Crest() {

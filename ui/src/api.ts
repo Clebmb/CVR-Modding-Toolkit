@@ -10,6 +10,8 @@ import type {
   ModsResult,
   ModUninstallResult,
   RoomActorsResult,
+  RoomEditResult,
+  RoomInstallResult,
   RoomArtResult,
   RoomCheckResult,
   WriteResult,
@@ -66,6 +68,12 @@ export const api = {
   write: (path: string, force: boolean) => call<WriteResult>("/api/write", { path, force }),
   roomArt: (rooms: string[]) => call<RoomArtResult>("/api/room/art", { rooms }),
   roomActors: (room: string) => call<RoomActorsResult>("/api/room/actors", { room }),
+  roomMove: (room: string, actor: string, x: number, y: number, z: number) =>
+    call<RoomEditResult>("/api/room/move", { room, actor, x, y, z }),
+  roomDuplicate: (room: string, actor: string, dz: number) =>
+    call<RoomEditResult>("/api/room/duplicate", { room, actor, dx: 0, dy: 0, dz }),
+  roomDelete: (room: string, actor: string) => call<RoomEditResult>("/api/room/delete", { room, actor }),
+  roomInstall: (room: string) => call<RoomInstallResult>("/api/room/install", { room }),
   roomCheck: (room: string) => call<RoomCheckResult>("/api/room/check", { room }),
   install: (name: string, force: boolean) => call<InstallResult>("/api/install", { name, force }),
   games: () => call<GamesResult>("/api/games"),
