@@ -6,6 +6,7 @@ using Cvr.Core.Art;
 using Cvr.Core.Authoring;
 using Cvr.Core.Content;
 using Cvr.Core.Editor;
+using Cvr.Core.Seeding;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Install;
@@ -42,6 +43,7 @@ internal static class Program
             "serve" => ServeCommand(args[1..]),
             "mcp" => McpCommand(args[1..]),
             "room" => RoomCommand(args[1..]),
+            "seed" => SeedCommand(args[1..]),
             "install" => InstallCommand(args[1..]),
             "mod" => ModCommand(args[1..]),
             "editor" => EditorCommand(args[1..]),
@@ -97,6 +99,160 @@ internal static class Program
         return http
             ? Cvr.Mcp.McpHost.RunHttpAsync(port).GetAwaiter().GetResult()
             : Cvr.Mcp.McpHost.RunStdioAsync(args).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// What the game's randomizer would do with one seed text: the layout file it
+    /// would pick from the Maps folder, and the index the one draw gives. With the
+    /// <c>save</c> word, it also reads a save and compares the two answers.
+    /// </summary>
+    private static int SeedCommand(string[] args)
+    {
+        if (args.Length > 0 && args[0] == "save")
+        {
+            return SeedSaveCommand(args[1..]);
+        }
+
+        string? text = null;
+        string? game = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                case "--text":
+                    if (!TryValue(args, ref index, "--text", out text)) return Usage(2);
+                    break;
+                default:
+                    if (text is null) text = args[index];
+                    break;
+            }
+        }
+
+        text ??= string.Empty;
+
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: seed needs --game <folder>, for example C:/Games/CVR/CVR.");
+            return Usage(2);
+        }
+
+        try
+        {
+            SeedPick pick = SeedPicks.Pick(text, Path.Combine(Path.GetFullPath(game), "Maps"));
+
+            if (json)
+            {
+                Console.Out.WriteLine(JsonSerializer.Serialize(pick, JsonOptions));
+            }
+            else
+            {
+                Console.Out.WriteLine($"seed text  : {(text.Length == 0 ? "(empty)" : text)}");
+                Console.Out.WriteLine($"seed number: {pick.Seed}");
+                Console.Out.WriteLine($"pool       : {pick.Pool.Count} file(s) in {pick.Folder}");
+
+                for (int index = 0; index < pick.Pool.Count; index++)
+                {
+                    Console.Out.WriteLine($"  {(index == pick.Index ? ">" : " ")} {index}. {pick.Pool[index]}");
+                }
+
+                Console.Out.WriteLine($"draw       : index {pick.Index}, so the game would pick {pick.File}");
+                Console.Out.WriteLine($"order      : {pick.Note}");
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (error is DirectoryNotFoundException or InvalidOperationException or ArgumentException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>Compare what a save says with what the seed would pick.</summary>
+    private static int SeedSaveCommand(string[] args)
+    {
+        string? text = null;
+        string? game = null;
+        string? save = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--save":
+                    if (!TryValue(args, ref index, "--save", out save)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (text is null) text = args[index];
+                    break;
+            }
+        }
+
+        text ??= string.Empty;
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(save))
+        {
+            Console.Error.WriteLine($"{ToolName}: seed save needs --game <folder> and --save <Data0.sav>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            SeedPick pick = SeedPicks.Pick(text, Path.Combine(Path.GetFullPath(game), "Maps"));
+            SaveName found = SaveNames.Find(save, pick.Pool);
+            string? answer = found.Name is null
+                ? null
+                : found.Name == pick.File
+                    ? "same file"
+                    : "a different file";
+
+            if (json)
+            {
+                Console.Out.WriteLine(JsonSerializer.Serialize(new { pick, save = found, matches = found.Name is null ? (bool?)null : found.Name == pick.File, answer }, JsonOptions));
+            }
+            else
+            {
+                Console.Out.WriteLine($"save       : {found.Message}");
+                Console.Out.WriteLine($"seed pick  : {pick.File} (index {pick.Index} of {pick.Pool.Count})");
+
+                if (found.Name is null)
+                {
+                    Console.Out.WriteLine("compare    : nothing to compare; the save did not name a layout the toolkit can read");
+                }
+                else if (found.Name == pick.File)
+                {
+                    Console.Out.WriteLine($"compare    : the seed picks the same file as the save ({found.Name})");
+                }
+                else
+                {
+                    Console.Out.WriteLine($"compare    : the seed picks {pick.File}, but the save holds {found.Name}, so they differ");
+                }
+
+                Console.Out.WriteLine($"order      : {pick.Note}");
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (error is DirectoryNotFoundException or InvalidOperationException or ArgumentException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
     }
 
     /// <summary>
@@ -2722,6 +2878,8 @@ internal static class Program
               {{ToolName}} room duplicate --game <folder> --room <name> --actor <name> --by <dx>,<dy>,<dz> --out <file.umap>
               {{ToolName}} room delete --game <folder> --room <name> --actor <name> --out <file.umap>
               {{ToolName}} room install --game <folder> --room <name> --file <file.umap>
+              {{ToolName}} seed <text> --game <folder> [--json]
+              {{ToolName}} seed save <text> --game <folder> --save <Data0.sav> [--json]
               {{ToolName}} install <file.cvr> --game <folder> [--as <name>] [--maps <folder>] [--dry-run] [--json]
               {{ToolName}} mod pack <folder> [--out <file.cvrmod>] [--json]
               {{ToolName}} mod verify <file.cvrmod> [--json]
@@ -2754,6 +2912,8 @@ internal static class Program
               room duplicate copy an actor beside itself into a copy of the package
               room delete    delete an actor from a copy of the package
               room install   put an edited package in the game folder, keeping what was there
+              seed           the layout a seed picks from Maps, and the index of the one draw
+              seed save      compare what a save names with what the seed picks
               install        put a layout in the game's Maps folder, keeping what was there
               editor         the answers the Unreal editor plugin asks for, as JSON
               serve          start the local page and API on 127.0.0.1, and open it
