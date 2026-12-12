@@ -209,6 +209,40 @@ the Maps folder now:
 as one document. A file with the same bytes is left alone: the report says it is
 already there.
 
+## Mods
+
+A mod is a folder with a `mod.json` and the files it installs. `cvr mod pack`
+turns it into one `.cvrmod` archive and writes the size and sha256 of every file
+into the manifest. `cvr mod verify` reads the archive again and names a file
+whose bytes changed. `cvr mod install` checks the archive first, then puts each
+file in place, keeps what was there as `.bak`, and writes a record under
+`Mods/<name>/mod.json`. `cvr mod list` shows what is installed in load order, and
+`cvr mod uninstall` puts the old files back.
+
+```
+cvr mod pack "C:/work/my-mod" --out "C:/work/my-mod.cvrmod"
+cvr mod verify "C:/work/my-mod.cvrmod"
+cvr mod install "C:/work/my-mod.cvrmod" --game "C:/Games/CVR"
+cvr mod list --game "C:/Games/CVR"
+cvr mod uninstall my-mod --game "C:/Games/CVR"
+```
+
+```
+{
+  "name": "my-mod",
+  "version": "1.0.0",
+  "author": "you",
+  "description": "one extra layout",
+  "loadOrder": 1,
+  "files": [ { "path": "Maps/MY_000.cvr" } ]
+}
+```
+
+This build installs layout mods only: a `.cvr` under `Maps/`, which the game
+reads with no change of its own. A path outside `Maps/`, a path with `..`, and a
+file that is not a layout are refused, and the reason is printed. Rooms, sprites,
+items, audio and text wait for the loader (phase 17 in the roadmap).
+
 ## The browser UI
 
 `cvr serve` starts a local server with the page built in. The page works on the

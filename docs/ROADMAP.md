@@ -853,10 +853,14 @@ one, all small UI and effect sprites. `DAC_018` draws its two falling spikes wit
 the real 6 × 130 chain sprite; the page lists every class of the room and says
 which has an image and which has none.
 
-**The Oodle route:** there is no decoder to call. The game folder is the Unreal
-project, not a build (no `.exe`, `.pak`, `.ucas`, `.uexp` or `ubulk`), and the
-engine folder the project names holds only `Saved/Config`. So the route stopped
-before any function: no `oo2core_*_win64.dll` exists on this machine. See D3a.
+**The Oodle route:** there is no decoder to call, after a whole-machine search.
+No `oo2core_*_win64.dll` exists on this PC: not in Program Files, the user
+profile, `C:\Games`, Steam, ProgramData or the root of `C:`. A shipped build does
+exist at `C:\Games\CVR`, and its 133.5 MB executable has `OodleLZ_Decompress`
+linked in but exports none of it (277 exports, 0 Oodle). The one Oodle library
+the machine has is a 9.7 KB managed NuGet wrapper with no native code. So no DLL
+could be called, and no block was decoded. The page keeps the reason on every
+layer. See D3a and D3b.
 
 **What the real game gives, 12 December 2026:** `DAC_000` has 16 actors and three
 layers. The layers are found and their world sizes read (BG1 2752 × 1472, FG
@@ -916,8 +920,30 @@ game change: the file goes into `Maps/` and the folder listing picks it up
 (1.5.1). Rooms, sprites, items, audio and text do need a loader, so the owner's
 call on game hooks stays open for those.
 
-**Tests:** pack and unpack round trip; hash verification catches a changed file;
-install writes only inside the mod folder; uninstall restores the previous state.
+**Built, 12 December 2026: layout mods, end to end.** `Cvr.Core.Mods` holds the
+manifest, the packer, the checker and the installer. A mod folder holds a
+`mod.json` (name, version, author, description, load order, file paths);
+`cvr mod pack` writes one `.cvrmod` zip with the manifest and the files, and the
+size and sha256 of every file; `cvr mod verify` reads it again and names a changed
+or missing file; `cvr mod install` checks first, then writes each file, keeps what
+was there as `.bak`, refuses a path outside `Maps/` or one with `..`, and records
+the install under `Mods/<name>/mod.json`; `cvr mod list` shows load order;
+`cvr mod uninstall` puts the old files back. A second version of an installed mod
+needs `--force`.
+
+**Real-folder proof:** the game's own `MAP_000.cvr` (2040 bytes, sha256
+`8d5edc7a…`) packed to 1134 bytes in 42 ms, verified in 122 ms, installed into a
+copy of a game folder, listed at load order 1, and uninstalled with the file
+gone and the game's own file still at the same hash.
+
+**Tests:** 8 core tests: the manifest with a hash per file, a changed byte named
+by verify, install/list/uninstall restoring the previous file, the `Maps/`-only
+rule (five refusals), a second version refused without force, a manifest with no
+files, the name rule, and one game-gated test on the real layout.
+
+**Not built yet:** the loader contract (the game-side hook), the page panel, and
+the MCP tools. Those wait for the owner's call on game hooks, and for rooms,
+sprites, items, audio and text — a layout needs none of it.
 
 ### Phase 18 — Polish and distribution **[HUMAN]**
 

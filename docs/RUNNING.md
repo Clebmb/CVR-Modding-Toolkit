@@ -174,3 +174,26 @@ or did the game crash or show fewer rooms?
 Write the result of part 3 and part 4 into O1 and O2 in the
 [roadmap](ROADMAP.md). Then the roadmap stops guessing, and the install text can
 say which file a run will use.
+
+## 7. Room art needs one Oodle library
+
+The room view draws actors and any texture that keeps a PNG. The tile sheets and
+most object textures are cooked with Oodle, and this build has no decoder for
+them. The page says so, layer by layer, instead of guessing.
+
+To unblock it, supply one file from an installed Unreal Engine build:
+
+- `oo2core_*_win64.dll` (for example `oo2core_9_win64.dll`), from
+  `Engine/Binaries/ThirdParty/Oodle/Win64` of an Unreal Engine 5.4 install, or
+  from the folder of a shipped Unreal game that has one.
+- Put it outside this repository. Do not commit it; Epic's licence does not allow
+  that.
+- Tell the toolkit where it is with the `CVR_OODLE_DLL` environment variable, for
+  example: `set CVR_OODLE_DLL=C:\Oodle\oo2core_9_win64.dll`.
+- The version must match the one the game was cooked with (Oodle 2.9.12 here).
+  A different version may refuse the block.
+
+A search of this PC on 12 December 2026 found no such file: the game folder is
+the Unreal project, the shipped build at `C:\Games\CVR` links Oodle into its
+executable instead of shipping a DLL, and no Unreal Engine editor is installed.
+See D3b in [DECISIONS.md](DECISIONS.md).

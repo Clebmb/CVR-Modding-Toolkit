@@ -134,3 +134,34 @@ why they have no image. `DAC_000` has 9 classes and none of them decodes.
 next to the executable. If the owner has the installed game, one DLL plus its
 `OodleLZ_Decompress` export would open the sheets; the tile compose path is
 written and waiting.
+
+### D3b — The wider Oodle search, and what it found (12 December 2026)
+
+**Searched the whole machine, by name, for `oo2core*` and for `*oodle*`:**
+`C:\Program Files`, `C:\Program Files (x86)`, the user profile (`Documents`,
+`Downloads`, `AppData\Local`, `AppData\Roaming`), `C:\Games`, the Steam library
+at `C:\Program Files (x86)\Steam\steamapps` (Garry's Mod and Left 4 Dead 2, both
+Source engine), `C:\Tools`, `C:\ProgramData`, and the root of `C:`.
+
+**Found: zero `oo2core_*_win64.dll`.** The only Oodle files are a NuGet managed
+wrapper (`Oodle.NET` 2.1.0, 9.7 KB, no native code and no export table) and two
+Microsoft breadcrumb entries for it. There is no Unreal Engine editor install:
+`%LOCALAPPDATA%\UnrealEngine\5.4` holds only `Saved\Config`.
+
+**The candidates that were tested, one by one:**
+
+| File | Version | Exports that mention Oodle | `OodleLZ_Decompress` call |
+| --- | --- | --- | --- |
+| `C:\Games\CVR\CVR\Binaries\Win64\CVR-Win64-Shipping.exe` (133.5 MB) | shipped 29 Oct 2026 | 277 exports, **0** Oodle | not possible: no such export. The string `OodleLZ_Decompress` appears 14 times in the file, so Oodle is linked into the executable, not exported. |
+| `Plugins\SpriteTools\Binaries\Win64\UnrealEditor-SpriteTools.dll` | editor plugin | 4 exports, **0** Oodle | not possible |
+| `Oodle.NET.dll` (NuGet 2.1.0) | 2.1.0 | managed, no export table | not possible: it is a P/Invoke wrapper around a DLL that is not here |
+
+No block from `TEX_Tileset_DAC`, `TEX_Tileset_Collision_Build` or
+`TEX_Chest_Brown` was decoded, because there was no function to call. The
+shipped build's own content is in `CVR-Windows.ucas` (617.7 MB) and is compressed
+the same way, so it does not help either.
+
+**The one-line unblock:** one `oo2core_<n>_win64.dll` of the version the game was
+cooked with (2.9.12), from an installed Unreal Engine 5.4 build or from a shipped
+Unreal game that ships it. `TileMapArt` and `SpriteArt` already call the PNG path
+and the compose path; only the decoder is missing.
