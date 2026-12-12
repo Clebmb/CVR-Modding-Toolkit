@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Cvr.Core.Art;
+using Cvr.Core.Authoring;
 using Cvr.Core.Content;
 using Cvr.Core.Editor;
 using Cvr.Core.Editing;
@@ -959,6 +960,8 @@ internal static class Program
             "add" => EditCommand(args[1..], "add"),
             "remove" => EditCommand(args[1..], "remove"),
             "save" => EditCommand(args[1..], "save"),
+            "pair" => EditCommand(args[1..], "pair"),
+            "new" => NewCommand(args[1..]),
             _ => UnknownLayout(args[0]),
         };
     }
@@ -1418,6 +1421,10 @@ internal static class Program
         string? point = null;
         string? output = null;
         bool? save = null;
+        string? side = null;
+        int? width = null;
+        int? height = null;
+        var doors = new List<Door>();
 
         for (int index = 0; index < args.Length; index++)
         {
@@ -1437,6 +1444,28 @@ internal static class Program
                     break;
                 case "--out":
                     if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--side":
+                    if (!TryValue(args, ref index, "--side", out side)) return Usage(2);
+                    break;
+                case "--width":
+                    if (!TryValue(args, ref index, "--width", out string? widthText) || !int.TryParse(widthText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int widthValue)) return Usage(2);
+                    width = widthValue;
+                    break;
+                case "--height":
+                    if (!TryValue(args, ref index, "--height", out string? heightText) || !int.TryParse(heightText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int heightValue)) return Usage(2);
+                    height = heightValue;
+                    break;
+                case "--door":
+                    if (!TryValue(args, ref index, "--door", out string? doorText)) return Usage(2);
+
+                    if (!TryDoor(doorText!, out Door door))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: '{doorText}' is not a door; write it as side:x,z, for example left:0,0.");
+                        return Usage(2);
+                    }
+
+                    doors.Add(door);
                     break;
                 case "--on":
                     save = true;
@@ -1471,6 +1500,18 @@ internal static class Program
         if (edit is "add" && (area is null || point is null))
         {
             Console.Error.WriteLine($"{ToolName}: layout add needs --area <code> and --at <x>,<z>.");
+            return Usage(2);
+        }
+
+        if (edit is "pair" && (room is null || side is null || area is null))
+        {
+            Console.Error.WriteLine($"{ToolName}: layout pair needs --room <name>, --side left|right|up|down and --area <code>.");
+            return Usage(2);
+        }
+
+        if (edit is "pair" && !TrySide(side!, out _))
+        {
+            Console.Error.WriteLine($"{ToolName}: '{side}' is not a side; write left, right, up or down.");
             return Usage(2);
         }
 
@@ -1530,16 +1571,21 @@ internal static class Program
             return 1;
         }
 
+        RoomSpec? spec = doors.Count > 0 || width is not null || height is not null
+            ? RoomSpec.With(width ?? 1, height ?? 1, doors.ToArray())
+            : null;
+
         Project edited;
 
         try
         {
-                            edited = edit switch
-                {
-                    "move" => LayoutEditor.Move(project, room!, x, z),
-                    "duplicate" => LayoutEditor.Duplicate(project, room!, registry!, pool!),
-                    "add" => LayoutEditor.Add(project, area!, x, z, registry!, pool!),
-                    "remove" => LayoutEditor.Remove(project, room!),
+            edited = edit switch
+            {
+                "move" => LayoutEditor.Move(project, room!, x, z),
+                "duplicate" => LayoutEditor.Duplicate(project, room!, registry!, pool!),
+                "add" => spec is null ? LayoutEditor.Add(project, area!, x, z, registry!, pool!) : NewMap.Add(project, area!, x, z, spec, registry!, pool!),
+                "remove" => LayoutEditor.Remove(project, room!),
+                "pair" => NewMap.Pair(project, room!, SideOf(side!), area!, spec, registry!, pool!),
                 _ => LayoutEditor.SetSave(project, room!, save!.Value),
             };
         }
@@ -2269,6 +2315,140 @@ internal static class Program
         ? null
         : new { name = room.Name, x = room.X, z = room.Z, save = room.SaveRoom, offset = room.OffsetInFile };
 
+    /// <summary>
+    /// Make an empty layout file. It writes a project document with no rooms, ready
+    /// for `layout add` and `layout pair`. With --game it refuses a name that is
+    /// already in that game's Maps folder, so a shipped layout is never replaced.
+    /// </summary>
+    private static int NewCommand(string[] args)
+    {
+        bool json = false;
+        string? name = null;
+        string? output = null;
+        string? game = null;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--name":
+                    if (!TryValue(args, ref index, "--name", out name)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (name is null) name = args[index];
+                    break;
+            }
+        }
+
+        if (name is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout new needs --name <file.cvr>.");
+            return Usage(2);
+        }
+
+        if (output is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout new needs --out <project.json>. Nothing is written without --out.");
+            return Usage(2);
+        }
+
+        try
+        {
+            if (game is not null)
+            {
+                NewMap.RefuseExisting(name, Path.Combine(Path.GetFullPath(game), "Maps"));
+            }
+
+            Project project = NewMap.Create(name);
+            string target = Path.GetFullPath(output);
+            string? folder = Path.GetDirectoryName(target);
+
+            if (folder is not null) Directory.CreateDirectory(folder);
+
+            ProjectJson.Write(project, target);
+
+            if (json)
+            {
+                Console.Out.WriteLine(JsonSerializer.Serialize(new
+                {
+                    name = project.SourceLayout,
+                    project = target,
+                    rooms = project.RoomCount,
+                }, JsonOptions));
+            }
+            else
+            {
+                Console.Out.WriteLine($"new        : {project.SourceLayout}");
+                Console.Out.WriteLine($"project    : {target}");
+                Console.Out.WriteLine("rooms      : 0");
+                Console.Out.WriteLine($"next       : {ToolName} layout add \"{target}\" --area STR --at 0,0 --width 1 --height 1 --door right:0,0 --out \"{target}\"");
+            }
+
+            return 0;
+        }
+        catch (LayoutEditException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot write {output}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static bool TrySide(string text, out Direction side)
+    {
+        switch (text.Trim().ToLowerInvariant())
+        {
+            case "left":
+                side = Direction.Left;
+                return true;
+            case "right":
+                side = Direction.Right;
+                return true;
+            case "up":
+                side = Direction.Up;
+                return true;
+            case "down":
+                side = Direction.Down;
+                return true;
+            default:
+                side = Direction.Left;
+                return false;
+        }
+    }
+
+    private static Direction SideOf(string text) =>
+        TrySide(text, out Direction side)
+            ? side
+            : throw new ArgumentException($"'{text}' is not a side; write left, right, up or down.");
+
+    /// <summary>One door as <c>side:x,z</c>, for example <c>right:0,0</c>.</summary>
+    private static bool TryDoor(string text, out Door door)
+    {
+        door = null!;
+
+        int colon = text.IndexOf(':', StringComparison.Ordinal);
+
+        if (colon <= 0) return false;
+        if (!TrySide(text[..colon], out Direction side)) return false;
+        if (!TryPoint(text[(colon + 1)..], out int x, out int z)) return false;
+
+        door = new Door(x, z, side);
+        return true;
+    }
+
     private static int Missing(string what)
     {
         Console.Error.WriteLine($"{ToolName}: editor needs {what}.");
@@ -2304,6 +2484,9 @@ internal static class Program
               {{ToolName}} layout add <project.json> --area <code> --at <x>,<z> --out <project.json>
               {{ToolName}} layout remove <project.json> --room <name> --out <project.json>
               {{ToolName}} layout save <project.json> --room <name> --on|--off --out <project.json>
+              {{ToolName}} layout new --name <file.cvr> --out <project.json> [--game <folder>]
+              {{ToolName}} layout add <project.json> --area <code> --at <x>,<z> [--width W] [--height H] [--door side:x,z] --out <project.json>
+              {{ToolName}} layout pair <project.json> --room <name> --side left|right|up|down --area <code> [--width W] [--height H] [--door side:x,z] --out <project.json>
               {{ToolName}} layout validate <file.cvr|project.json> [--game <folder>] [--json]
               {{ToolName}} index build <game-folder> [--json] [--refresh]
               {{ToolName}} room actors --game <folder> --room <name> [--json]
@@ -2330,6 +2513,8 @@ internal static class Program
               layout add     add a room to an area, named with the next free index
               layout remove  drop a room
               layout save    set or clear the save room flag
+              layout new     make an empty layout file, ready for the first room
+              layout pair    put a room beside another and pair their doors in one step
               layout validate  report what is wrong with a layout, without changing it
               index build    read the game folder and list its room packages, from the cache when it still matches
               room actors    list every actor in one room map, with its class and place
