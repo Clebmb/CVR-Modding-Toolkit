@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
 import { shortcutFor } from "./keyboard";
+import { ContentPage } from "./ContentPage";
 import { MapView } from "./MapView";
 import type {
   ActorPropertyReport,
@@ -16,6 +17,7 @@ import type {
   ModCheckResult,
   ModInstallResult,
   ModPackResult,
+  ModUndoResult,
   ModsResult,
   Room,
   RoomActorsResult,
@@ -42,6 +44,8 @@ export function App() {
   const [lastWrite, setLastWrite] = useState<WriteResult | null>(null);
   const [installName, setInstallName] = useState("MAP_000.cvr");
   const [lastInstall, setLastInstall] = useState<InstallResult | null>(null);
+  const [lastUndo, setLastUndo] = useState<ModUndoResult | null>(null);
+  const [tab, setTab] = useState<"map" | "packs" | "textures" | "scripts">("map");
   const [pos, setPos] = useState({ x: 0, z: 0 });
   const [addArea, setAddArea] = useState("DAC");
   // A room made here can have an entered size and one door on a side chosen, so a
@@ -398,6 +402,29 @@ export function App() {
       await refreshMods();
       await refreshLayouts();
       setNotice({ kind: result.removed > 0 ? "ok" : "info", text: result.summary });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function undoMod(name: string) {
+    if (!state?.game) return;
+
+    if (!window.confirm(`Undo the install of ${name} in ${state.game}?\n\nThe files it replaced come back, and the files it added are taken away.`)) {
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.modUndo(name);
+      setLastUndo(result);
+      setMods(result.mods);
+      await refreshLayouts();
+      setNotice({ kind: "ok", text: result.summary });
     } catch (error) {
       setNotice({ kind: "error", text: describe(error) });
     } finally {
@@ -940,7 +967,32 @@ export function App() {
         )}
       </header>
 
-      <div className="main">
+      <nav className="tabs" role="tablist" aria-label="Tools">
+        {(
+          [
+            ["map", "Map editor", "rooms, actors and drops"],
+            ["packs", "Packs", "your own content packs"],
+            ["textures", "Textures", "art, one file each"],
+            ["scripts", "Scripts", "hook mods and scripts"],
+          ] as const
+        ).map(([id, title, note]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            className={`tab${tab === id ? " is-active" : ""}`}
+            data-tab={id}
+            onClick={() => setTab(id)}
+          >
+            <span className="tab__title">{title}</span>
+            <span className="tab__note">{note}</span>
+          </button>
+        ))}
+      </nav>
+
+      {tab !== "map" && <ContentPage shelf={tab} onNotice={setNotice} />}
+
+      <div className={`main${tab === "map" ? "" : " is-hidden"}`}>
         <aside className="panel panel--scroll">
           <div className="panel__head">
             <span className="panel__title">Layouts</span>
@@ -1884,11 +1936,27 @@ export function App() {
                           <span className="mono">{mod.version}</span>
                         </div>
                         <div className="mono">{mod.author || "no author"} · {mod.files} file{mod.files === 1 ? "" : "s"} · load order {mod.loadOrder}</div>
-                        <button className="btn btn--danger btn--sm" onClick={() => void uninstallMod(mod.name)} disabled={busy}>
-                          Remove {mod.name}
-                        </button>
+                        <div className="mod-row__actions">
+                          <button className="btn btn--ghost btn--sm" onClick={() => void undoMod(mod.name)} disabled={busy}>
+                            Undo {mod.name}
+                          </button>
+                          <button className="btn btn--danger btn--sm" onClick={() => void uninstallMod(mod.name)} disabled={busy}>
+                            Remove {mod.name}
+                          </button>
+                        </div>
                       </div>
                     ))}
+                  </div>
+                )}
+
+                {lastUndo && (
+                  <div className="note note--ok" data-mod-undo={lastUndo.name}>
+                    <div>{lastUndo.summary}</div>
+                    <div className="mono">
+                      {lastUndo.restored} put back · {lastUndo.removed} taken away · {lastUndo.filesBefore} file(s), {lastUndo.bytesBefore} bytes
+                      before; {lastUndo.filesAfter} file(s), {lastUndo.bytesAfter} bytes after
+                    </div>
+                    <div className="mono">A second install does not replace the game's own file, so an undo always goes back to what the game shipped with.</div>
                   </div>
                 )}
 

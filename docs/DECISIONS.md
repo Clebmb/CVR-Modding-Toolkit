@@ -241,3 +241,25 @@ the bytes back; it cannot show that Unreal accepts them, and no editor is here.
 
 **What would settle it:** one launch with a placed copy in a development build
 **[HUMAN]**, or an import writer, which is a bigger job than this phase.
+
+## D6 — The person's own content lives in the toolkit's folder, not the game's (phase 25)
+
+**Chosen:** packs, textures and scripts are kept under the toolkit's state folder
+(`%LOCALAPPDATA%\CvrModdingToolkit\content\...`, or `<state>\content\...`). A remove
+moves the item to a `.removed` folder inside the same shelf, so it can come back.
+
+**Why:** the map editor must not write into a game folder without a backup and a
+stated change. A shelf is a place to draft and keep work, so it sits outside the
+game. A remove that keeps a copy costs disk space and prevents a lost file from a
+misclick.
+
+**Measured:** `CVR.png` (192×192, 43,417 bytes) and `pack-demo` (2 files, 43,565
+bytes) on a temp shelf; a duplicate add is refused by name; a remove left the copy
+at `.removed\20261212-162402-CVR.png` and the shelf held 0 items.
+
+**Unproven:** that a pack on a shelf installs cleanly into a game. `cvr mod
+install` still takes layout files only, so a pack with a room or a texture has no
+path into the game yet.
+
+**What would settle it:** an install path for a room package or a texture, which
+needs the cooked-package question (D4) answered first.

@@ -360,6 +360,52 @@ reads with no change of its own. A path outside `Maps/`, a path with `..`, and a
 file that is not a layout are refused, and the reason is printed. Rooms, sprites,
 items, audio and text wait for the loader (phase 17 in the roadmap).
 
+## Your own tabs
+
+The page keeps one tab for the map editor and adds three for your own content:
+**Packs**, **Textures** and **Scripts**. Each lists what is on its shelf, takes a
+file or a folder, opens one to show its files, and removes one. A remove keeps a
+copy in a `.removed` folder inside the shelf.
+
+```
+cvr content add    --kind textures "C:/work/tile.png"
+cvr content list   --kind packs
+cvr content inspect --kind packs my-pack
+cvr content remove --kind packs my-pack
+```
+
+```
+shelf      : packs
+folder     : ...\content\packs
+items      : 1 (2 file(s), 43565 bytes)
+  pack-demo                      2 file(s)     43565 bytes  pack Cozy Demo 1.0.0
+```
+
+The shelves live under the toolkit's own folder (`%LOCALAPPDATA%\CvrModdingToolkit\content`,
+or `--root`), never in the game folder. A png shows its own width and height, read
+from the file header. There is no picture preview yet, and a pack on a shelf is not
+installed into the game by itself.
+
+## Undo an install
+
+A mod can come as a folder or as a `.cvrmod`. A folder is packed first, so it is
+checked the same way an archive is. The install keeps what was there as `.bak` and
+says how many files and bytes it changed.
+
+```
+cvr mod install C:/work/my-mod --game "C:/Games/CVR/CVR"
+cvr mod undo my-mod --game "C:/Games/CVR/CVR"
+```
+
+```
+installed box 1.0.0: 1 file(s) written, 500 bytes. The same file(s) held 100 bytes before.
+undid box: 1 file(s) put back, 0 taken away. 1 file(s), 500 bytes before; 1 file(s), 100 bytes after.
+```
+
+An undo goes back to the file the game shipped with. A game file keeps one `.bak`,
+and a second install does not replace it, so the undo is the safe one: it always
+puts the game's own file back.
+
 ## Drops
 
 What a thing drops is a row in a data table. A row is an item, and a column keeps
@@ -485,6 +531,11 @@ room, so a click selects that room.
   or the reason it cannot. Nothing is guessed. The rooms in view are read once
   each and kept in a cache on the server, which reports how long the first read
   took and how much it holds.
+- **Tabs** – **Map editor** holds the map, and **Packs**, **Textures** and
+  **Scripts** are shelves for your own work: a list, an add box, **Inspect** and
+  **Remove** for each item.
+- **Mods** – lists what is installed, with **Undo** beside **Remove**; the undo
+  shows the file count and bytes before and after.
 - **Drops** – reads the three drop tables and lists one row per item, with the
   value this build may write and a **Set** button. It names what it cannot do: no
   marker, no install, no chance rule.
@@ -695,7 +746,7 @@ contains a hex colour.
 
 ```
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 319 tests: core, the API and MCP
+dotnet test tools/Cvr.sln          # 337 tests: core, the API and MCP
 
 cd ui
 npm install
@@ -704,7 +755,7 @@ npm test                          # 23 unit tests: map maths and shortcuts
 npm run test:e2e                  # 7 page tests in Edge, on a test game folder
 ```
 
-The 319 are 253 in `Cvr.Core.Tests`, 55 HTTP contract tests in `Cvr.Server.Tests`
+The 337 are 271 in `Cvr.Core.Tests`, 55 HTTP contract tests in `Cvr.Server.Tests`
 and 11 MCP harness tests in `Cvr.Mcp.Tests`. The HTTP tests cover the import stamp
 and the workspace that brings a session back after a restart. The MCP ones start a real client
 over HTTP and over stdio, call every tool, read the resources and run a ten-step

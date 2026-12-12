@@ -1305,28 +1305,81 @@ every other actor stays and the written file reads back with one more actor.
 **[HUMAN]** the click itself: the route answers and the page builds, but nobody
 has clicked a room in a browser yet.
 
-## Phase 25 — Tabs for custom content
+## Phase 25 — Tabs for custom content [BUILT, part marked]
 
 His own tabs beside the map editor: content packs, textures and art, scripts. Each
-lists what is installed, and each can add, remove and inspect one.
+lists what is on it, and each can add, remove and inspect one.
 
-**Done when** three tabs open on real folders, each lists what is there, and add
-and remove change the list and the folder. Evidence target: 3 tabs, the counts
-they show, one add and one remove.
+The page has four tabs: **Map editor** keeps everything it had, and **Packs**,
+**Textures** and **Scripts** are shelves for the person's own work. A remove keeps
+a copy in a `.removed` folder, so nothing is lost.
 
-**Tests:** the folder rule per kind; a list of a folder that does not exist; a
-remove that keeps a copy.
+The three shelves live under the toolkit's own state folder, never in the game
+folder: `%LOCALAPPDATA%\CvrModdingToolkit\content\packs|textures|scripts`, or
+`<state>\content\...` when the server is given `--state`. The command line reads
+the same folders with `--root`.
 
-## Phase 26 — Mod installer with rollback
+**Measured 12 December 2026:**
 
-Drop a mod folder or a zip, check it, install it into the shipped build, and undo
+- A texture: `CVR.png` added as one file, 43,417 bytes, note `192×192 png` (the
+  width and height come from the file header; there is no image library here).
+- A pack: `pack-demo` added as 2 files, 43,565 bytes, note `pack Cozy Demo 1.0.0`,
+  and its `mod.json` opens in full.
+- The same texture added twice is refused: "textures already holds 'CVR.png'."
+- A remove put the copy in `...\textures\.removed\20261212-162402-CVR.png` and the
+  shelf then held 0 items.
+
+**Marked, not built:**
+
+- **No preview of a texture.** The tab shows a size, not the picture.
+- **No install from a shelf.** A pack is copied into the shelf only; putting it in
+  a game folder is still `cvr mod install`, which takes layout files (phase 26).
+- **No search or sort control.** Items are listed by name.
+
+**Tests:** 9 in `Cvr.Core.Tests/LibraryTests.cs`: the shelf names, a word that is
+not a shelf, an empty shelf, a texture with its shape, a file of the wrong kind, a
+duplicate name, a folder with no `mod.json`, a pack opened, a script opened, a
+remove that keeps a copy, and an item that is not there.
+
+## Phase 26 — Mod installer with rollback [BUILT, part marked]
+
+Drop a mod folder or a zip, check it, install it into the game folder, and undo
 the whole install in one click. A backup is made first, always.
 
-**Done when** one install writes its files, one click puts back every file it
-replaced, and the hashes match what was there before.
+A folder is packed first, so it is checked the same way an archive is. The install
+keeps what was there as a `.bak`, writes the file, reads it back, and reports the
+file count and byte size before and after.
 
-**Tests:** rollback after one install; rollback after two; a rollback with a
-changed file refused; the backup named before anything is written.
+**Measured 12 December 2026, on a temp game folder:**
+
+```
+$ cvr mod install /tmp/mod-one --game /tmp/cvr-game
+packed /tmp/mod-one into an archive first, then checked it.
+installed box 1.0.0: 1 file(s) written, 500 bytes. The same file(s) held 100 bytes before.
+  kept      ...\cvr-game\Maps\LAYOUT.cvr.bak 100 bytes
+  replaced  ...\cvr-game\Maps\LAYOUT.cvr 500 bytes
+
+$ cvr mod undo box --game /tmp/cvr-game
+undid box: 1 file(s) put back, 0 taken away. 1 file(s), 500 bytes before; 1 file(s), 100 bytes after.
+  restored  ...\cvr-game\Maps\LAYOUT.cvr 100 bytes (was 500)
+```
+
+The same steps answer over HTTP: `/api/mods/install`, `/api/mods/undo`,
+`/api/mods/uninstall`. The page's **Mods** list has an **Undo** button beside
+**Remove**, and shows the counts it saw.
+
+**One limit, stated in the page:** an undo goes back to the file the game shipped
+with, never to another mod. A game file has one keeper (`.bak`), and a second
+install does not replace it. That is the safer of the two for a game folder.
+
+**Marked, not built:** a rollback of two installs at once, and an install of a room
+package or a data table. Only `.cvr` layout files have an install path, and the
+shipped build keeps its rooms and tables inside `Content\Paks` (D4).
+
+**Tests:** 5 in `Cvr.Core.Tests/ModUndoTests.cs`: a folder packed first with its
+bytes, an undo with its counts, an undo that takes away a new file, a mod that is
+not installed, and a second install undone to the game's own file. D6 records the
+shelf decision.
 
 ## Phase 27 — Changes view
 

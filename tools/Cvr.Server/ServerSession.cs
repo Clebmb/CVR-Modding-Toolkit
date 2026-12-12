@@ -60,6 +60,7 @@ public sealed partial class ServerSession
     private string? _workspaceError;
     private bool _restoring;
     private bool _restored;
+    private readonly string _state;
 
     public ServerSession(AreaRegistry registry, RoomPool pool, string? cacheFolder = null, string? stateFolder = null)
     {
@@ -69,6 +70,8 @@ public sealed partial class ServerSession
 
         string state = stateFolder ?? cacheFolder ?? System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CvrModdingToolkit");
+
+        _state = state;
 
         _workspace = new WorkspaceStore(System.IO.Path.Combine(state, "workspace.json"));
         _imports = new ImportCache(System.IO.Path.Combine(state, "imports"));

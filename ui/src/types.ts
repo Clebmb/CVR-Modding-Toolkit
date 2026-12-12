@@ -414,6 +414,55 @@ export type ModCheckResult = {
   entries: { path: string; expected: string; actual: string; bytes: number; status: string }[];
 };
 
+export type LibraryItem = {
+  name: string;
+  path: string;
+  bytes: number;
+  files: number;
+  modified: string;
+  note: string;
+};
+
+export type LibraryResult = {
+  kind: string;
+  root: string;
+  count: number;
+  files: number;
+  bytes: number;
+  items: LibraryItem[];
+  summary: string;
+};
+
+export type LibraryFile = { name: string; bytes: number };
+
+export type LibraryItemReport = {
+  kind: string;
+  item: LibraryItem;
+  files: LibraryFile[];
+  text: string | null;
+  textName: string;
+};
+
+export type LibraryChangeResult = {
+  kind: string;
+  summary: string;
+  listing: LibraryResult;
+};
+
+export type ModUndoResult = {
+  game: string;
+  name: string;
+  restored: number;
+  removed: number;
+  filesBefore: number;
+  bytesBefore: number;
+  filesAfter: number;
+  bytesAfter: number;
+  changes: InstallChange[];
+  summary: string;
+  mods: ModsResult;
+};
+
 export type ModInstallResult = {
   game: string;
   unchanged: boolean;

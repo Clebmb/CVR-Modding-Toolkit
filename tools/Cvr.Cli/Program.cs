@@ -12,6 +12,7 @@ using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Hooks;
 using Cvr.Core.Install;
+using Cvr.Core.Library;
 using Cvr.Core.Model;
 using Cvr.Core.Mods;
 using Cvr.Core.Rooms;
@@ -49,6 +50,7 @@ internal static class Program
             "install" => InstallCommand(args[1..]),
             "mod" => ModCommand(args[1..]),
             "hook" => HookCommand(args[1..]),
+            "content" => ContentCommand(args[1..]),
             "drop" => DropCommand(args[1..]),
             "editor" => EditorCommand(args[1..]),
             _ => Unknown(args[0]),
@@ -1497,7 +1499,7 @@ internal static class Program
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine($"{ToolName}: mod needs a word: pack, verify, install, list or uninstall.");
+            Console.Error.WriteLine($"{ToolName}: mod needs a word: pack, verify, install, undo, list or uninstall.");
             return Usage(2);
         }
 
@@ -1506,6 +1508,7 @@ internal static class Program
             "pack" => ModPackCommand(args[1..]),
             "verify" => ModVerifyCommand(args[1..]),
             "install" => ModInstallCommand(args[1..]),
+            "undo" => ModUndoCommand(args[1..]),
             "list" => ModListCommand(args[1..]),
             "uninstall" => ModUninstallCommand(args[1..]),
             _ => Unknown($"mod {args[0]}"),
@@ -1683,7 +1686,8 @@ internal static class Program
 
         try
         {
-            ModInstallReport report = ModInstall.Install(operands[0], game, force);
+            bool fromFolder = Directory.Exists(operands[0]);
+            ModInstallReport report = ModInstall.InstallPath(operands[0], game, force);
 
             if (json)
             {
@@ -1694,10 +1698,16 @@ internal static class Program
                     name = report.Manifest.Name,
                     version = report.Manifest.Version,
                     unchanged = report.Unchanged,
+                    packedFromFolder = fromFolder,
+                    filesWritten = report.FilesWritten,
+                    bytesBefore = report.BytesBefore,
+                    bytesAfter = report.BytesAfter,
                     changes = report.Changes,
                 }, JsonOptions));
                 return 0;
             }
+
+            if (fromFolder) Console.WriteLine($"packed {operands[0]} into an archive first, then checked it.");
 
             Console.WriteLine(report.Summary());
 
@@ -1758,6 +1768,259 @@ internal static class Program
         }
 
         return 0;
+    }
+
+    private static int ModUndoCommand(string[] args)
+    {
+        string? game = null;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return ModOption("undo", args[index]);
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1 || string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: mod undo takes one mod name and --game <folder>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            ModUndoReport report = ModInstall.Undo(game, operands[0]);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(report.Summary());
+
+            foreach (ModChange change in report.Changes)
+            {
+                Console.WriteLine($"  {change.Action,-9} {change.Path} {change.Bytes} bytes (was {change.Was})");
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static int ContentCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: content needs a word: list, add, inspect or remove.");
+            return Usage(2);
+        }
+
+        return args[0] switch
+        {
+            "list" => ContentListCommand(args[1..]),
+            "add" => ContentAddCommand(args[1..]),
+            "inspect" => ContentInspectCommand(args[1..]),
+            "remove" => ContentRemoveCommand(args[1..]),
+            _ => Unknown($"content {args[0]}"),
+        };
+    }
+
+    private static int ContentListCommand(string[] args)
+    {
+        if (!ParseContent(args, "list", 0, out LibraryKind kind, out string root, out bool json, out var operands)) return Usage(2);
+
+        try
+        {
+            LibraryList list = ContentLibrary.List(root, kind);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(list, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"shelf      : {ContentLibrary.Word(kind)}");
+            Console.WriteLine($"folder     : {list.Root}");
+            Console.WriteLine($"items      : {list.Items.Count} ({list.Files} file(s), {list.Bytes} bytes)");
+
+            foreach (LibraryItem item in list.Items)
+            {
+                Console.WriteLine($"  {item.Describe()}");
+            }
+
+            return 0;
+        }
+        catch (LibraryException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static int ContentAddCommand(string[] args)
+    {
+        if (!ParseContent(args, "add", 1, out LibraryKind kind, out string root, out bool json, out var operands)) return Usage(2);
+
+        try
+        {
+            LibraryAddResult result = ContentLibrary.Add(root, kind, operands[0]);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(result.Summary);
+            return 0;
+        }
+        catch (LibraryException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static int ContentInspectCommand(string[] args)
+    {
+        if (!ParseContent(args, "inspect", 1, out LibraryKind kind, out string root, out bool json, out var operands)) return Usage(2);
+
+        try
+        {
+            LibraryItemReport report = ContentLibrary.Inspect(root, kind, operands[0]);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"name       : {report.Item.Name}");
+            Console.WriteLine($"folder     : {report.Item.Path}");
+            Console.WriteLine($"note       : {report.Item.Note}");
+            Console.WriteLine($"files      : {report.Files.Count} ({report.Item.Bytes} bytes)");
+
+            foreach (LibraryFile file in report.Files)
+            {
+                Console.WriteLine($"  {file.Name,-36} {file.Bytes} bytes");
+            }
+
+            if (report.Text is not null)
+            {
+                Console.WriteLine($"--- {report.TextName} ---");
+                Console.WriteLine(report.Text);
+            }
+
+            return 0;
+        }
+        catch (LibraryException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static int ContentRemoveCommand(string[] args)
+    {
+        if (!ParseContent(args, "remove", 1, out LibraryKind kind, out string root, out bool json, out var operands)) return Usage(2);
+
+        try
+        {
+            LibraryRemoveResult result = ContentLibrary.Remove(root, kind, operands[0]);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(result.Summary);
+            return 0;
+        }
+        catch (LibraryException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>Read the words the content commands share: a shelf, a folder and json.</summary>
+    private static bool ParseContent(string[] args, string verb, int needed, out LibraryKind kind, out string root, out bool json, out List<string> operands)
+    {
+        string? word = null;
+        string? folder = null;
+        json = false;
+        operands = [];
+        kind = LibraryKind.Packs;
+        root = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CvrModdingToolkit",
+            "content");
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--kind":
+                    if (!TryValue(args, ref index, "--kind", out word)) return false;
+                    break;
+                case "--root":
+                    if (!TryValue(args, ref index, "--root", out folder)) return false;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-'))
+                    {
+                        Unknown($"content {verb} {args[index]}");
+                        return false;
+                    }
+
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != needed)
+        {
+            Console.Error.WriteLine(needed == 0
+                ? $"{ToolName}: content {verb} takes --kind packs|textures|scripts."
+                : $"{ToolName}: content {verb} takes one name and --kind packs|textures|scripts.");
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(folder)) root = Path.GetFullPath(folder);
+
+        try
+        {
+            kind = ContentLibrary.Parse(word);
+        }
+        catch (LibraryException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return false;
+        }
+
+        return true;
     }
 
     private static int ModUninstallCommand(string[] args)

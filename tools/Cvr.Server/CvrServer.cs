@@ -229,6 +229,21 @@ public static class CvrServer
         app.MapPost("/api/mods/uninstall", (HttpContext context, ModNameRequest body, ServerSession s) =>
             ModHandle(context, () => s.UninstallMod(body.Name)));
 
+        app.MapPost("/api/mods/undo", (HttpContext context, ModNameRequest body, ServerSession s) =>
+            ModHandle(context, () => s.UndoMod(body.Name)));
+
+        app.MapGet("/api/content", (HttpContext context, ServerSession s) =>
+            ModHandle(context, () => s.Library(context.Request.Query["kind"])));
+
+        app.MapPost("/api/content/add", (HttpContext context, ContentRequest body, ServerSession s) =>
+            ModHandle(context, () => s.LibraryAdd(body.Kind, body.Path)));
+
+        app.MapPost("/api/content/remove", (HttpContext context, ContentRequest body, ServerSession s) =>
+            ModHandle(context, () => s.LibraryRemove(body.Kind, body.Name)));
+
+        app.MapPost("/api/content/item", (HttpContext context, ContentRequest body, ServerSession s) =>
+            ModHandle(context, () => s.LibraryItem(body.Kind, body.Name)));
+
         app.MapGet("/api/events", async (HttpContext context, EventHub hub) =>
         {
             context.Response.ContentType = "text/event-stream";
@@ -383,6 +398,11 @@ public static class CvrServer
             ["/api/mods/verify"] = Post("Check an archive against its own manifest.", "file"),
             ["/api/mods/install"] = Post("Install a checked archive into the game folder, keeping what was there as .bak.", "file", "force"),
             ["/api/mods/uninstall"] = Post("Remove a mod and put the previous files back.", "name"),
+            ["/api/mods/undo"] = Post("Undo one install in one step, with file count and bytes before and after.", "name"),
+            ["/api/content"] = Get("The person's own shelves: content packs, textures and art, or scripts. ?kind=packs|textures|scripts"),
+            ["/api/content/add"] = Post("Copy a file or a folder onto a shelf.", "kind", "path"),
+            ["/api/content/remove"] = Post("Take one item off a shelf, keeping a copy in .removed.", "kind", "name"),
+            ["/api/content/item"] = Post("Open one item on a shelf: its files, and its mod.json when it has one.", "kind", "name"),
             ["/api/events"] = Get("Server-sent events: layout-changed, layout-written, layout-opened, game-connected."),
         },
     };
@@ -462,6 +482,8 @@ public static class CvrServer
     public sealed record ModInstallRequest(string? File, bool Force);
 
     public sealed record ModNameRequest(string? Name);
+
+    public sealed record ContentRequest(string? Kind, string? Path, string? Name);
 }
 
 /// <summary>Fans change notices out to every open event stream.</summary>
