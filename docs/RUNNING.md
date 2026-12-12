@@ -1,8 +1,11 @@
 # Running a layout mod
 
-How to move a room in a real layout and see it in the game. The game is read
-only: you copy a `.cvr` into its `Maps` folder yourself, and the toolkit never
-writes there unless you name that file.
+How to change a layout and see it in the game, and how one sitting at the game
+answers every question the toolkit still has about it.
+
+The toolkit writes into the game's `Maps` folder only when you press a button
+and name the file. A file that is there is kept as `.bak`, and the page lists
+every file the install added, replaced or kept.
 
 ## 1. Keep the originals
 
@@ -35,10 +38,6 @@ move that leaves the castle inconsistent gives errors: a door with no room
 behind it, rooms on top of each other. The project is still written, so you can
 fix it.
 
-`layout add` names the room with the area code and the first free number, the
-same rule as the Map Builder, and fills in size and doors from the base map when
-it knows the room. A number that a removed room left free is used first.
-
 ## 4. Write the layout file
 
 ```
@@ -48,30 +47,86 @@ cvr layout import "C:/work/MAP_000.json" --out "C:/work/MAP_000.cvr"
 `import` validates first. It writes nothing and exits 1 when the project has
 errors, unless you add `--force`. When the output file already exists it copies
 it to `<file>.bak` and prints the hash of that copy, so you can prove what was
-there:
+there.
+
+## 5. Put it in the game
+
+### The page, with one button
+
+Start the page:
 
 ```
-backup     : C:/work/MAP_000.cvr.bak sha256 6ad693ce41a22934301478342745f380d96b743159d0ef1367b4e8785fef2272
+cvr serve --game "C:/Games/CVR"
 ```
 
-## 5. Put it in the game and start it
+Open **http://127.0.0.1:1747/**, open `MAP_000.cvr`, and edit a room: move
+`STR_000` to a free cell, or move `DAC_005` one cell. Then:
 
-The game lists `<game folder>/Maps` at `BeginPlay`, takes every file with the
-extension `CVR`, and reads one. It never opens a layout by name, so:
+1. Find the **Install in the game** panel, under **Write the layout**.
+2. Look at the name in **File name in Maps**. It is the open layout's file name,
+   `MAP_000.cvr`. Type another name if you want a new file instead of a
+   replacement.
+3. Press **Write and install MAP_000.cvr**. If the layout has errors, the page
+   asks first: tick **Install even when the layout has errors**.
+4. Read the panel under the button. It lists what changed in the game folder:
+   `replaced MAP_000.cvr`, `kept MAP_000.cvr.bak`, with the size and the hash of
+   each.
+5. Start the game and use **To see it in the game**, the steps under the list.
 
-- Copy `MAP_000.cvr` into `<game folder>/Maps`. You can also add a file with a
-  new name; the folder listing is the pool.
-- Start the game and open the castle map screen. `STR_000` sits on its new cell.
+The install writes the open layout, so you do not need `layout import` first.
 
-The folder is `<game folder>/Maps`, next to the executable in a packaged build,
-and the folder that holds `CVR.uproject` in the editor.
+### The command line
 
-## 6. Two questions that need one game run
+```
+cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR" --as MAP_000.cvr
+cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR" --as MAP_000.cvr --dry-run
+```
 
-Open questions O1 and O2 in the [roadmap](ROADMAP.md). Both need a person at the
-keyboard. The commands below prepare the files; the observation is yours.
+`install` checks that the folder is a game (it has `Maps`, and `Content`,
+`CVR.uproject` or an `.exe`), checks that the name ends in `.cvr` and is a file
+name and not a path, then writes the file and keeps the old one as `.bak`.
+`--dry-run` says what it would do and writes nothing. `--json` prints the same
+report as one document. The report lists every file it added, replaced or kept,
+then the `Maps` folder as the game sees it.
 
-### O1: which file wins, and is `MAP_Base.cvr` in the pool?
+The folder is `<game folder>/Maps`, next to the executable in a packaged build
+and next to `CVR.uproject` in the editor. The game lists it at `BeginPlay`, takes
+every file with the extension `CVR`, and reads one.
+
+## 6. One session, four answers
+
+You need about twenty minutes at the game. The parts are in this order on
+purpose. **The playtest comes first.** If you only have five minutes, do part 1
+and send the answers; parts 2 to 4 can wait for another day.
+
+### Part 1: the playtest (5 minutes)
+
+1. Do section 5 with `MAP_000.cvr`, after you moved `STR_000` to a free cell.
+2. Start the game.
+3. Choose **New Game**. To keep your save, choose **Continue** and go to the
+   castle map instead.
+4. Open the castle map.
+5. Look at the cell where `STR_000` is now. The room is on the new cell and the
+   old cell is empty.
+6. Walk into the room. It loads as it always did.
+
+**Send back:** a screenshot of the castle map, and one line: did the room load?
+
+### Part 2: the seed rule (5 minutes)
+
+1. Keep `MAP_000.cvr` as the only `.cvr` file in `Maps`.
+2. Start the game and choose the mode that asks for a seed text (the randomizer).
+3. Type or note the seed text. Write it down exactly, with its capital letters.
+4. Play until you reach the castle map. Save in a save room, then quit.
+
+**Send back:** the seed text, both save files from the game's save folder, and a
+screenshot of the castle map. That is what settles the rule: the toolkit already
+computes the seed from the layout file name and the room name, and this tells us
+the exact text the game hashes and which file it read.
+
+### Part 3: which file wins, and is `MAP_Base.cvr` in the pool (10 minutes)
+
+Make two probe files that differ in one room's cell:
 
 ```
 cvr layout export "C:/work/backup/MAP_000.cvr" --out "C:/work/A.json"
@@ -83,18 +138,20 @@ cvr layout move   "C:/work/B.json" --room STR_000 --to 0,60 --out "C:/work/B.jso
 cvr layout import "C:/work/B.json" --out "C:/work/PROBE-B.cvr" --force
 ```
 
-Take the originals out of `Maps` and copy in `PROBE-A.cvr` and `PROBE-B.cvr`.
-Start the game and open the map screen. `STR_000` is at `(0, 40)` or `(0, 60)`.
+Then:
 
-- Always the same cell, run after run: the game does not pick at random. It
-  takes the first or the last file of the listing.
-- A different cell across runs: the pick is random, and any file may be used.
+1. Take every `.cvr` file out of `Maps` and put `PROBE-A.cvr` and `PROBE-B.cvr`
+   in.
+2. Start the game and look at the `STR_000` cell on the castle map.
+3. Do it three times. Write down the cell each time.
+4. Put `MAP_Base.cvr` in as well and start the game three more times.
 
-Now add `MAP_Base.cvr` to the folder with both probes and run the game several
-times. An empty map screen, or a run whose rooms are all missing, means
-`MAP_Base.cvr` is in the pool. If no run ever looks like that, it is excluded.
+**Send back:** the cell you saw on each run, and whether a run ever had an empty
+castle map. A cell that never changes means the game takes the first or last file
+of the listing. A cell that changes between runs means the pick is random. An
+empty map means `MAP_Base.cvr` is in the pool.
 
-### O2: a record the game cannot place
+### Part 4: a room the game cannot place (3 minutes)
 
 ```
 cvr layout export "C:/work/backup/MAP_000.cvr" --out "C:/work/U.json"
@@ -102,13 +159,18 @@ cvr layout add    "C:/work/U.json" --area GDN --at 40,40 --out "C:/work/U.json"
 cvr layout import "C:/work/U.json" --out "C:/work/PROBE-UNKNOWN.cvr" --force
 ```
 
-`GDN` is a reserved area code: the grammar accepts it, the game ships no room
-for it. Copy `PROBE-UNKNOWN.cvr` into `Maps` alone and start the game.
+Put `PROBE-UNKNOWN.cvr` in `Maps` alone and start the game.
 
-- The castle map shows its 118 rooms and one room without a level: the game
-  skips a record it cannot place.
-- A crash, or a map with fewer rooms: the game rejects the layout or stops
-  reading at that record.
+**Send back:** did the castle map show its 118 rooms and one room with no level,
+or did the game crash or show fewer rooms?
 
-Write the two results into O1 and O2 in the roadmap. Then the roadmap stops
-guessing and the installer text can say which file a run uses.
+### What to send back, all at once
+
+- The answers above: one line each.
+- A screenshot of the castle map from part 1.
+- Both save files from part 2, and the seed text you used.
+- The list of file names in `Maps` at the end.
+
+Write the result of part 3 and part 4 into O1 and O2 in the
+[roadmap](ROADMAP.md). Then the roadmap stops guessing, and the install text can
+say which file a run will use.

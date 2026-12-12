@@ -30,6 +30,7 @@ cvr layout validate "C:/Games/CVR/Maps/MAP_000.cvr" --game "C:/Games/CVR"
 cvr index build "C:/Games/CVR"
 cvr room actors "C:/Games/CVR" --room DAC_000
 cvr room check "C:/Games/CVR" --room DAC_000
+cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR" --as MAP_000.cvr
 cvr areas
 cvr mcp                     # the same commands, for an agent
 ```
@@ -179,6 +180,35 @@ time       : read 213 ms, write 40 ms
 Why it reads with `UAssetAPI` and writes with the editor is in
 [docs/DECISIONS.md](docs/DECISIONS.md).
 
+## Install a layout into the game
+
+`cvr install` puts a `.cvr` into the game's `Maps` folder and keeps the file that
+was there as `.bak`. It refuses a folder that is not a game, and it refuses a
+name that is a path or does not end in `.cvr`.
+
+```
+cvr install "C:/work/MAP_000.cvr" --game "C:/Games/CVR" --as MAP_000.cvr
+```
+
+```
+game       : C:/Games/CVR
+maps       : C:/Games/CVR/Maps
+file       : MAP_000.cvr
+bytes      : 2040
+sha256     : 8d5edc7a…
+rooms      : 118
+result     : MAP_000.cvr is in the game folder with 118 rooms; the file that was there is kept as MAP_000.cvr.bak.
+replaced   : C:/Games/CVR/Maps/MAP_000.cvr (2040 bytes, sha256 8d5edc7a…)
+kept       : C:/Games/CVR/Maps/MAP_000.cvr.bak (2040 bytes, sha256 6ad693ce…)
+
+the Maps folder now:
+  MAP_000.cvr            2040 bytes
+```
+
+`--dry-run` says what it would do and writes nothing. `--json` prints the report
+as one document. A file with the same bytes is left alone: the report says it is
+already there.
+
 ## The browser UI
 
 `cvr serve` starts a local server with the page built in. The page works on the
@@ -221,6 +251,10 @@ room, so a click selects that room.
 - **Import and storage** – says whether this open read the layout or the saved
   copy, and why, in one line. The copy is used when it is the cheaper side or when
   the layout is 64 KB or more.
+- **Install in the game** – writes the open layout and puts it in the game's
+  `Maps` folder under the name you see in **File name in Maps**. Nothing goes
+  there until you press the button. It lists every file it added, replaced or
+  kept, then the steps to see the change in the game.
 - **Write the layout** – writes the path you name and nothing else. It refuses a
 layout with errors unless you tick the box, and keeps an existing file at that
 path as `.bak`, printing the size and sha256.
@@ -228,8 +262,10 @@ path as `.bak`, printing the size and sha256.
 there, in the footer, and changes nothing. This is why a layout never ends up
 with two rooms on one cell from the page.
 
-The game folder's `Maps` folder is never written by the page. Point the write box
-at a folder outside the game, or name a file there yourself.
+The page writes into the game's `Maps` folder only from **Install in the game**,
+when you press the button and name the file. **Write the layout** still writes
+only the path you type, so point it at a folder outside the game, or name a file
+there yourself.
 
 ### Agents
 

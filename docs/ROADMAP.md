@@ -792,6 +792,35 @@ editor plugin writes, UAssetAPI reads.
 class, delete actor, save room, cook preview. Core exposes these as optional
 capabilities and reports clearly when the plugin is not connected.
 
+**Built, 12 December 2026: the install path and the one-sitting playtest.** This
+is the part that does not need the editor, so the owner's session is as short as
+it can be.
+
+- `Cvr.Core.Install.GameInstall` checks that a folder is a game (`Maps`, and
+  `Content`, `CVR.uproject` or an `.exe`), checks that the name ends in `.cvr`
+  and is a file name and not a path, writes the file beside the target and moves
+  it into place, keeps the old file as `.bak`, reads the result back and compares
+  its sha256. The report lists every file it added, replaced or kept, and the
+  `Maps` folder as the game sees it. A file with the same bytes is left alone.
+- The CLI has `cvr install`, the API has `POST /api/install`, and the page has an
+  **Install in the game** panel. All three call that one installer. The page also
+  shows the steps to see the change in the game and what to send back.
+- `docs/RUNNING.md` section 6 is one sitting at the game: the playtest first,
+  then the seed rule, then O1, then O2, with the exact clicks and the commands
+  that prepare each probe. It says plainly that the playtest comes first and can
+  be sent alone.
+
+**Tests:** 15 core tests (a game folder, three refusals, add, replace with a
+`.bak`, the same bytes changing nothing, another folder outside the game, and
+name rules), three HTTP tests, and one page test that installs a probe and reads
+the steps. Measured on the real folder: `cvr install` reports the added file with
+its size and hash, a second install of the same bytes writes nothing, and a
+folder without `Maps` is refused before anything is written.
+
+**Not built, and it needs the editor:** the `CVRModBridge` module itself, the RPC
+contract and the fake-server tests. `DECISIONS.md` D1 keeps room writes in the
+editor, so that part waits for the owner's editor session.
+
 **Done when** the core can move one existing object in `DAC_000`, save, and the
 game shows the change. **[HUMAN]** runs the editor and playtests.
 
