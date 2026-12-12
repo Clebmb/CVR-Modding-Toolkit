@@ -3,6 +3,8 @@ import { ApiError, api } from "./api";
 import { shortcutFor } from "./keyboard";
 import { MapView } from "./MapView";
 import type {
+  ActorPropertyReport,
+  ActorPropertyRow,
   AppState,
   DiffResult,
   GameFolderInfo,
@@ -56,6 +58,10 @@ export function App() {
   const [actorDz, setActorDz] = useState(200);
   const [roomEdit, setRoomEdit] = useState<RoomEditResult | null>(null);
   const [roomInstalled, setRoomInstalled] = useState<RoomInstallResult | null>(null);
+  // Every property of the picked actor, with the name the game has for it.
+  const [properties, setProperties] = useState<ActorPropertyReport | null>(null);
+  const [propDraft, setPropDraft] = useState<Record<string, string>>({});
+  const [writtenProps, setWrittenProps] = useState<Record<string, string>>({});
   // What the game's randomizer would do with one seed text, and what a save says.
   const [seedText, setSeedText] = useState("MAP_000.CVR");
   const [seedPick, setSeedPick] = useState<SeedPickResult | null>(null);
@@ -521,6 +527,15 @@ export function App() {
     void run(() => api.redo(), "Change put back");
   }
 
+  /** A draft value per property, so a row can be changed before it is written. */
+  function draftOf(report: ActorPropertyReport): Record<string, string> {
+    const draft: Record<string, string> = {};
+    report.rows.forEach((row) => {
+      draft[row.path] = row.value;
+    });
+    return draft;
+  }
+
   function reimport() {
     void run(() => api.reimport(), "The layout was read again and a new import was saved");
   }
@@ -535,6 +550,45 @@ export function App() {
       setNotice({ kind: "ok", text: `${result.actors.length} actors in ${target.name}` });
     } catch (error) {
       setActors(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadProperties(target: Room, actor: string) {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const report = await api.roomProperties(target.name, actor);
+      setProperties(report);
+      setPropDraft(draftOf(report));
+      setWrittenProps({});
+      setNotice({
+        kind: "ok",
+        text: `${report.rows.length} properties on ${actor}: ${report.editable} can be changed, ${report.readOnly} are read only`,
+      });
+    } catch (error) {
+      setProperties(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setProperty(target: Room, row: ActorPropertyRow) {
+    if (!actorName) return;
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.roomProperty(target.name, actorName, row.owner, row.name, row.part, propDraft[row.path] ?? row.value);
+      setRoomEdit(result);
+      setWrittenProps({ ...writtenProps, [row.path]: propDraft[row.path] ?? row.value });
+      setNotice({ kind: "ok", text: `${result.change}. The copy holds it; install the copy to put it in the game` });
+    } catch (error) {
       setNotice({ kind: "error", text: describe(error) });
     } finally {
       setBusy(false);
@@ -1035,6 +1089,8 @@ export function App() {
                     value={actorName}
                     onChange={(event) => {
                       setActorName(event.target.value);
+                      setProperties(null);
+                      setWrittenProps({});
                       const picked = actors.actors.find((actor) => actor.name === event.target.value);
                       if (picked) setActorPlace({ x: Math.round(picked.x), y: Math.round(picked.y), z: Math.round(picked.z) });
                     }}
@@ -1046,6 +1102,63 @@ export function App() {
                       </option>
                     ))}
                   </select>
+                </div>
+              )}
+
+              {actors && actorName && (
+                <div className="field-row">
+                  <button className="btn btn--sm" onClick={() => room && void loadProperties(room, actorName)} disabled={busy}>
+                    Properties
+                  </button>
+                  {properties && (
+                    <span className="mono">
+                      {properties.rows.length} rows · {properties.editable} editable · {properties.milliseconds} ms
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {properties && room && (
+                <div className="props" data-props={properties.rows.length} data-actor={properties.actor}>
+                  {["actor", "root"].map((owner) => {
+                    const rows = properties.rows.filter((row) => row.owner === owner);
+                    if (rows.length === 0) return null;
+
+                    return (
+                      <div className="props__group" key={owner}>
+                        <div className="props__title">{owner === "actor" ? "The actor" : "Its root part"}</div>
+                        {rows.map((row) => (
+                          <div className={row.editable ? "prop" : "prop prop--read"} key={row.path} data-prop={row.path}>
+                            <span className="prop__label">{row.label}</span>
+                            <span className="prop__name mono" title={row.kind}>
+                              {row.name}
+                              {row.part ? `.${row.part}` : ""}
+                            </span>
+                            {row.editable ? (
+                              <input
+                                className="prop__value"
+                                value={propDraft[row.path] ?? row.value}
+                                onChange={(event) => setPropDraft({ ...propDraft, [row.path]: event.target.value })}
+                              />
+                            ) : (
+                              <span className="prop__value prop__value--read">{row.value || row.kind}</span>
+                            )}
+                            {row.editable && (
+                              <button className="btn btn--sm" onClick={() => void setProperty(room, row)} disabled={busy}>
+                                Set
+                              </button>
+                            )}
+                            {writtenProps[row.path] !== undefined && <span className="prop__written">in the copy</span>}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+
+                  <div className="hint">
+                    Read from the room map, with the name the game has and a plain label beside it. A value marked read only is shown and not
+                    written. Set writes a copy in the toolkit's edits folder; the install button puts that copy in the game.
+                  </div>
                 </div>
               )}
 

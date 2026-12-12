@@ -999,3 +999,94 @@ input[type="number"] {
     --right-w: 320px;
   }
 }
+
+/* Actor properties: the plain label, the name the game has, and the value. */
+.props {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-3);
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.props__group {
+  display: grid;
+  gap: 4px;
+}
+
+.props__title {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  padding-bottom: 2px;
+}
+
+.prop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px var(--space-2);
+  padding: var(--space-2) var(--space-2) 6px;
+  border-radius: var(--radius-sm);
+  background: var(--ink-3);
+}
+
+.prop:hover {
+  background: var(--ink-4);
+}
+
+.prop__label {
+  grid-area: 1 / 1;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prop__name {
+  grid-area: 1 / 2;
+  color: var(--text-faint);
+  font-size: 11px;
+  text-align: right;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prop__value {
+  grid-area: 2 / 1;
+  min-width: 0;
+  padding: 4px 8px;
+  color: var(--text);
+  background: var(--ink-0);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.prop__value--read {
+  grid-area: 2 / 1 / 3 / 3;
+  color: var(--text-dim);
+  background: transparent;
+  border-style: dashed;
+}
+
+.prop .btn {
+  grid-area: 2 / 2;
+}
+
+.prop--read .prop__label {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.prop__written {
+  grid-area: 3 / 2;
+  color: var(--green);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: right;
+}

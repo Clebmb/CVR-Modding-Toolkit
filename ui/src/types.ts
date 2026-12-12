@@ -81,6 +81,28 @@ export type RoomEditResult = {
   checks: { actorsMatch: boolean; othersUnchanged: boolean; parses: boolean };
 };
 
+export type ActorPropertyRow = {
+  owner: string;
+  name: string;
+  part: string;
+  path: string;
+  label: string;
+  kind: string;
+  value: string;
+  editable: boolean;
+};
+
+export type ActorPropertyReport = {
+  room: string;
+  path: string;
+  actor: string;
+  class: string;
+  rows: ActorPropertyRow[];
+  editable: number;
+  readOnly: number;
+  milliseconds: number;
+};
+
 export type RoomInstallResult = {
   room: string;
   source: string;

@@ -1,4 +1,5 @@
 import type {
+  ActorPropertyReport,
   AppState,
   DiffResult,
   GamesResult,
@@ -80,6 +81,9 @@ export const api = {
   seedSave: (text: string, save: string) => call<SeedSaveResult>("/api/seed/save", { text, save }),
   seedOpen: (text: string) => call<{ pick: SeedPickResult; state: AppState }>("/api/seed/open", { text }),
   roomCheck: (room: string) => call<RoomCheckResult>("/api/room/check", { room }),
+  roomProperties: (room: string, actor: string) => call<ActorPropertyReport>("/api/room/properties", { room, actor }),
+  roomProperty: (room: string, actor: string, owner: string, name: string, part: string, value: string) =>
+    call<RoomEditResult>("/api/room/property", { room, actor, owner, name, part, value }),
   install: (name: string, force: boolean) => call<InstallResult>("/api/install", { name, force }),
   games: () => call<GamesResult>("/api/games"),
   mods: () => call<ModsResult>("/api/mods"),

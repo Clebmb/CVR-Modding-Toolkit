@@ -160,13 +160,73 @@ public static class RoomEditor
     public static RoomEditResult Delete(string room, string path, string actor, string output) =>
         Apply(room, path, output, "delete", actor, asset => DeleteActor(asset, actor));
 
+    /// <summary>
+    /// Set one property of one actor in a copy of the package. The copy is read back
+    /// and must hold the value that was asked for; anything else writes nothing.
+    /// </summary>
+    public static RoomEditResult SetProperty(
+        string room,
+        string path,
+        string actor,
+        string owner,
+        string name,
+        string part,
+        string value,
+        string output)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        string expected = string.Empty;
+        string where = string.IsNullOrEmpty(part) ? name : $"{name}.{part}";
+
+        return Apply(
+            room,
+            path,
+            output,
+            "set",
+            actor,
+            asset =>
+            {
+                NormalExport export = Actor(asset, actor);
+                PropertyData property = ActorProperties.Find(asset, export, owner, name)
+                    ?? throw new RoomEditException($"{actor} has no property named '{name}' in its {owner}, so nothing was written");
+
+                if (!ActorProperties.CanWrite(property, part))
+                {
+                    throw new RoomEditException($"{where} is not a value this build writes, so nothing was written");
+                }
+
+                expected = ActorProperties.Set(asset, property, part, value);
+
+                return $"{actor}: {where} set to {expected}";
+            },
+            written =>
+            {
+                NormalExport export = Actor(written, actor);
+                PropertyData? property = ActorProperties.Find(written, export, owner, name);
+
+                if (property is null) return $"{name} is not in the written copy";
+
+                string now = ActorProperties.Format(property, part);
+
+                return string.Equals(now, expected, StringComparison.Ordinal)
+                    ? null
+                    : $"{where} read back as '{now}' instead of '{expected}'";
+            });
+    }
+
+    /// <summary>The export of one actor by name, for a reader that needs its properties.</summary>
+    internal static NormalExport ActorExport(UAsset asset, string actor) => Actor(asset, actor);
+
     private static RoomEditResult Apply(
         string room,
         string path,
         string output,
         string kind,
         string actor,
-        Func<UAsset, string?> edit)
+        Func<UAsset, string?> edit,
+        Func<UAsset, string?>? verify = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentException.ThrowIfNullOrWhiteSpace(output);
@@ -209,6 +269,13 @@ public static class RoomEditor
             {
                 throw new RoomEditException(
                     $"the written copy did not read back as asked ({added} added, {removed} removed, {changed} changed), so nothing was written");
+            }
+
+            string? problem = verify?.Invoke(written);
+
+            if (problem is not null)
+            {
+                throw new RoomEditException($"{problem}, so nothing was written");
             }
 
             byte[] original = File.ReadAllBytes(source);

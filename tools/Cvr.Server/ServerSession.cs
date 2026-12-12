@@ -1009,6 +1009,40 @@ public sealed partial class ServerSession
     }
 
     /// <summary>
+    /// Every property of one actor, with the name the game has for it and a plain
+    /// label beside it. A value this build may write is marked editable.
+    /// </summary>
+    public object RoomProperties(string room, string actor)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(room);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actor);
+
+        string path = RoomPackage.PathOf(GameFolder ?? throw new SessionException("no_game", "connect a game folder first."), room);
+
+        try
+        {
+            return ActorProperties.Read(room, path, actor);
+        }
+        catch (FileNotFoundException error)
+        {
+            throw new SessionException("room_package_missing", error.Message, 404);
+        }
+        catch (RoomEditException error)
+        {
+            throw new SessionException("bad_actor", error.Message);
+        }
+        catch (ArgumentException error)
+        {
+            throw new SessionException("bad_room_name", error.Message);
+        }
+    }
+
+    /// <summary>Set one property of one actor in a copy of the room package.</summary>
+    public object RoomProperty(string room, string actor, string owner, string name, string? part, string value, string? output) =>
+        RoomEdit(room, actor, output, "set", (path, target) =>
+            RoomEditor.SetProperty(room, path, actor, owner, name, part ?? string.Empty, value, target));
+
+    /// <summary>
     /// Move one actor inside a copy of the room package, and turn it when a rotation
     /// is given. The game's own package is not touched.
     /// </summary>

@@ -468,6 +468,8 @@ internal static class Program
         return args[0] switch
         {
             "actors" => RoomActorsCommand(args[1..]),
+            "props" => RoomPropsCommand(args[1..]),
+            "set" => RoomSetCommand(args[1..]),
             "check" => RoomCheckCommand(args[1..]),
             "art" => RoomArtCommand(args[1..]),
             "move" => RoomEditCommand(args[1..], "move"),
@@ -476,6 +478,179 @@ internal static class Program
             "install" => RoomInstallCommand(args[1..]),
             _ => Unknown($"room {args[0]}"),
         };
+    }
+
+    /// <summary>
+    /// List every property of one actor with the game's name and a plain label, so a
+    /// person can see what the package really holds before a value is changed.
+    /// </summary>
+    private static int RoomPropsCommand(string[] args)
+    {
+        string? game = null;
+        string? room = null;
+        string? actorName = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--actor":
+                    if (!TryValue(args, ref index, "--actor", out actorName)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown room props option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(room) || string.IsNullOrWhiteSpace(actorName))
+        {
+            Console.Error.WriteLine($"{ToolName}: room props needs --game <folder>, --room <name> and --actor <name>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            ActorPropertyReport report = ActorProperties.Read(room!, RoomPackage.PathOf(game!, room!), actorName!);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"room       : {report.Room}");
+            Console.WriteLine($"actor      : {report.Actor} ({report.Class})");
+            Console.WriteLine($"properties : {report.Rows.Count} ({report.Editable} editable, {report.ReadOnly} read only)");
+            Console.WriteLine($"time       : {report.Milliseconds} ms");
+
+            string owner = string.Empty;
+
+            foreach (ActorPropertyRow row in report.Rows)
+            {
+                if (row.Owner != owner)
+                {
+                    owner = row.Owner;
+                    Console.WriteLine();
+                    Console.WriteLine(owner == "actor" ? "the actor" : "its root part");
+                }
+
+                Console.WriteLine($"  {row.Path,-42} {row.Label,-22} {row.Kind,-7} {row.Value}{(row.Editable ? string.Empty : "  (read only)")}");
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (error is RoomEditException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>Set one property of one actor in a copy of the room package.</summary>
+    private static int RoomSetCommand(string[] args)
+    {
+        string? game = null;
+        string? room = null;
+        string? actorName = null;
+        string? owner = null;
+        string? name = null;
+        string? part = null;
+        string? value = null;
+        string? output = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--actor":
+                    if (!TryValue(args, ref index, "--actor", out actorName)) return Usage(2);
+                    break;
+                case "--owner":
+                    if (!TryValue(args, ref index, "--owner", out owner)) return Usage(2);
+                    break;
+                case "--name":
+                    if (!TryValue(args, ref index, "--name", out name)) return Usage(2);
+                    break;
+                case "--part":
+                    if (!TryValue(args, ref index, "--part", out part)) return Usage(2);
+                    break;
+                case "--value":
+                    if (!TryValue(args, ref index, "--value", out value)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown room set option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(room) || string.IsNullOrWhiteSpace(actorName)
+            || string.IsNullOrWhiteSpace(name) || value is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: room set needs --game, --room, --actor, --name and --value.");
+            return Usage(2);
+        }
+
+        if (string.IsNullOrWhiteSpace(output))
+        {
+            Console.Error.WriteLine($"{ToolName}: room set needs --out <file.umap>. Nothing is written without --out.");
+            return Usage(2);
+        }
+
+        try
+        {
+            RoomEditResult result = RoomEditor.SetProperty(
+                room!,
+                RoomPackage.PathOf(game!, room!),
+                actorName!,
+                string.IsNullOrWhiteSpace(owner) ? "actor" : owner!,
+                name!,
+                part ?? string.Empty,
+                value,
+                output!);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"room       : {result.Room}");
+            Console.WriteLine($"change     : {result.Summary}");
+            Console.WriteLine($"output     : {result.Output}");
+            Console.WriteLine($"bytes      : {result.BytesBefore} -> {result.BytesAfter}");
+            Console.WriteLine($"checks     : actors match {result.ActorsMatch}, others unchanged {result.OthersUnchanged}, parses {result.Parses}");
+
+            return 0;
+        }
+        catch (Exception error) when (error is RoomEditException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
     }
 
     /// <summary>
@@ -3069,6 +3244,8 @@ internal static class Program
               {{ToolName}} layout validate <file.cvr|project.json> [--game <folder>] [--json]
               {{ToolName}} index build <game-folder> [--json] [--refresh]
               {{ToolName}} room actors --game <folder> --room <name> [--json]
+              {{ToolName}} room props --game <folder> --room <name> --actor <name> [--json]
+              {{ToolName}} room set --game <folder> --room <name> --actor <name> --name <property> [--owner actor|root] [--part X] --value <v> --out <file.umap>
               {{ToolName}} room check --game <folder> --room <name> [--out <file>] [--json]
               {{ToolName}} room art --game <folder> --room <name> [--out <folder>] [--json]
               {{ToolName}} room move --game <folder> --room <name> --actor <name> --to <x>,<y>,<z> [--rotate <pitch>,<yaw>,<roll>] --out <file.umap>
@@ -3105,6 +3282,8 @@ internal static class Program
               layout validate  report what is wrong with a layout, without changing it
               index build    read the game folder and list its room packages, from the cache when it still matches
               room actors    list every actor in one room map, with its class and place
+              room props     list every property of one actor, with the game's name and a plain label
+              room set       set one property of one actor, in a copy of the package
               room check     write a room map out again and say whether every byte survived
               room art       list the art layers of a room, and write their images out
               room move      move an actor to a place, and turn it, into a copy of the package

@@ -142,6 +142,12 @@ public static class CvrServer
         app.MapPost("/api/room/check", (HttpContext context, RoomRequest body, ServerSession s) =>
             Handle(context, () => s.RoomCheck(body.Room ?? string.Empty)));
 
+        app.MapPost("/api/room/properties", (HttpContext context, RoomActorRequest body, ServerSession s) =>
+            Handle(context, () => s.RoomProperties(body.Room ?? string.Empty, body.Actor ?? string.Empty)));
+
+        app.MapPost("/api/room/property", (HttpContext context, RoomPropertyRequest body, ServerSession s) =>
+            Handle(context, () => s.RoomProperty(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.Owner ?? "actor", body.Name ?? string.Empty, body.Part, body.Value ?? string.Empty, body.Output)));
+
         app.MapPost("/api/room/move", (HttpContext context, RoomMoveRequest body, ServerSession s) =>
             Handle(context, () => s.RoomMove(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.X, body.Y, body.Z, body.Pitch, body.Yaw, body.Roll, body.Output)));
 
@@ -349,6 +355,8 @@ public static class CvrServer
             ["/api/room/art"] = Post("Actors and art layers for the rooms the page draws, from a cache.", "rooms"),
             ["/api/room/actors"] = Post("List every actor in one room map, with its class and place.", "room"),
             ["/api/room/check"] = Post("Write a room map out again and say whether every byte survived.", "room"),
+            ["/api/room/properties"] = Post("Every property of one actor, with the game's name and a plain label.", "room", "actor"),
+            ["/api/room/property"] = Post("Set one property of one actor in a copy of the room package, and read it back.", "room", "actor", "owner", "name", "part", "value", "output"),
             ["/api/room/move"] = Post("Move an actor in a copy of the room package, and turn it when a rotation is given.", "room", "actor", "x", "y", "z", "pitch", "yaw", "roll", "output"),
             ["/api/room/duplicate"] = Post("Copy an actor and its parts into a copy of the room package.", "room", "actor", "dx", "dy", "dz", "output"),
             ["/api/room/delete"] = Post("Delete an actor from a copy of the room package.", "room", "actor", "output"),
@@ -415,6 +423,8 @@ public static class CvrServer
     public sealed record RoomDuplicateRequest(string? Room, string? Actor, double Dx, double Dy, double Dz, string? Output = null);
 
     public sealed record RoomInstallRequest(string? Room, string? Path);
+
+    public sealed record RoomPropertyRequest(string? Room, string? Actor, string? Owner, string? Name, string? Part, string? Value, string? Output);
 
     public sealed record SeedRequest(string? Text);
 

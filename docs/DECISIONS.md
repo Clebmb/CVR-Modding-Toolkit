@@ -187,3 +187,34 @@ the same way, so it does not help either.
 cooked with (2.9.12), from an installed Unreal Engine 5.4 build or from a shipped
 Unreal game that ships it. `TileMapArt` and `SpriteArt` already call the PNG path
 and the compose path; only the decoder is missing.
+
+## D4 — Room properties are edited on the source project, not the shipped build (phase 22)
+
+**Found, 12 December 2026:** the shipped build at `C:\Games\CVR\CVR` holds
+`Content\Paks` and nothing else; its room maps are inside `CVR-Windows.ucas`. The
+loose `.umap` files are in the source project, `C:\Users\User\Documents\CVR`, and
+those are the files the toolkit reads and writes. So a property edit is proved
+against the source project.
+
+**Chosen:** read and write the properties of a loose room package, on a copy, with
+the same copy-and-read-back rule as an actor move. Show every property the package
+holds, with the game's own name and a plain label. Mark a value this build
+understands as writable; list anything else and say it is read only.
+
+**Measured:** `DAC_000` has 16 actors. `BP_ItemChest_C_1` holds 23 properties, 11 of
+them writable; `BP_EnemyPlaceholder_C_6` holds 15, 9 writable. Setting
+`DefaultWeight` from 2 to 3 wrote a 68,461-byte copy, unchanged in size, with all
+16 actors in place and the new value read back. Setting the chest's `EventFlag`
+from `DAC_000_Item_0` to `DAC_000_Item_7` made the file 23 bytes longer and moved
+19,334 bytes in total, because a longer name changes the package name table; the
+read-back found the new name and the same actors.
+
+**Unproven:** that the engine loads a package this toolkit wrote. The read-back
+proves the bytes parse, not that Unreal accepts them, and no editor is installed
+here. A shipped build would also need the package cooked, so installing a loose
+`.umap` into `Content\Paks` is not offered: the install step copies a package into
+`Content\Level`, which the shipped build does not read.
+
+**What would settle it:** one launch of the game with an edited room package in a
+development build, or an owner who wants the editor plugin route for the shipped
+build. **[HUMAN]**

@@ -1189,7 +1189,7 @@ the event names.
 **Not wired:** the game never calls the host. A hook is proven in the toolkit, not
 in a run. `docs/LOADER.md` says what the game would add.
 
-## Phase 22 — Property editors for any placed thing [HUMAN]
+## Phase 22 — Property editors for any placed thing [BUILT]
 
 Pick an actor in a room and edit its real properties: enemy type, health, drops,
 chest contents, flags. Each property is shown with the name the game has, and a
@@ -1198,11 +1198,36 @@ through the copy-and-verify path that `RoomEditor` already uses for a move.
 
 **Done when** a property of one actor in `DAC_000` is changed in the page, the
 copy is written, read back, and the new value is there while every other actor is
-unchanged. Evidence target: 16 actors in `DAC_000`, every property of one listed,
-one change read back.
+unchanged.
 
-**Tests:** property listing for a fixture package; a refused value; a write that
-reads back; a second write that keeps the first.
+**Evidence, measured 12 December 2026 on the source project:**
+
+| Actor | Properties | Writable | Read only |
+| --- | --- | --- | --- |
+| `BP_ItemChest_C_1` | 23 | 11 | 12 |
+| `BP_EnemyPlaceholder_C_6` | 15 | 9 | 6 |
+
+The chest shows `EventFlag` (`DAC_000_Item_0`) as "Chest event flag", `IsFacingLeft`
+as "Facing left" and `MimicChance` as "Chance it is a mimic" but read only. The
+enemy placeholder shows `DefaultSpawn` (`Skeleton`) and `DefaultWeight` (`2`),
+which is how an enemy placeholder becomes a real enemy. A set of `DefaultWeight`
+from 2 to 3 wrote a 68,461-byte copy that read back as 3, with all 16 actors in
+their places. `POST /api/room/properties` and `POST /api/room/property` answer the
+page for the same two reads, and a set of the chest flag over HTTP read back as
+`DAC_000_Item_7`.
+
+**One limit the read exposed:** the shipped build at `C:\Games\CVR\CVR` holds only
+`Content\Paks`; its room maps are inside `CVR-Windows.ucas`. The loose `.umap`
+files are in the source project `C:\Users\User\Documents\CVR`, so that is where a
+property is proved. See D4 in [DECISIONS.md](DECISIONS.md).
+
+**Tests:** 8 in `Cvr.Core.Tests/ActorPropertyTests.cs`: two label tests, a package
+that is not there, an actor that is not there, the chest's own properties, a value
+written to a copy and read back, a value a property cannot hold, and a property
+this build only reads.
+
+**[HUMAN]** the look of the panel: the page builds and the route answers, but
+nobody has clicked it yet.
 
 ## Phase 23 — Drops
 

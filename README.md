@@ -232,6 +232,23 @@ cvr room actors "C:/Games/CVR/CVR" --room DAC_000
 cvr room check "C:/Games/CVR/CVR" --room DAC_000
 ```
 
+`room props` lists every property of one actor with the name the game has and a
+plain label beside it, and `room set` writes one value into a copy and reads it
+back. A chest's `EventFlag` shows as "Chest event flag"; an enemy placeholder's
+`DefaultSpawn` and `DefaultWeight` are how it becomes a real enemy. A value this
+build does not understand is listed and marked read only, so nothing is written
+blind.
+
+```
+cvr room props --game "C:/Users/User/Documents/CVR" --room DAC_000 --actor BP_ItemChest_C_1
+cvr room set   --game "C:/Users/User/Documents/CVR" --room DAC_000 --actor BP_EnemyPlaceholder_C_6 \
+               --name DefaultWeight --value 3 --out "C:/work/DAC_000.umap"
+```
+
+The loose room packages are in the **source project**; the shipped build keeps its
+maps inside `Content\Paks`, so read and write a room there. `DAC_000` has 16
+actors; the chest holds 23 properties and 11 of them can be changed.
+
 `room actors` lists every object in the package that has a root component, with
 its class, its name and its place. `room check` writes a copy to the temp folder,
 compares it byte for byte with the package and reads the copy again, so it says
@@ -423,7 +440,11 @@ room, so a click selects that room.
   took and how much it holds.
 - **Room package** – for the selected room, **List actors** shows every actor
   with its class and place, and **Check write** says whether a written copy is the
-  same bytes. It only ever writes a copy in the temp folder, never the room.
+  same bytes. Pick an actor and press **Properties** to see every property it
+  holds: the game's name, a plain label beside it, the value, and a **Set** button
+  on the ones this build can write. A set writes a copy in the toolkit's edits
+  folder and marks the row "in the copy"; **Install** puts that copy in the game
+  folder. It only ever writes a copy, never the room.
 - **Import and storage** – says whether this open read the layout or the saved
   copy, and why, in one line. The copy is used when it is the cheaper side or when
   the layout is 64 KB or more.
@@ -624,7 +645,7 @@ contains a hex colour.
 
 ```
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 300 tests: core, the API and MCP
+dotnet test tools/Cvr.sln          # 308 tests: core, the API and MCP
 
 cd ui
 npm install
@@ -633,7 +654,7 @@ npm test                          # 23 unit tests: map maths and shortcuts
 npm run test:e2e                  # 7 page tests in Edge, on a test game folder
 ```
 
-The 300 are 234 in `Cvr.Core.Tests`, 55 HTTP contract tests in `Cvr.Server.Tests`
+The 308 are 242 in `Cvr.Core.Tests`, 55 HTTP contract tests in `Cvr.Server.Tests`
 and 11 MCP harness tests in `Cvr.Mcp.Tests`. The HTTP tests cover the import stamp
 and the workspace that brings a session back after a restart. The MCP ones start a real client
 over HTTP and over stdio, call every tool, read the resources and run a ten-step
