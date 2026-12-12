@@ -1,0 +1,31 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "CVR Modding",
+	"Description": "Reads a CVR layout, opens a room in the editor, moves an actor, saves a package and mounts a mod folder. The rules live in the cvr toolkit; this plugin asks it and does the editor work.",
+	"Category": "CVR",
+	"CreatedBy": "Cvr Modding Toolkit",
+	"CreatedByURL": "https://github.com/Clebmb/CVR-Modding-Toolkit",
+	"DocsURL": "https://github.com/Clebmb/CVR-Modding-Toolkit/blob/main/docs/PLUGIN.md",
+	"MarketplaceURL": "",
+	"SupportURL": "https://github.com/Clebmb/CVR-Modding-Toolkit/issues",
+	"CanContainContent": false,
+	"IsBetaVersion": true,
+	"IsExperimentalVersion": true,
+	"Installed": false,
+	"EngineVersion": "5.4.0",
+	"Modules": [
+		{
+			"Name": "CvrModding",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "EditorScriptingUtilities",
+			"Enabled": true
+		}
+	]
+}

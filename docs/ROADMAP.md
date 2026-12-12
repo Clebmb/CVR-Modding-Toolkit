@@ -873,6 +873,21 @@ the rooms on screen, because no image was decoded.
 **Done when** a room's background, foreground and objects draw on the map. Blocked
 on one image this build can read: see D3 in [DECISIONS.md](DECISIONS.md).
 
+**Plugin source, 12 December 2026: written, not compiled.** `Plugins/CvrModding/`
+holds the `.uplugin` (engine 5.4, one Editor module), the `.Build.cs`, the module,
+the toolkit bridge, the Blueprint library and the Slate panel. It answers layouts,
+rooms and package paths by running `cvr editor layouts|rooms|room-path`, so the
+room-to-package rule lives once. Everything else is editor work: `OpenEditorForAsset`,
+`TActorIterator`, `FScopedTransaction`, `SavePackages` with a hash before and after,
+`RegisterMountPoint`. There is no Unreal Engine on this machine, so it has never
+been built. `docs/PLUGIN.md` says what to run and what to look for; `docs/LOADER.md`
+holds the one decision the game still needs.
+
+**Tests:** 7 for the bridge answers (layouts, rooms, the shared `Transition.umap`,
+the refusals, a layout outside `Maps`), 8 for the plugin files (descriptor, file
+list, build rules, the function names, the toolkit verbs, no copy of a path rule,
+the docs) and one that runs the real CLI and reads its JSON.
+
 ### Phase 14 — UI: room interior editing
 
 Place and edit existing actor kinds on a room canvas: doors, candles, platforms,
