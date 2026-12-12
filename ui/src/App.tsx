@@ -194,6 +194,13 @@ export function App() {
     [roomArt],
   );
 
+  // A click on the map becomes a place only when a room's world size is known, and
+  // that size comes with the room art. No art, no click: the buttons say why.
+  const clickPlace = useMemo(
+    () => Object.values(artByRoom).some((item) => item.layers.some((layer) => layer.worldWidth > 0)),
+    [artByRoom],
+  );
+
   // The selection and the write path belong to the person, so they outlive a reload.
   useEffect(() => {
     writeMemory({ selected, writePath });
@@ -651,7 +658,7 @@ export function App() {
     if (!point) {
       setNotice({
         kind: "error",
-        text: `The size of ${target.name} is not known, so a click there cannot be a place. Turn Room art on once for that room.`,
+        text: `The size of ${target.name} is not known, so a click there cannot be a place. A room's size comes with its room art, and art decode waits for oo2core_win64.dll 2.9.12. Use Copy actor below: it writes a copy at a place you type.`,
       });
       return;
     }
@@ -994,7 +1001,10 @@ export function App() {
             aria-selected={tab === id}
             className={`tab${tab === id ? " is-active" : ""}`}
             data-tab={id}
-            onClick={() => setTab(id)}
+            onClick={() => {
+              setTab(id);
+              setNotice(null);
+            }}
           >
             <span className="tab__title">{title}</span>
             <span className="tab__note">{note}</span>
@@ -1275,13 +1285,17 @@ export function App() {
               {actors && actorName && (
                 <div className="field-row">
                   <label>click the map to</label>
+                  <span className="mono" title="A click needs the size that comes with room art">
+                    {clickPlace ? "a click is ready" : "a click waits for art"}
+                  </span>
                   <button
                     className={placeMode ? "btn btn--primary btn--sm" : "btn btn--sm"}
+                    title={clickPlace ? "Arm the click: pick a room on the map" : "A click needs the room's size, and the size comes with room art"}
                     onClick={() => {
                       setPlaceMode(!placeMode);
                       setMoveMode(false);
                     }}
-                    disabled={busy}
+                    disabled={busy || !clickPlace}
                   >
                     Place a copy
                   </button>
@@ -1295,6 +1309,14 @@ export function App() {
                   >
                     Move the picked one
                   </button>
+                </div>
+              )}
+
+              {actors && actorName && !clickPlace && (
+                <div className="hint">
+                  A click needs the room's size, and the size comes with room art. Art decode waits for <code>oo2core_win64.dll</code>{" "}
+                  2.9.12, so the two click buttons stay off. <strong>Copy actor</strong> below writes a copy at a place you type, and that works
+                  today.
                 </div>
               )}
 
@@ -1408,7 +1430,7 @@ export function App() {
               )}
 
               {actors && (
-                <div className="note" data-actors={String(actors.actors.length)}>
+                <div className="note note--actors" data-actors={String(actors.actors.length)}>
                   <div>
                     {actors.actors.length} actors in {actors.bytes} bytes, read in {actors.milliseconds} ms
                   </div>
@@ -1417,9 +1439,10 @@ export function App() {
                   </div>
                   <div className="mono" style={{ whiteSpace: "pre-wrap" }}>
                     {actors.actors
-                      .slice(0, 12)
+                      .slice(0, 6)
                       .map((actor) => `${actor.class} ${actor.name} at (${Math.round(actor.x)}, ${Math.round(actor.y)}, ${Math.round(actor.z)})`)
                       .join("\n")}
+                    {actors.actors.length > 6 ? `\n… ${actors.actors.length - 6} more in the list above` : ""}
                   </div>
                 </div>
               )}

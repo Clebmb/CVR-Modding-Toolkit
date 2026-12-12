@@ -124,8 +124,13 @@ export function ContentPage({ shelf, onNotice }: Props) {
         )}
       </header>
 
+      <div className="content-page__tools">
       <div className="content-page__add">
+        <label className="content-page__add-label" htmlFor={`add-${shelf}`}>
+          Add from a file or a folder
+        </label>
         <input
+          id={`add-${shelf}`}
           type="text"
           value={source}
           spellCheck={false}
@@ -142,17 +147,25 @@ export function ContentPage({ shelf, onNotice }: Props) {
       </div>
 
       {listing && <div className="content-page__root mono">{listing.root}</div>}
+      </div>
 
-      {error && <div className="note note--bad" data-shelf-error="true">{error}</div>}
+      {error && <div className="note note--error" data-shelf-error="true">{error}</div>}
 
       {listing && listing.items.length === 0 && (
-        <div className="note" data-shelf-empty="true">
-          Nothing here yet. Paste a path above and press {words.add.toLowerCase()}.
+        <div className="shelf-empty" data-shelf-empty="true">
+          <div className="shelf-empty__card">
+            <span className="shelf-empty__mark">{shelf === "textures" ? "◐" : shelf === "scripts" ? "ᛝ" : "▦"}</span>
+            <strong>Nothing here yet</strong>
+            <p>
+              Paste a path above and press <em>{words.add.toLowerCase()}</em>. A file or a folder works; nothing is copied into
+              the game folder.
+            </p>
+          </div>
         </div>
       )}
 
       {listing && listing.items.length > 0 && (
-        <div className="shelf">
+        <div className="shelf shelf--cards">
           {listing.items.map((item) => (
             <div className="shelf-row" key={item.name} data-shelf-row={item.name}>
               <div className="shelf-row__head">

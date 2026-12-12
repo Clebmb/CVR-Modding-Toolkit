@@ -91,13 +91,15 @@ export function ChangesPage({ onNotice, onChanged }: Props) {
 
       {changes && (
         <>
-          <div className="mono content-page__root">against {changes.against}</div>
-          <div className="chip" data-changes-count={changes.total}>
-            <strong>{changes.total}</strong> change{changes.total === 1 ? "" : "s"}
-            <span>· {changes.added} added</span>
-            <span>· {changes.removed} removed</span>
-            <span>· {changes.moved} moved</span>
-            <span>· {changes.changed} changed</span>
+          <div className="content-page__chips">
+            <div className="chip" data-changes-count={changes.total}>
+              <strong>{changes.total}</strong> change{changes.total === 1 ? "" : "s"}
+              <span>· {changes.added} added</span>
+              <span>· {changes.removed} removed</span>
+              <span>· {changes.moved} moved</span>
+              <span>· {changes.changed} changed</span>
+            </div>
+            <span className="mono content-page__root">against {changes.against}</span>
           </div>
         </>
       )}

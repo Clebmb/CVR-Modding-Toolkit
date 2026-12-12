@@ -360,6 +360,13 @@ reads with no change of its own. A path outside `Maps/`, a path with `..`, and a
 file that is not a layout are refused, and the reason is printed. Rooms, sprites,
 items, audio and text wait for the loader (phase 17 in the roadmap).
 
+## Pictures of the page
+
+ holds ten headless screenshots: the tab bar, the three shelves, the
+property panel, the drop table, a placed copy, the changes view, the seeds view
+and the mods list with its undo.  (in ) takes them again with
+Playwright's own Chromium and the source project, so no game folder is written to.
+
 ## Your own tabs
 
 The page keeps one tab for the map editor and adds three for your own content:

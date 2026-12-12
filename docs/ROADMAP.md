@@ -1466,3 +1466,41 @@ no page draws a placeholder for it. See D3, D3a and D3b in
 
 ---
 
+
+## Seen, 12 December 2026
+
+Nine phases were built before anyone saw the page. Then a headless run took ten
+pictures with Playwright's own Chromium, on the source project, and I looked at
+each one. `npm run shots` takes them again; they are in `docs/shots/`.
+
+| Shot | What it shows |
+| --- | --- |
+| `01-tabs-and-map.png` | the tab bar over the map editor |
+| `02-packs.png` | the Packs shelf with one pack |
+| `03-textures.png` | the Textures shelf with a 192 × 192 png |
+| `04-scripts.png` | the Scripts shelf with one `.cs` |
+| `05-properties-chest.png` | 23 properties of a chest, 11 writable |
+| `06-drops.png` | the enemy drop table, 13 rows |
+| `07-placement.png` | a copy placed by number: 68,461 → 71,257 bytes |
+| `08-changes.png` | the save flag beside the file, and **Put DAC_000 back** |
+| `09-seeds.png` | a picked seed, and the pool order said to be unproven |
+| `10-mods-undo.png` | one mod installed, with **Undo** beside **Remove** |
+
+**What the pictures showed, and what changed:**
+
+- **The shelves were empty.** The server read `<state>/packs` while the command
+  line and the docs wrote `<state>/content/packs`. One root now: the shelves are
+  under `<state>/content`.
+- **A kept seed lost its text.** The list was read without the camelCase rule, so
+  every kept seed came back empty. Fixed, with a test that reads a seed back.
+- **The shelves looked like a form in the corner.** Now one centred column on the
+  same ink as the map panels, a card per item, and an empty shelf that says what
+  the shelf is for instead of a grey line.
+- **A property name ran past the panel edge.** It ends in an ellipsis now.
+- **The actor list was a dump.** It is four lines with its own scroll and "… N more".
+- **A change line stretched across the page.** The count chip and the file it
+  compares against now share one line, left aligned.
+- **The place click could not work.** A click needs a room's size, and the size
+  comes with room art, which waits for `oo2core_win64.dll` 2.9.12. The two click
+  buttons are off with that reason in words, the typed **Copy actor** works, and
+  the shot shows it. This raised the marks from 11 to 12.

@@ -7,7 +7,7 @@
  * game folder is written to. The Mods shot uses a temp game copy with one mod in it.
  */
 import { spawn } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -78,7 +78,16 @@ function cli(args) {
   });
 }
 
-const browser = await chromium.launch({ headless: true });
+// The browser Playwright already downloaded for the UI tests. Chromium only: your
+// Edge is never opened. A newer Playwright may want another build, so take the
+// headless shell that is on this machine when the expected one is not there.
+const local = join(process.env.LOCALAPPDATA ?? "", "ms-playwright");
+const known = [
+  join(local, "chromium_headless_shell-1248/chrome-headless-shell-win64/chrome-headless-shell.exe"),
+  join(local, "chromium-1248/chrome-win64/chrome.exe"),
+].find((path) => existsSync(path));
+
+const browser = await chromium.launch({ headless: true, executablePath: known });
 const page = await browser.newPage({ viewport: { width: 1500, height: 940 }, deviceScaleFactor: 1 });
 const consoleErrors = [];
 
@@ -145,14 +154,18 @@ try {
   await shot("05-properties-chest.png");
 
   await page.locator("[data-drops]").scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Read the drop tables" }).click();
   await page.locator("[data-drop-table]").first().waitFor();
   await shot("06-drops.png");
 
-  // A placement: pick the actor, arm the click, click the map.
+  // A placement. A click needs a room's world size, which comes with room art, and
+  // art decode is blocked. The shot shows that stated, and a real copy made by the
+  // typed place: Copy actor writes BP_ItemChest_C_1_copy at the place given.
   await page.getByRole("button", { name: "Place a copy" }).scrollIntoViewIfNeeded();
-  await page.getByRole("button", { name: "Place a copy" }).click();
-  await page.locator("svg.map__svg, .map svg").first().click({ position: { x: 360, y: 260 } });
-  await page.waitForTimeout(900);
+  console.log(`click place ready: ${await page.getByRole("button", { name: "Place a copy" }).isEnabled()}`);
+  await page.getByRole("button", { name: "Copy actor" }).click();
+  await page.locator("[data-room-edit]").waitFor();
+  await page.waitForTimeout(600);
   await shot("07-placement.png");
 
   // A real diff: the save flag on one room, then the Changes tab.
@@ -163,7 +176,7 @@ try {
 
   await page.locator('[data-tab="seeds"]').click();
   await page.locator('[data-seeds-page]').waitFor();
-  await page.getByLabel("seed text").fill("my-run-7");
+  await page.locator("[data-seeds-page] input").first().fill("my-run-7");
   await page.getByRole("button", { name: "Pick", exact: true }).click();
   await page.locator("[data-seed-pick]").waitFor();
   await page.getByRole("button", { name: "Keep this one" }).click();
@@ -177,6 +190,18 @@ try {
   await mkdir(join(gameB, "Maps"), { recursive: true });
   await mkdir(join(gameB, "Content/Level/DAC"), { recursive: true });
   await copyFile(join(source, "Maps", "MAP_000.cvr"), join(gameB, "Maps", "MAP_000.cvr"));
+
+  // The real room packages, so the map in this shot is the real map and not a set
+  // of red boxes. Only the .umap files: the art is not needed for this panel.
+  for (const area of ["DAC", "MET", "UMZ", "END", "STR", "Transition"]) {
+    await mkdir(join(gameB, "Content/Level", area), { recursive: true });
+
+    for (const name of await readdir(join(source, "Content/Level", area))) {
+      if (name.endsWith(".umap")) {
+        await copyFile(join(source, "Content/Level", area, name), join(gameB, "Content/Level", area, name));
+      }
+    }
+  }
 
   const mod = join(root, "mod-demo");
   await mkdir(join(mod, "Maps"), { recursive: true });

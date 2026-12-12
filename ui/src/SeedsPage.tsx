@@ -137,7 +137,7 @@ export function SeedsPage({ onNotice, onOpenMap, refresh }: Props) {
           value={text}
           spellCheck={false}
           placeholder="a seed text, such as my-run-7"
-          aria-label="seed text"
+          aria-label="seed text to pick"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") void pickNow();

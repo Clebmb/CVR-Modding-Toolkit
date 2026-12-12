@@ -16,8 +16,16 @@ number here was measured on this machine today, except where a line says otherwi
 | 27 | Changes view | built, 1 limit | 1 change, then 0 after one revert |
 | 28 | Seed browser | built, the order is unproven | `my-run-7` picks `MAP_Base.cvr`, seed 455518639 |
 
-**8 of 8 phases are built.** **342 tests pass, 0 fail.** **11 things are marked
+**8 of 8 phases are built.** **342 tests pass, 0 fail.** **12 things are marked
 rather than claimed**, and they are listed below.
+
+**The page was looked at on 12 December 2026.** A headless run took 10 pictures
+with Playwright's own Chromium (your Edge was not opened): the tab bar, Packs,
+Textures, Scripts, the Properties panel on a chest, Drops, a placed copy, Changes
+with a real diff, Seeds with its order line, and Mods with Undo. They are in
+`docs/shots/`. The run also found two real faults, which are fixed: the shelves and
+the page read different folders, and the saved order of a kept seed was lost when
+the file was read back.
 
 ## Needs game data
 
@@ -25,7 +33,11 @@ rather than claimed**, and they are listed below.
 
 1. **Art decode.** The toolkit needs `oo2core_win64.dll`, version 2.9.12, to
    unpack the game's textures. It is not here. No art is faked and no placeholder
-   is drawn. Name: `oo2core_win64.dll` 2.9.12.
+   is drawn. Name: `oo2core_win64.dll` 2.9.12. This also holds the map click: a
+   click becomes a place only when the room's world size is known, and the size
+   comes with the room art. Until the file is here, **Place a copy** and **Move the
+   picked one** stay off with that reason, and **Copy actor** writes a copy at a
+   place you type. A shot shows this.
 2. **Which enemy drops which item.** No data table read holds that link. The
    enemy placeholder holds `DefaultSpawn` and `DefaultWeight`; the drop table holds
    one weight per item. So the room view draws no drop marker, because a marker
@@ -42,9 +54,9 @@ rather than claimed**, and they are listed below.
 
 **3 items.**
 
-1. **Look at the page.** Six tabs exist: Map editor, Packs, Textures, Scripts,
-   Changes, Seeds. I built them and they compile. I have never seen them in a
-   browser, so I cannot say they look right.
+1. **Judge the look.** Six tabs exist: Map editor, Packs, Textures, Scripts,
+   Changes, Seeds. I took 10 headless shots and fixed what they showed. A picture
+   is not a person's eye: say whether the page feels as finished as the map.
 2. **Place an actor and install a room copy in a development build.** The checks
    read the bytes back; only the engine can say it accepts them.
 3. **Install a mod into `C:\Games\CVR` and press Undo.** I ran this on a temp game
@@ -76,7 +88,7 @@ rather than claimed**, and they are listed below.
    to its shelf, opened and removed. It cannot be installed, because only `.cvr`
    layouts have an install path today. That needs choice C above.
 
-## The 11 things marked rather than claimed
+## The 12 things marked rather than claimed
 
 1. No drop marker in the room view (23).
 2. No chance rule for `DropRatio`: it is a weight, and nothing says what it weighs
@@ -93,12 +105,17 @@ rather than claimed**, and they are listed below.
 10. The seed pool order is unproven (28).
 11. The loader is not written, so hooks, new assets, new items, new enemies and new
     text cannot reach the game (21 to 28).
+12. A click on the map cannot place a copy until room art decodes, because the
+    room's size comes with the art (24, 25). The two click buttons say so and stay
+    off; the typed place works.
 
 ## Final numbers
 
 - Phases built: **8 of 8**.
 - Tests: **342 pass, 0 fail** (276 core, 55 HTTP, 11 MCP).
 - Page: builds with `tsc --noEmit` and `vite build`.
+- Pictures: 10 in `docs/shots/`, taken headless by `npm run shots` on the source
+  project. No game folder was written to.
 - Commits this run: `3e326f6`, `df08aaa`, `35dea5b`, `c46e23f`, and the commit that
   carries this file.
 - Nothing was tagged, released or published.

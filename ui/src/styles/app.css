@@ -1435,3 +1435,232 @@ input[type="number"] {
   color: var(--amber);
   font-size: 11.5px;
 }
+
+/* A shelf of cards: a gallery of what is on it, not a column of fields. */
+.shelf--cards {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  align-items: start;
+}
+
+.shelf--cards .shelf-row {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, var(--ink-3), var(--ink-2));
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.shelf--cards .shelf-row:hover {
+  border-color: var(--line-soft);
+}
+
+.shelf--cards .shelf-row__head {
+  justify-content: space-between;
+}
+
+.shelf--cards .shelf-row__actions {
+  margin-top: var(--space-1);
+  justify-content: flex-end;
+}
+
+/* An empty shelf: one card in the middle, in the map editor's own style. */
+.shelf-empty {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  padding: var(--space-5);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: radial-gradient(600px 260px at 50% 0%, rgba(230, 173, 99, 0.05), transparent 70%), var(--ink-1);
+}
+
+.shelf-empty__card {
+  display: grid;
+  gap: 6px;
+  max-width: 46ch;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.shelf-empty__mark {
+  font-size: 26px;
+  color: var(--amber);
+  opacity: 0.75;
+}
+
+.shelf-empty__card strong {
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--text);
+}
+
+.shelf-empty__card p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.shelf-empty__card em {
+  color: var(--amber-bright);
+  font-style: normal;
+}
+
+/* Long names break inside the card, never past its edge. */
+.note .mono,
+.shelf-row__meta {
+  overflow-wrap: anywhere;
+}
+
+/* The three shelves and the two views sit in one centred column, on the same
+   ink as the map editor's panels, so the page reads as a workspace and not as a
+   form left in the corner. */
+.content-page {
+  align-items: center;
+  background:
+    radial-gradient(900px 360px at 15% -10%, rgba(230, 173, 99, 0.05), transparent 60%),
+    var(--ink-1);
+  border-bottom: 1px solid var(--line);
+}
+
+.content-page > * {
+  width: 100%;
+  max-width: 1180px;
+}
+
+.content-page .chip {
+  align-self: flex-start;
+  width: fit-content;
+}
+
+.content-page__add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  max-width: 720px;
+}
+
+.content-page__add-label {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.shelf {
+  max-width: none;
+}
+
+.seed-card {
+  max-width: 720px;
+}
+
+/* The two sides of a change line up in two clear columns. */
+.diff-table thead th:first-child,
+.diff-table tbody th {
+  width: 130px;
+}
+
+.diff-table tbody td {
+  width: 35%;
+}
+
+/* A property name is a mono string that can be longer than the panel: it ends in
+   an ellipsis, and the label and the value keep their own space. */
+.prop {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+}
+
+.prop__label,
+.prop__name {
+  min-width: 0;
+}
+
+.prop__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The actor list is a peek, not a dump: four lines, then its own scroll. */
+.note--actors .mono {
+  max-height: 92px;
+  overflow: auto;
+}
+
+/* A count chip and the file it compares against share one line, left aligned. */
+.content-page__chips {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.content-page__chips .chip {
+  width: fit-content;
+  flex: 0 0 auto;
+}
+
+/* The add box and the shelf path line up with the title, not in the middle. */
+.content-page__tools {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 1180px;
+}
+
+/* A field for a path or a seed starts at the same left edge as the title. */
+.content-page__add {
+  align-self: stretch;
+  max-width: 1180px;
+  width: 100%;
+}
+
+/* A property is two lines: the plain label with the game's name beside it, then
+   the value across the panel and its Set button. Nothing is cut off by a column. */
+.prop {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label name"
+    "value set";
+  align-items: center;
+  row-gap: 4px;
+}
+
+.prop__label {
+  grid-area: label;
+}
+
+.prop__name {
+  grid-area: name;
+  justify-self: end;
+  max-width: 55%;
+}
+
+.prop__value {
+  grid-area: value;
+}
+
+.prop .btn {
+  grid-area: set;
+}
+
+.prop__written {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.prop__value--read {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The label keeps its width; the game's name takes the rest and ends in an ellipsis. */
+.prop {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+}
+
+.prop__name {
+  max-width: none;
+  min-width: 0;
+}

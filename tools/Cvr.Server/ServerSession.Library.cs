@@ -13,7 +13,7 @@ public sealed partial class ServerSession
     public object Library(string? kind)
     {
         LibraryKind shelf = Shelf(kind);
-        LibraryList list = On(() => ContentLibrary.List(_state, shelf));
+        LibraryList list = On(() => ContentLibrary.List(ContentLibrary.RootOf(_state), shelf));
 
         return new
         {
@@ -31,7 +31,7 @@ public sealed partial class ServerSession
     public object LibraryItem(string? kind, string? name)
     {
         LibraryKind shelf = Shelf(kind);
-        LibraryItemReport report = On(() => ContentLibrary.Inspect(_state, shelf, name ?? string.Empty));
+        LibraryItemReport report = On(() => ContentLibrary.Inspect(ContentLibrary.RootOf(_state), shelf, name ?? string.Empty));
 
         return new
         {
@@ -53,7 +53,7 @@ public sealed partial class ServerSession
             throw new SessionException("library_path_missing", "a file or folder path is needed.", 400);
         }
 
-        LibraryAddResult result = On(() => ContentLibrary.Add(_state, shelf, path));
+        LibraryAddResult result = On(() => ContentLibrary.Add(ContentLibrary.RootOf(_state), shelf, path));
 
         return new
         {
@@ -75,7 +75,7 @@ public sealed partial class ServerSession
             throw new SessionException("library_name_missing", "name the thing to remove.", 400);
         }
 
-        LibraryRemoveResult result = On(() => ContentLibrary.Remove(_state, shelf, name));
+        LibraryRemoveResult result = On(() => ContentLibrary.Remove(ContentLibrary.RootOf(_state), shelf, name));
 
         return new
         {
