@@ -31,6 +31,11 @@ public sealed class McpClientTests : IAsyncLifetime
         ["layout_save"] = "layout save",
         ["layout_duplicate"] = "layout duplicate",
         ["layout_diff"] = "layout diff",
+        ["room_actors"] = "room actors",
+        ["room_move"] = "room move",
+        ["room_duplicate"] = "room duplicate",
+        ["room_delete"] = "room delete",
+        ["room_install"] = "room install",
         ["index_build"] = "index build",
         ["areas"] = "areas",
     };
@@ -94,7 +99,7 @@ public sealed class McpClientTests : IAsyncLifetime
         Assert.Equal(commands.Length, commands.Distinct(StringComparer.Ordinal).Count());
         Assert.Contains("layout diff", commands);
         Assert.Contains("layout duplicate", commands);
-        Assert.Equal(14, ToolCommands.Count);
+        Assert.Equal(19, ToolCommands.Count);
     }
 
     [Fact]
