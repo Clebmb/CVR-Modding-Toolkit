@@ -154,6 +154,15 @@ public static class CvrServer
         app.MapPost("/api/room/install", (HttpContext context, RoomInstallRequest body, ServerSession s) =>
             Handle(context, () => s.RoomInstall(body.Room ?? string.Empty, body.Path)));
 
+        app.MapPost("/api/seed", (HttpContext context, SeedRequest body, ServerSession s) =>
+            Handle(context, () => s.SeedFor(body.Text ?? string.Empty)));
+
+        app.MapPost("/api/seed/save", (HttpContext context, SeedSaveRequest body, ServerSession s) =>
+            Handle(context, () => s.SeedFromSave(body.Text ?? string.Empty, body.Save)));
+
+        app.MapPost("/api/seed/open", (HttpContext context, SeedRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object result = s.SeedOpen(body.Text ?? string.Empty); h.Publish("layout-opened"); return result; }));
+
         app.MapPost("/api/write", async (HttpContext context, WriteRequest body, ServerSession s, EventHub h) =>
         {
             try
@@ -344,6 +353,9 @@ public static class CvrServer
             ["/api/room/duplicate"] = Post("Copy an actor and its parts into a copy of the room package.", "room", "actor", "dx", "dy", "dz", "output"),
             ["/api/room/delete"] = Post("Delete an actor from a copy of the room package.", "room", "actor", "output"),
             ["/api/room/install"] = Post("Put the edited copy of a room package in the game folder, keeping what was there as .bak.", "room", "path"),
+            ["/api/seed"] = Post("The layout a seed text picks from Maps, the seed number and the pool in the order it was read.", "text"),
+            ["/api/seed/save"] = Post("Compare the layout a save names with the layout the seed picks.", "text", "save"),
+            ["/api/seed/open"] = Post("Open the layout the seed picks, when it is in the Maps pool.", "text"),
             ["/api/write"] = Post("Write the open layout to a path.", "path", "force"),
             ["/api/install"] = Post("Write the open layout into the game's Maps folder, keeping what was there as .bak.", "name", "force"),
             ["/api/games"] = Get("Every game folder this machine knows: the shipped build and the source project, with their layouts."),
@@ -403,6 +415,10 @@ public static class CvrServer
     public sealed record RoomDuplicateRequest(string? Room, string? Actor, double Dx, double Dy, double Dz, string? Output = null);
 
     public sealed record RoomInstallRequest(string? Room, string? Path);
+
+    public sealed record SeedRequest(string? Text);
+
+    public sealed record SeedSaveRequest(string? Text, string? Save);
 
     public sealed record RoomsRequest(string[]? Rooms);
 

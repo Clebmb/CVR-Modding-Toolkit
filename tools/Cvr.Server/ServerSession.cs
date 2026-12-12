@@ -7,6 +7,7 @@ using Cvr.Core.Model;
 using Cvr.Core.Install;
 using Cvr.Core.Art;
 using Cvr.Core.Rooms;
+using Cvr.Core.Seeding;
 using Cvr.Core.Validation;
 
 namespace Cvr.Server;
@@ -1097,6 +1098,79 @@ public sealed partial class ServerSession
         string folder = (workspace is null ? null : System.IO.Path.GetDirectoryName(workspace)) ?? System.IO.Path.GetTempPath();
 
         return System.IO.Path.Combine(folder, "edits", room + ".umap");
+    }
+
+    /// <summary>
+    /// The layout a seed text picks from this game's Maps folder, the seed number
+    /// and the pool, in the order the folder reader gave it.
+    /// </summary>
+    public object SeedFor(string text)
+    {
+        string game = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+
+        return PickFor(text ?? string.Empty, game);
+    }
+
+    /// <summary>Compare what a save names with what the seed picks. No name means no answer, never a guess.</summary>
+    public object SeedFromSave(string text, string? savePath)
+    {
+        string game = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+
+        if (string.IsNullOrWhiteSpace(savePath))
+        {
+            throw new SessionException("no_save", "name the save file, for example Data0.sav.");
+        }
+
+        SeedPick pick = PickFor(text ?? string.Empty, game);
+
+        try
+        {
+            SaveName found = SaveNames.Find(savePath, pick.Pool);
+
+            return new
+            {
+                pick,
+                save = found,
+                matches = found.Name is null ? (bool?)null : found.Name == pick.File,
+                answer = found.Name is null
+                    ? "the save did not name a layout the toolkit can read, so nothing is compared"
+                    : found.Name == pick.File
+                        ? $"the seed picks the same file as the save ({found.Name})"
+                        : $"the seed picks {pick.File}, but the save holds {found.Name}, so they differ",
+            };
+        }
+        catch (FileNotFoundException error)
+        {
+            throw new SessionException("no_save_file", error.Message, 404);
+        }
+    }
+
+    /// <summary>Open the layout the seed picks, but only when it is in the pool.</summary>
+    public object SeedOpen(string text)
+    {
+        string game = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+        SeedPick pick = PickFor(text ?? string.Empty, game);
+
+        if (!pick.Pool.Contains(pick.File, StringComparer.Ordinal))
+        {
+            throw new SessionException("not_in_pool", $"'{pick.File}' is not in the Maps folder any more, so there is nothing to open");
+        }
+
+        Open(pick.File);
+
+        return new { pick, state = State() };
+    }
+
+    private static SeedPick PickFor(string text, string game)
+    {
+        try
+        {
+            return SeedPicks.Pick(text, System.IO.Path.Combine(game, "Maps"));
+        }
+        catch (Exception error) when (error is DirectoryNotFoundException or InvalidOperationException)
+        {
+            throw new SessionException("seed_unavailable", error.Message);
+        }
     }
 
     /// <summary>Write one room map out again and say whether every byte survived.</summary>
