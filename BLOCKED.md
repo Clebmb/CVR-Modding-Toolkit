@@ -1,0 +1,106 @@
+# Blocked
+
+Written 12 December 2026, at the end of phases 21 to 28. Simple words. Every
+number here was measured on this machine today, except where a line says otherwise.
+
+## Summary
+
+| Phase | What it is | State | The number that proves it |
+| --- | --- | --- | --- |
+| 21 | Hooks for C# mods | built; the game does not call it | 5 events fired, 4 changed, 0 errors; damage 10 → 5 |
+| 22 | Property editor | built | chest 23 properties, 11 writable; `DefaultWeight` 2 → 3 read back |
+| 23 | Drops | built, 2 things marked | tables hold 13, 11 and 6 rows; `Potion` 27 → 30 in 3,000 bytes |
+| 24 | Placement | built, 1 limit | `DAC_000` 16 → 17 actors, 68,461 → 71,257 bytes |
+| 25 | Tabs for your own content | built, 3 things marked | png 192 × 192, 43,417 bytes; pack 2 files, 43,565 bytes |
+| 26 | Mod installer with undo | built, 1 limit | 500 bytes written, 100 bytes after the undo |
+| 27 | Changes view | built, 1 limit | 1 change, then 0 after one revert |
+| 28 | Seed browser | built, the order is unproven | `my-run-7` picks `MAP_Base.cvr`, seed 455518639 |
+
+**8 of 8 phases are built.** **342 tests pass, 0 fail.** **11 things are marked
+rather than claimed**, and they are listed below.
+
+## Needs game data
+
+**4 items.**
+
+1. **Art decode.** The toolkit needs `oo2core_win64.dll`, version 2.9.12, to
+   unpack the game's textures. It is not here. No art is faked and no placeholder
+   is drawn. Name: `oo2core_win64.dll` 2.9.12.
+2. **Which enemy drops which item.** No data table read holds that link. The
+   enemy placeholder holds `DefaultSpawn` and `DefaultWeight`; the drop table holds
+   one weight per item. So the room view draws no drop marker, because a marker
+   would be a guess.
+3. **The seed pool order.** The seed rule is read and works. The order in which
+   the game lists the files in `Maps` is not measured, so `orderProven` stays
+   false. One game run with a known seed settles it.
+4. **Rooms and tables in the shipped build.** `C:\Games\CVR\CVR\Content` holds
+   only `Paks`; the maps are inside `CVR-Windows.ucas`. There is no loose file to
+   read or write there. All room and table work is done on the source project at
+   `C:\Users\User\Documents\CVR`.
+
+## Needs your mouse
+
+**3 items.**
+
+1. **Look at the page.** Six tabs exist: Map editor, Packs, Textures, Scripts,
+   Changes, Seeds. I built them and they compile. I have never seen them in a
+   browser, so I cannot say they look right.
+2. **Place an actor and install a room copy in a development build.** The checks
+   read the bytes back; only the engine can say it accepts them.
+3. **Install a mod into `C:\Games\CVR` and press Undo.** I ran this on a temp game
+   folder only. Nothing was written into `C:\Games\CVR` at any point.
+
+## Needs a decision
+
+**3 items.**
+
+1. **The loader: A, B, C or D.** Everything that is not a layout needs a little
+   code in the game. This is your call, and it is still open.
+
+   | | What you add to the game | What a mod can hold |
+   | --- | --- | --- |
+   | A | nothing | layouts only, for ever |
+   | B | about 80 lines: read `Mods` at start, plus one console command | several layout mods, a load order, an on/off switch |
+   | C | B, plus mounting a mod's content (150 to 250 lines, and a `.pak` for the shipped build) | new assets: maps, textures |
+   | D | C, plus data rows for items, enemies, text and sound (days of work, a schema) | real content mods |
+
+   My advice stays **B**: it is the cheapest step that makes the mod folder mean
+   something, and it keeps this toolkit honest about what it can install.
+
+2. **Where a drop table copy should go.** A drop copy is written to the edits
+   folder today. There is no install path for a `.uasset`, and the shipped build
+   keeps its tables inside `Paks`. Does a drop copy stay a draft, or does the
+   toolkit learn to pack one?
+
+3. **Whether a pack on a shelf should install into the game.** A pack can be added
+   to its shelf, opened and removed. It cannot be installed, because only `.cvr`
+   layouts have an install path today. That needs choice C above.
+
+## The 11 things marked rather than claimed
+
+1. No drop marker in the room view (23).
+2. No chance rule for `DropRatio`: it is a weight, and nothing says what it weighs
+   against (23).
+3. No install for a drop table copy (23).
+4. Another room needs an actor of the same class to copy; no new class is added to
+   a package (24).
+5. No picture preview on the Textures tab (25).
+6. No install from a shelf (25).
+7. No search or sort on a shelf (25).
+8. An undo goes back to the game's own file, never to another mod (26).
+9. A single-room revert covers an added room, a moved room and a save flag; other
+   fields and removed rooms need **Revert the whole layout** (27).
+10. The seed pool order is unproven (28).
+11. The loader is not written, so hooks, new assets, new items, new enemies and new
+    text cannot reach the game (21 to 28).
+
+## Final numbers
+
+- Phases built: **8 of 8**.
+- Tests: **342 pass, 0 fail** (276 core, 55 HTTP, 11 MCP).
+- Page: builds with `tsc --noEmit` and `vite build`.
+- Commits this run: `3e326f6`, `df08aaa`, `35dea5b`, `c46e23f`, and the commit that
+  carries this file.
+- Nothing was tagged, released or published.
+- `C:\Games\CVR` was never written to. Every write went to a temp folder or to the
+  toolkit's own edits folder, with a `.bak` first.

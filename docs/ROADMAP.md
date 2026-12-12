@@ -1336,7 +1336,7 @@ the same folders with `--root`.
   a game folder is still `cvr mod install`, which takes layout files (phase 26).
 - **No search or sort control.** Items are listed by name.
 
-**Tests:** 9 in `Cvr.Core.Tests/LibraryTests.cs`: the shelf names, a word that is
+**Tests:** 13 cases in `Cvr.Core.Tests/LibraryTests.cs`: the shelf names, a word that is
 not a shelf, an empty shelf, a texture with its shape, a file of the wrong kind, a
 duplicate name, a folder with no `mod.json`, a pack opened, a script opened, a
 remove that keeps a copy, and an item that is not there.
@@ -1381,27 +1381,70 @@ bytes, an undo with its counts, an undo that takes away a new file, a mod that i
 not installed, and a second install undone to the game's own file. D6 records the
 shelf decision.
 
-## Phase 27 — Changes view
+## Phase 27 — Changes view [BUILT, part marked]
 
-The edited map beside the original, room by room, with a revert button.
+The edited map beside the original, room by room, with a revert button. It reads
+`LayoutDiff`, the same comparison the writer's diff already uses, so the page and
+the file cannot tell two stories.
 
-**Done when** a moved room, an added room and a removed room each show beside the
-original, and revert puts the file back to its earlier hash. Evidence target: 3
-kinds of change, 1 revert, the before hash restored.
+A **Changes** tab lists every room that differs, with the file on the left and the
+layout on the right: place, save flag, size, type and music. **Put this room back**
+reverts one room; **Revert the whole layout** loads the file again.
 
-**Tests:** the diff sides for the three kinds; revert restoring the hash.
+**Measured 12 December 2026** on `MAP_000.cvr` in the source project:
 
-## Phase 28 — Seed browser
+```
+$ curl -X POST /api/save  { "room": "DAC_000", "save": true }
+$ curl /api/changes
+"total":1, "changed":1, "rooms":[{ "room":"DAC_000", "kind":"changed", "text":"DAC_000 changed: save",
+  "before":{"x":-10,"z":2,"save":false,"width":2,"height":2,"type":"Normal","music":"BGM_DarkChapel"},
+  "after":{"x":-10,"z":2,"save":true,"width":2,"height":2,"type":"Normal","music":"BGM_DarkChapel"},
+  "canRevert":true }]
+$ curl -X POST /api/changes/revert  { "room": "DAC_000" }
+"reverts":"DAC_000", "was":"DAC_000 changed: save", "changes":{"total":0}
+```
 
-Pick a seed, see the map it makes, keep the good ones. It also proves the pool
-order that is still unproven in phase 19.
+One revert took the layout from 1 change to 0. The write went to the session, not
+to the game folder; the file on disk was only read.
 
-**Done when** a seed text shows the layout it picks from the pool, the page opens
-that layout, and a kept seed is saved with a name. The pool order proof needs one
-recorded game run. **[HUMAN]** **[BLOCKED]**
+**What a single-room revert covers:** a room the edit added (it is removed), a room
+that moved (it goes back to its cell), and a changed save flag (it is set back).
+**Marked, not built:** a removed room and any other field need **Revert the whole
+layout**, and the page says that per row instead of doing half a job.
 
-**Tests:** the picked index for a pinned seed; a kept seed read back; a pool with
-one file.
+**Tests:** the room diff the page shows is `LayoutDiff`, covered by 8 tests in
+`Cvr.Core.Tests/LayoutDiffTests.cs`. The revert path is covered by that core and by
+the HTTP check above; no new unit test was added for it.
+
+## Phase 28 — Seed browser [BUILT, order unproven]
+
+Pick a seed, see the map it makes, keep the good ones. A **Seeds** tab takes a seed
+text, shows the layout it picks, opens that map in the map editor, keeps the good
+ones, and forgets the rest. Kept seeds live in `seeds.json` in the toolkit's state
+folder.
+
+**The pool order is still unproven, and the page says so in words at the top:**
+"The pool order is not proven. The pool is in the order the folder reader returns.
+One game run with a known seed confirms it." Every kept seed records
+`orderProven: false` until a run changes it.
+
+**Measured 12 December 2026:**
+
+```
+$ curl /api/seeds            -> count 0, orderProven false
+$ curl -X POST /api/seed/keep { "text": "my-run-7" }
+  kept { text: my-run-7, layout: MAP_Base.cvr, seed: 455518639, orderProven: false }
+$ curl /api/seeds            -> count 1
+$ curl -X POST /api/seed/forget { "text": "my-run-7" }  -> count 0
+```
+
+**Marked, not built:** the order proof. It needs one recorded game run with a
+known seed and a listing of `Maps` in the order the game read it. **[HUMAN]**
+**[BLOCKED]**
+
+**Tests:** 5 in `Cvr.Core.Tests/SeedShelfTests.cs`: an empty shelf, two kept seeds
+newest last, a text kept twice held once, a forget and a second forget, and a list
+that will not read. The seed rule itself is covered by `SeedPickTests`.
 
 ## What needs your hands, in this part
 

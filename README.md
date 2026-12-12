@@ -386,6 +386,18 @@ or `--root`), never in the game folder. A png shows its own width and height, re
 from the file header. There is no picture preview yet, and a pack on a shelf is not
 installed into the game by itself.
 
+## Seeds
+
+In the **Seeds** tab: type a seed text, press **Pick**, press **Open that map** to
+see it, and **Keep this one** to save it. The same answers come from
+`POST /api/seed`, `POST /api/seed/keep`, `GET /api/seeds` and
+`POST /api/seed/forget`.
+
+A kept seed remembers the layout it picked and whether the pool order was proven.
+It is not proven: the pool is in the order the folder reader returns, and one game
+run with a known seed is needed. The page says that in words at the top of the
+**Seeds** tab, and every kept seed says `order unproven` beside it.
+
 ## Undo an install
 
 A mod can come as a folder or as a `.cvrmod`. A folder is packed first, so it is
@@ -531,9 +543,10 @@ room, so a click selects that room.
   or the reason it cannot. Nothing is guessed. The rooms in view are read once
   each and kept in a cache on the server, which reports how long the first read
   took and how much it holds.
-- **Tabs** – **Map editor** holds the map, and **Packs**, **Textures** and
-  **Scripts** are shelves for your own work: a list, an add box, **Inspect** and
-  **Remove** for each item.
+- **Tabs** – **Map editor** holds the map, **Packs**, **Textures** and **Scripts**
+  are shelves for your own work, **Changes** puts the edited layout beside its
+  file with a revert for each room, and **Seeds** picks a seed, shows the map it
+  makes and keeps the good ones.
 - **Mods** – lists what is installed, with **Undo** beside **Remove**; the undo
   shows the file count and bytes before and after.
 - **Drops** – reads the three drop tables and lists one row per item, with the
@@ -746,7 +759,7 @@ contains a hex colour.
 
 ```
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 337 tests: core, the API and MCP
+dotnet test tools/Cvr.sln          # 342 tests: core, the API and MCP
 
 cd ui
 npm install
@@ -755,7 +768,7 @@ npm test                          # 23 unit tests: map maths and shortcuts
 npm run test:e2e                  # 7 page tests in Edge, on a test game folder
 ```
 
-The 337 are 271 in `Cvr.Core.Tests`, 55 HTTP contract tests in `Cvr.Server.Tests`
+The 342 are 276 in `Cvr.Core.Tests`, 55 HTTP contract tests in `Cvr.Server.Tests`
 and 11 MCP harness tests in `Cvr.Mcp.Tests`. The HTTP tests cover the import stamp
 and the workspace that brings a session back after a restart. The MCP ones start a real client
 over HTTP and over stdio, call every tool, read the resources and run a ten-step

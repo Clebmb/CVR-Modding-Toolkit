@@ -171,6 +171,24 @@ public static class CvrServer
         app.MapPost("/api/seed", (HttpContext context, SeedRequest body, ServerSession s) =>
             Handle(context, () => s.SeedFor(body.Text ?? string.Empty)));
 
+        app.MapGet("/api/changes", (HttpContext context, ServerSession s) =>
+            Handle(context, () => s.Changes(context.Request.Query["path"])));
+
+        app.MapPost("/api/changes/revert", (HttpContext context, RoomRequest body, ServerSession s, EventHub h) =>
+        {
+            IResult answer = Handle(context, () => s.RevertRoom(body.Room));
+            h.Publish("layout-changed");
+            return answer;
+        });
+
+        app.MapGet("/api/seeds", (HttpContext context, ServerSession s) => Handle(context, () => s.Seeds()));
+
+        app.MapPost("/api/seed/keep", (HttpContext context, SeedRequest body, ServerSession s) =>
+            Handle(context, () => s.SeedKeep(body.Text)));
+
+        app.MapPost("/api/seed/forget", (HttpContext context, SeedRequest body, ServerSession s) =>
+            Handle(context, () => s.SeedForget(body.Text)));
+
         app.MapPost("/api/seed/save", (HttpContext context, SeedSaveRequest body, ServerSession s) =>
             Handle(context, () => s.SeedFromSave(body.Text ?? string.Empty, body.Save)));
 
@@ -387,6 +405,11 @@ public static class CvrServer
             ["/api/room/duplicate"] = Post("Copy an actor and its parts into a copy of the room package.", "room", "actor", "dx", "dy", "dz", "output"),
             ["/api/room/delete"] = Post("Delete an actor from a copy of the room package.", "room", "actor", "output"),
             ["/api/room/install"] = Post("Put the edited copy of a room package in the game folder, keeping what was there as .bak.", "room", "path"),
+            ["/api/changes"] = Get("The open layout beside its file, room by room, with both sides and a revert for each."),
+            ["/api/changes/revert"] = Post("Put one room back the way the file has it.", "room"),
+            ["/api/seeds"] = Get("The seeds this person kept, and whether the pool order is proven."),
+            ["/api/seed/keep"] = Post("Keep the seed in the box, with the layout it picks now.", "text"),
+            ["/api/seed/forget"] = Post("Forget one kept seed.", "text"),
             ["/api/seed"] = Post("The layout a seed text picks from Maps, the seed number and the pool in the order it was read.", "text"),
             ["/api/seed/save"] = Post("Compare the layout a save names with the layout the seed picks.", "text", "save"),
             ["/api/seed/open"] = Post("Open the layout the seed picks, when it is in the Maps pool.", "text"),

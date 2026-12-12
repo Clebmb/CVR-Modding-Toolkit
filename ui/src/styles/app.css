@@ -1362,3 +1362,76 @@ input[type="number"] {
   font-family: var(--mono);
   font-size: 11.5px;
 }
+
+/* A note that warns: the pool order is not proven until a run says so. */
+.note--warn {
+  border-color: rgba(230, 173, 99, 0.4);
+  background: var(--amber-soft);
+  color: var(--text);
+}
+
+.note--warn strong {
+  color: var(--amber-bright);
+}
+
+/* The changes table: the file on the left, the layout on the right. */
+.diff-table {
+  width: 100%;
+  margin: var(--space-1) 0;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.diff-table th,
+.diff-table td {
+  padding: 3px var(--space-2) 3px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.diff-table thead th {
+  color: var(--text-faint);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 9.5px;
+}
+
+.diff-table tbody th {
+  width: 110px;
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+.diff-table tbody td {
+  color: var(--text-dim);
+  font-family: var(--mono);
+}
+
+.diff-table__row.is-diff td:first-of-type {
+  color: var(--red);
+}
+
+.diff-table__row.is-diff td:last-of-type {
+  color: var(--green);
+}
+
+/* A seed and the map it makes. */
+.seed-card {
+  max-width: 900px;
+  padding: var(--space-3);
+  background: var(--ink-2);
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius);
+}
+
+.seed-card__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.seed-card__head .mono {
+  color: var(--amber);
+  font-size: 11.5px;
+}

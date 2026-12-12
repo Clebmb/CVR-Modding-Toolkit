@@ -414,6 +414,69 @@ export type ModCheckResult = {
   entries: { path: string; expected: string; actual: string; bytes: number; status: string }[];
 };
 
+export type ChangeSnapshot = {
+  text: string;
+  area: string;
+  x: number;
+  z: number;
+  save: boolean;
+  width: number | null;
+  height: number | null;
+  type: string | null;
+  music: string | null;
+};
+
+export type RoomChangeRow = {
+  room: string;
+  kind: "added" | "removed" | "moved" | "changed";
+  text: string;
+  fields: string[];
+  before: ChangeSnapshot | null;
+  after: ChangeSnapshot | null;
+  canRevert: boolean;
+  why: string;
+};
+
+export type ChangesResult = {
+  against: string;
+  total: number;
+  added: number;
+  removed: number;
+  moved: number;
+  changed: number;
+  rooms: RoomChangeRow[];
+};
+
+export type RevertRoomResult = {
+  reverts: string;
+  was: string;
+  changes: ChangesResult;
+  state: AppState;
+};
+
+export type KeptSeed = {
+  text: string;
+  layout: string;
+  seed: number;
+  orderProven: boolean;
+  keptAt: string;
+};
+
+export type SeedsResult = {
+  path: string;
+  count: number;
+  orderProven: boolean;
+  note: string;
+  seeds: KeptSeed[];
+};
+
+export type SeedKeepResult = {
+  kept: KeptSeed;
+  orderProven: boolean;
+  note: string;
+  seeds: SeedsResult;
+};
+
 export type LibraryItem = {
   name: string;
   path: string;

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
 import { shortcutFor } from "./keyboard";
+import { ChangesPage } from "./ChangesPage";
 import { ContentPage } from "./ContentPage";
+import { SeedsPage } from "./SeedsPage";
 import { MapView } from "./MapView";
 import type {
   ActorPropertyReport,
@@ -45,7 +47,7 @@ export function App() {
   const [installName, setInstallName] = useState("MAP_000.cvr");
   const [lastInstall, setLastInstall] = useState<InstallResult | null>(null);
   const [lastUndo, setLastUndo] = useState<ModUndoResult | null>(null);
-  const [tab, setTab] = useState<"map" | "packs" | "textures" | "scripts">("map");
+  const [tab, setTab] = useState<"map" | "packs" | "textures" | "scripts" | "changes" | "seeds">("map");
   const [pos, setPos] = useState({ x: 0, z: 0 });
   const [addArea, setAddArea] = useState("DAC");
   // A room made here can have an entered size and one door on a side chosen, so a
@@ -406,6 +408,14 @@ export function App() {
       setNotice({ kind: "error", text: describe(error) });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function refreshState() {
+    try {
+      setState(await api.state());
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
     }
   }
 
@@ -974,6 +984,8 @@ export function App() {
             ["packs", "Packs", "your own content packs"],
             ["textures", "Textures", "art, one file each"],
             ["scripts", "Scripts", "hook mods and scripts"],
+            ["changes", "Changes", "the layout beside its file"],
+            ["seeds", "Seeds", "pick, see, keep"],
           ] as const
         ).map(([id, title, note]) => (
           <button
@@ -990,7 +1002,9 @@ export function App() {
         ))}
       </nav>
 
-      {tab !== "map" && <ContentPage shelf={tab} onNotice={setNotice} />}
+      {tab === "changes" && <ChangesPage onNotice={setNotice} onChanged={refreshState} />}
+      {tab === "seeds" && <SeedsPage onNotice={setNotice} onOpenMap={() => setTab("map")} refresh={refreshState} />}
+      {tab !== "map" && tab !== "changes" && tab !== "seeds" && <ContentPage shelf={tab} onNotice={setNotice} />}
 
       <div className={`main${tab === "map" ? "" : " is-hidden"}`}>
         <aside className="panel panel--scroll">
