@@ -8,6 +8,7 @@ using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Install;
 using Cvr.Core.Model;
+using Cvr.Core.Mods;
 using Cvr.Core.Rooms;
 using Cvr.Core.Validation;
 using Cvr.Server;
@@ -40,6 +41,7 @@ internal static class Program
             "mcp" => McpCommand(args[1..]),
             "room" => RoomCommand(args[1..]),
             "install" => InstallCommand(args[1..]),
+            "mod" => ModCommand(args[1..]),
             _ => Unknown(args[0]),
         };
     }
@@ -488,6 +490,341 @@ internal static class Program
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Mods: pack a folder with a mod.json, check an archive, install it into a game
+    /// folder, list what is there, and take one out again. This build packs and
+    /// installs layouts only, because the game reads a Maps/*.cvr with no change.
+    /// </summary>
+    private static int ModCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: mod needs a word: pack, verify, install, list or uninstall.");
+            return Usage(2);
+        }
+
+        return args[0] switch
+        {
+            "pack" => ModPackCommand(args[1..]),
+            "verify" => ModVerifyCommand(args[1..]),
+            "install" => ModInstallCommand(args[1..]),
+            "list" => ModListCommand(args[1..]),
+            "uninstall" => ModUninstallCommand(args[1..]),
+            _ => Unknown($"mod {args[0]}"),
+        };
+    }
+
+    private static int ModPackCommand(string[] args)
+    {
+        string? output = null;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return ModOption("pack", args[index]);
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: mod pack takes one folder, the one with the mod.json.");
+            return Usage(2);
+        }
+
+        string folder = operands[0];
+        string target = output ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(folder))!, new DirectoryInfo(Path.GetFullPath(folder)).Name + ModPack.Extension);
+
+        try
+        {
+            ModPackResult packed = ModPack.Pack(folder, target);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    path = packed.Path,
+                    bytes = packed.Bytes,
+                    sha256 = packed.Sha256,
+                    name = packed.Manifest.Name,
+                    version = packed.Manifest.Version,
+                    loadOrder = packed.Manifest.LoadOrder,
+                    files = packed.Manifest.Files,
+                    milliseconds = packed.Milliseconds,
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"mod        : {packed.Manifest.Name} {packed.Manifest.Version}");
+            Console.WriteLine($"archive    : {packed.Path}");
+            Console.WriteLine($"bytes      : {packed.Bytes}");
+            Console.WriteLine($"sha256     : {packed.Sha256}");
+            Console.WriteLine($"files      : {packed.Manifest.Files.Count}");
+
+            foreach (ModFile file in packed.Manifest.Files)
+            {
+                Console.WriteLine($"  {file.Path} {file.Bytes} bytes {file.Sha256}");
+            }
+
+            Console.WriteLine($"time       : {packed.Milliseconds} ms");
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static int ModVerifyCommand(string[] args)
+    {
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return ModOption("verify", args[index]);
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: mod verify takes one archive.");
+            return Usage(2);
+        }
+
+        try
+        {
+            ModCheckResult check = ModPack.Check(operands[0]);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    path = check.Path,
+                    name = check.Manifest.Name,
+                    version = check.Manifest.Version,
+                    ok = check.Ok,
+                    bad = check.Bad,
+                    files = check.Entries,
+                    milliseconds = check.Milliseconds,
+                }, JsonOptions));
+                return check.Ok ? 0 : 1;
+            }
+
+            Console.WriteLine($"archive    : {check.Path}");
+            Console.WriteLine($"mod        : {check.Manifest.Name} {check.Manifest.Version}");
+            Console.WriteLine($"files      : {check.Entries.Count}");
+
+            foreach (ModCheckEntry entry in check.Entries)
+            {
+                Console.WriteLine($"  {entry.Status,-8} {entry.Path} {entry.Bytes} bytes");
+            }
+
+            Console.WriteLine($"time       : {check.Milliseconds} ms");
+            return check.Ok ? 0 : 1;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static int ModInstallCommand(string[] args)
+    {
+        string? game = null;
+        bool force = false;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--force":
+                    force = true;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return ModOption("install", args[index]);
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1 || string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: mod install takes one archive and --game <folder>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            ModInstallReport report = ModInstall.Install(operands[0], game, force);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    game = report.GameFolder,
+                    folder = report.ModFolder,
+                    name = report.Manifest.Name,
+                    version = report.Manifest.Version,
+                    unchanged = report.Unchanged,
+                    changes = report.Changes,
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(report.Summary());
+
+            foreach (ModChange change in report.Changes)
+            {
+                Console.WriteLine($"  {change.Action,-9} {change.Path} {change.Bytes} bytes");
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static int ModListCommand(string[] args)
+    {
+        string? game = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    return ModOption("list", args[index]);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: mod list needs --game <folder>.");
+            return Usage(2);
+        }
+
+        IReadOnlyList<InstalledMod> mods = ModInstall.List(game);
+
+        if (json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new { game = Path.GetFullPath(game), count = mods.Count, mods }, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"game       : {Path.GetFullPath(game)}");
+        Console.WriteLine($"mods       : {mods.Count}");
+
+        foreach (InstalledMod mod in mods)
+        {
+            Console.WriteLine($"  {mod.Describe()}");
+        }
+
+        return 0;
+    }
+
+    private static int ModUninstallCommand(string[] args)
+    {
+        string? game = null;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return ModOption("uninstall", args[index]);
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1 || string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: mod uninstall takes one mod name and --game <folder>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            IReadOnlyList<ModChange> changes = ModInstall.Remove(game, operands[0]);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new { game = Path.GetFullPath(game), name = operands[0], changes }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"removed {operands[0]} from {Path.GetFullPath(game)}");
+
+            foreach (ModChange change in changes)
+            {
+                Console.WriteLine($"  {change.Action,-9} {change.Path} {change.Bytes} bytes");
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static bool IsModError(Exception error) => error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or InvalidOperationException or DirectoryNotFoundException;
+
+    private static int ModOption(string command, string option)
+    {
+        Console.Error.WriteLine($"{ToolName}: unknown mod {command} option '{option}'.");
+        return Usage(2);
     }
 
     private static int ServeCommand(string[] args)
@@ -1852,6 +2189,11 @@ internal static class Program
               {{ToolName}} room check --game <folder> --room <name> [--out <file>] [--json]
               {{ToolName}} room art --game <folder> --room <name> [--out <folder>] [--json]
               {{ToolName}} install <file.cvr> --game <folder> [--as <name>] [--maps <folder>] [--dry-run] [--json]
+              {{ToolName}} mod pack <folder> [--out <file.cvrmod>] [--json]
+              {{ToolName}} mod verify <file.cvrmod> [--json]
+              {{ToolName}} mod install <file.cvrmod> --game <folder> [--force] [--json]
+              {{ToolName}} mod list --game <folder> [--json]
+              {{ToolName}} mod uninstall <name> --game <folder> [--json]
               {{ToolName}} serve [--game <folder>] [--port 1747] [--ui <folder>] [--state <folder>] [--no-open]
 
             Commands:
