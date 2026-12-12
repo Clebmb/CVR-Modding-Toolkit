@@ -253,6 +253,18 @@ reads with no change of its own. A path outside `Maps/`, a path with `..`, and a
 file that is not a layout are refused, and the reason is printed. Rooms, sprites,
 items, audio and text wait for the loader (phase 17 in the roadmap).
 
+## The Unreal Editor plugin
+
+`Plugins/CvrModding/` holds an editor plugin: a **CVR Modding** entry in the Window
+menu opens a panel that lists layouts and rooms, opens a room package, lists and
+moves actors in one undo step, saves a package and says whether the bytes changed,
+and mounts a mod folder. Each action is also a Blueprint function.
+
+The plugin is source, and **it is not compiled yet**: there is no Unreal Engine on
+the machine that wrote it. [PLUGIN.md](docs/PLUGIN.md) has the build steps and the
+one proof for each function. [LOADER.md](docs/LOADER.md) is the decision about what
+the game must add before a mod can hold more than a layout.
+
 ## The browser UI
 
 `cvr serve` starts a local server with the page built in. The page works on the
