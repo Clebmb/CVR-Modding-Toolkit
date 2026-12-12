@@ -167,6 +167,28 @@ export type MapsResult = {
   maps: MapSummary[];
 };
 
+export type InstallChange = {
+  path: string;
+  action: "added" | "replaced" | "kept";
+  bytes: number;
+  sha256: string;
+};
+
+export type InstallResult = {
+  game: string;
+  maps: string;
+  fileName: string;
+  path: string;
+  bytes: number;
+  sha256: string;
+  rooms: number;
+  unchanged: boolean;
+  summary: string;
+  backup: { path: string; sha256: string; bytes: number } | null;
+  changes: InstallChange[];
+  mapsFiles: { name: string; bytes: number; writtenAt: string }[];
+};
+
 export type WriteResult = {
   path: string;
   bytes: number;

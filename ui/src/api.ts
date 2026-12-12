@@ -1,4 +1,4 @@
-import type { AppState, DiffResult, MapsResult, RoomActorsResult, RoomCheckResult, WriteResult } from "./types";
+import type { AppState, DiffResult, InstallResult, MapsResult, RoomActorsResult, RoomCheckResult, WriteResult } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -47,4 +47,5 @@ export const api = {
   write: (path: string, force: boolean) => call<WriteResult>("/api/write", { path, force }),
   roomActors: (room: string) => call<RoomActorsResult>("/api/room/actors", { room }),
   roomCheck: (room: string) => call<RoomCheckResult>("/api/room/check", { room }),
+  install: (name: string, force: boolean) => call<InstallResult>("/api/install", { name, force }),
 };

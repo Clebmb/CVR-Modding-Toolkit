@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
 import { shortcutFor } from "./keyboard";
 import { MapView } from "./MapView";
-import type { AppState, DiffResult, MapSummary, Room, RoomActorsResult, RoomCheckResult, WriteResult } from "./types";
+import type { AppState, DiffResult, InstallResult, MapSummary, Room, RoomActorsResult, RoomCheckResult, WriteResult } from "./types";
 
 type Notice = { kind: "ok" | "error" | "info"; text: string };
 
@@ -16,6 +16,8 @@ export function App() {
   const [writePath, setWritePath] = useState(() => readMemory()?.writePath ?? "");
   const [force, setForce] = useState(false);
   const [lastWrite, setLastWrite] = useState<WriteResult | null>(null);
+  const [installName, setInstallName] = useState("MAP_000.cvr");
+  const [lastInstall, setLastInstall] = useState<InstallResult | null>(null);
   const [pos, setPos] = useState({ x: 0, z: 0 });
   const [addArea, setAddArea] = useState("DAC");
   const [addPos, setAddPos] = useState({ x: 0, z: 0 });
@@ -63,6 +65,11 @@ export function App() {
   useEffect(() => {
     if (room) setPos({ x: room.x, z: room.z });
   }, [room?.name, room?.x, room?.z]);
+
+  // The install name follows the open layout until the person names another.
+  useEffect(() => {
+    if (layout?.name) setInstallName(layout.name);
+  }, [layout?.name]);
 
   // A different room means the package answers from the last one are stale.
   useEffect(() => {
@@ -281,6 +288,28 @@ export function App() {
       });
     } catch (error) {
       setDiff(null);
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function install() {
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.install(installName, force);
+      setLastInstall(result);
+      setNotice({ kind: "ok", text: result.summary });
+
+      const next = await api.state();
+      setState(next);
+
+      const list = await api.maps();
+      setMaps(list.maps);
+    } catch (error) {
+      setLastInstall(null);
       setNotice({ kind: "error", text: describe(error) });
     } finally {
       setBusy(false);
@@ -734,6 +763,73 @@ export function App() {
             )}
 
             <div className="note">Nothing is written until you press this button. An existing file is kept as .bak.</div>
+          </div>
+
+          <div className="section" data-install-section>
+            <div className="section__title">Install in the game</div>
+
+            {state?.game ? (
+              <>
+                <div className="note mono">game folder · {state.game}</div>
+
+                <label className="field-label" htmlFor="install-name">File name in Maps</label>
+                <input
+                  id="install-name"
+                  type="text"
+                  value={installName}
+                  spellCheck={false}
+                  disabled={!layout || busy}
+                  onChange={(event) => setInstallName(event.target.value)}
+                />
+
+                <label className="check">
+                  <input type="checkbox" checked={force} onChange={(event) => setForce(event.target.checked)} />
+                  Install even when the layout has errors
+                </label>
+
+                <button className="btn btn--primary" onClick={() => void install()} disabled={!layout || busy}>
+                  Write and install {installName || "the layout"}
+                </button>
+
+                {lastInstall && (
+                  <div className="note note--ok" data-install-result={lastInstall.unchanged ? "unchanged" : "changed"}>
+                    <div>{lastInstall.summary}</div>
+                    <div className="mono">{lastInstall.maps}</div>
+                    {lastInstall.changes.map((change) => (
+                      <div className="mono" key={change.path}>
+                        {change.action} {fileName(change.path)} · {change.bytes} B · sha256 {change.sha256.slice(0, 12)}…
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {lastInstall && (
+                  <div className="note" data-playtest="steps">
+                    <strong>To see it in the game</strong>
+                    <ol className="steps">
+                      <li>Start the game.</li>
+                      <li>Choose New Game. To keep your save, choose Continue and go to the castle map.</li>
+                      <li>Open the castle map and look at the cell where the room is now.</li>
+                      <li>The room is on the new cell, and its old cell is empty.</li>
+                      <li>Walk into the room. The room loads as it did before.</li>
+                    </ol>
+                    <strong>Send back</strong>
+                    <ol className="steps">
+                      <li>A screenshot of the castle map.</li>
+                      <li>What happened when you walked into the room.</li>
+                      <li>The save files from the game's SaveGame folder.</li>
+                      <li>The file names in Maps, as this page lists them below.</li>
+                      <li>The seed text, if the game shows one when you start a randomized run.</li>
+                    </ol>
+                    <div>The same sitting can answer the seed rule and O1 and O2. Do the playtest first; the rest are short runs with another file in Maps. The steps are in docs/RUNNING.md, section 6.</div>
+                  </div>
+                )}
+
+                <div className="note">This writes into the game folder. Nothing goes there until you press the button above. A file that is there is kept as .bak.</div>
+              </>
+            ) : (
+              <div className="note">Connect a game folder to install the layout into it.</div>
+            )}
           </div>
 
           <div className="section">

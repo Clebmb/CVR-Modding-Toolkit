@@ -281,6 +281,62 @@ public class PersistenceTests : IDisposable
         Assert.Contains("workspace file could not be written", workspace.GetProperty("error").GetString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task An_install_without_a_game_folder_is_a_typed_400()
+    {
+        await using var world = new World(_root);
+
+        HttpResponseMessage response = await world.Client.PostAsJsonAsync("/api/install", new { name = "MAP_000.cvr" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("no_game", (await World.Read(response)).GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task An_install_puts_the_layout_in_maps_and_keeps_the_old_file()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+        await world.Post("/api/open", new { name = "MAP_000.cvr" });
+        await world.Post("/api/move", new { room = "STR_000", x = 0, z = 40 });
+
+        byte[] original = File.ReadAllBytes(world.MapFile);
+        JsonElement install = await world.Post("/api/install", new { name = "MAP_000.cvr", force = true });
+
+        Assert.False(install.GetProperty("unchanged").GetBoolean());
+        Assert.Equal("MAP_000.cvr", install.GetProperty("fileName").GetString());
+        Assert.Equal(world.MapFile, install.GetProperty("path").GetString());
+        Assert.Equal(install.GetProperty("sha256").GetString(), Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(world.MapFile))).ToLowerInvariant());
+        Assert.Equal(original, File.ReadAllBytes(world.MapFile + ".bak"));
+        Assert.Contains("kept as MAP_000.cvr.bak", install.GetProperty("summary").GetString(), StringComparison.Ordinal);
+
+        JsonElement changes = install.GetProperty("changes");
+        Assert.Equal(2, changes.GetArrayLength());
+        Assert.Equal("replaced", changes[0].GetProperty("action").GetString());
+        Assert.Equal("kept", changes[1].GetProperty("action").GetString());
+
+        // The installed file is the edited layout: STR_000 is on its new cell.
+        Layout installed = CvrLayoutReader.Read(world.MapFile);
+        Room moved = installed.Rooms.First(room => room.Name.ToString() == "STR_000");
+
+        Assert.Equal(0, moved.X);
+        Assert.Equal(40, moved.Z);
+    }
+
+    [Fact]
+    public async Task An_install_with_a_path_for_a_name_is_a_typed_400()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+        await world.Post("/api/open", new { name = "MAP_000.cvr" });
+
+        HttpResponseMessage response = await world.Client.PostAsJsonAsync("/api/install", new { name = "..\\MAP_000.cvr" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("bad_install_name", (await World.Read(response)).GetProperty("error").GetProperty("code").GetString());
+        Assert.False(File.Exists(Path.Combine(world.Game, "MAP_000.cvr")));
+    }
+
     public void Dispose()
     {
         try

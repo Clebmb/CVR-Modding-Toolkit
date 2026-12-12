@@ -3,6 +3,7 @@ using Cvr.Core.Content;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Model;
+using Cvr.Core.Install;
 using Cvr.Core.Rooms;
 using Cvr.Core.Validation;
 
@@ -505,6 +506,88 @@ public sealed class ServerSession
                 warnings = report.WarningCount,
                 writtenIntoGameFolder = GameFolder is not null && target.StartsWith(System.IO.Path.Combine(GameFolder, "Maps"), StringComparison.OrdinalIgnoreCase),
             };
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Write the open layout and put it in the game's <c>Maps</c> folder under the
+    /// name the page gives. A file that was there is kept as <c>.bak</c>, and the
+    /// report lists every file the install added, replaced or kept.
+    /// </summary>
+    public async Task<object> InstallAsync(string? fileName, bool force)
+    {
+        string folder;
+        string? layoutName;
+
+        lock (_gate)
+        {
+            folder = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+            layoutName = LayoutName;
+        }
+
+        GameFolderCheck game = GameInstall.CheckGameFolder(folder);
+
+        if (!game.IsGame)
+        {
+            throw new SessionException("not_a_game_folder", game.Why);
+        }
+
+        Project project;
+
+        lock (_gate)
+        {
+            project = Project ?? throw new SessionException("no_layout", "open a layout first.");
+        }
+
+        string name;
+
+        try
+        {
+            name = GameInstall.CheckName(string.IsNullOrWhiteSpace(fileName) ? layoutName ?? "MAP_000.cvr" : fileName);
+        }
+        catch (ArgumentException error)
+        {
+            throw new SessionException("bad_install_name", error.Message);
+        }
+
+        ValidationReport report = LayoutValidator.Validate(ValidationInput.FromProject(project), _registry, _pool, Content?.Index);
+
+        if (report.HasErrors && !force)
+        {
+            throw new SessionException("layout_has_errors", $"the layout has {report.ErrorCount} error(s); tick force to install it anyway.");
+        }
+
+        byte[] bytes = CvrLayoutWriter.Write(ProjectConverter.ToLayout(project));
+
+        await _writeGate.WaitAsync();
+
+        try
+        {
+            InstallReport install = GameInstall.Install(folder, bytes, name, project.RoomCount);
+
+            return new
+            {
+                game = install.GameFolder,
+                maps = install.MapsFolder,
+                fileName = install.FileName,
+                path = install.Path,
+                bytes = install.Bytes,
+                sha256 = install.Sha256,
+                rooms = install.Rooms,
+                unchanged = install.Unchanged,
+                summary = install.Summary(),
+                backup = install.Backup is null ? null : new { path = install.Backup.Path, sha256 = install.Backup.Sha256, bytes = install.Backup.Bytes },
+                changes = install.Changes.Select(change => new { path = change.Path, action = change.Action, bytes = change.Bytes, sha256 = change.Sha256 }),
+                mapsFiles = install.Maps.Select(file => new { name = file.Name, bytes = file.Bytes, writtenAt = file.WrittenAt }),
+            };
+        }
+        catch (IOException error)
+        {
+            throw new SessionException("install_failed", error.Message, 500);
         }
         finally
         {

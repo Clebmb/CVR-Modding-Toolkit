@@ -174,10 +174,48 @@ test("the import line says which side was read and why", async ({ page }) => {
   await expect(importPanel).toContainText(/copy|read|timings/);
 });
 
+test("the install button puts the layout in Maps and says what changed", async ({ page }) => {
+  const all = await rooms(page);
+  const room = all.find((candidate) => candidate.name === "DAC_005")!;
+
+  await page.locator('[data-room="DAC_005"]').click();
+  await expect(page.locator("#move-x")).toHaveValue(String(room.x));
+  await page.fill("#move-x", "24");
+  await page.fill("#move-z", "-6");
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.locator("#move-x")).toHaveValue("24");
+
+  // The moved room breaks a door, so an install has to be asked for twice.
+  await page.getByLabel("Install even when the layout has errors").check();
+
+  await expect(page.locator("[data-install-section]")).toContainText("Install in the game");
+  await expect(page.locator("#install-name")).toHaveValue("MAP_000.cvr");
+
+  // A probe name keeps the test off the fixture the other tests open.
+  await page.fill("#install-name", "PROBE-A.cvr");
+  await page.getByRole("button", { name: /Write and install PROBE-A.cvr/ }).click();
+
+  const result = page.locator("[data-install-result]");
+  await expect(result).toHaveAttribute("data-install-result", "changed");
+  await expect(result).toContainText("added PROBE-A.cvr");
+  await expect(result).toContainText("PROBE-A.cvr is in the game folder");
+  await expect(page.locator("[data-playtest]")).toContainText("Start the game");
+  await expect(page.locator("[data-playtest]")).toContainText("SaveGame");
+
+  const state = await (await page.request.get("/api/state")).json();
+  expect(state.game).toBeTruthy();
+  expect(state.layout.name).toBe("MAP_000.cvr");
+
+  await page.request.post("/api/revert", { data: {} });
+});
+
 test("everything the page keeps survives a reload", async ({ page }) => {
   const before = await rooms(page);
 
+  const target = before.find((candidate) => candidate.name === "DAC_005")!;
+
   await page.locator('[data-room="DAC_005"]').click();
+  await expect(page.locator("#move-x")).toHaveValue(String(target.x));
   await page.fill("#move-x", "24");
   await page.fill("#move-z", "-6");
   await page.getByRole("button", { name: "Move", exact: true }).click();

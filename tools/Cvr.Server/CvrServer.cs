@@ -149,6 +149,24 @@ public static class CvrServer
             }
         });
 
+        app.MapPost("/api/install", async (HttpContext context, InstallRequest body, ServerSession s, EventHub h) =>
+        {
+            try
+            {
+                object result = await s.InstallAsync(body.Name, body.Force);
+                h.Publish("layout-installed");
+                return Ok(result);
+            }
+            catch (SessionException error)
+            {
+                return Fail(context, error.Code, error.Message, error.Status);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return Fail(context, "install_failed", error.Message, 500);
+            }
+        });
+
         app.MapGet("/api/events", async (HttpContext context, EventHub hub) =>
         {
             context.Response.ContentType = "text/event-stream";
@@ -245,6 +263,7 @@ public static class CvrServer
             ["/api/room/actors"] = Post("List every actor in one room map, with its class and place.", "room"),
             ["/api/room/check"] = Post("Write a room map out again and say whether every byte survived.", "room"),
             ["/api/write"] = Post("Write the open layout to a path.", "path", "force"),
+            ["/api/install"] = Post("Write the open layout into the game's Maps folder, keeping what was there as .bak.", "name", "force"),
             ["/api/events"] = Get("Server-sent events: layout-changed, layout-written, layout-opened, game-connected."),
         },
     };
@@ -288,6 +307,8 @@ public static class CvrServer
     public sealed record SaveRequest(string? Room, bool Save);
 
     public sealed record WriteRequest(string? Path, bool Force);
+
+    public sealed record InstallRequest(string? Name, bool Force);
 
     public sealed record DiffRequest(string? Path);
 }
