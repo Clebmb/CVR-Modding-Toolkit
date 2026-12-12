@@ -861,16 +861,17 @@ public sealed class ServerSession
                     cached = entry.Cached,
                     actors = entry.Report.Actors,
                     layers = entry.Report.Layers,
+                    sprites = entry.Report.Sprites,
                     error = (string?)null,
                 });
             }
             catch (FileNotFoundException error)
             {
-                results.Add(new { room = name, path = error.FileName ?? string.Empty, milliseconds = 0, cached = false, actors = Array.Empty<RoomActor>(), layers = Array.Empty<RoomArtLayer>(), error = error.Message });
+                results.Add(new { room = name, path = error.FileName ?? string.Empty, milliseconds = 0, cached = false, actors = Array.Empty<RoomActor>(), layers = Array.Empty<RoomArtLayer>(), sprites = Array.Empty<ActorSprite>(), error = error.Message });
             }
             catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException)
             {
-                results.Add(new { room = name, path = string.Empty, milliseconds = 0, cached = false, actors = Array.Empty<RoomActor>(), layers = Array.Empty<RoomArtLayer>(), error = error.Message });
+                results.Add(new { room = name, path = string.Empty, milliseconds = 0, cached = false, actors = Array.Empty<RoomActor>(), layers = Array.Empty<RoomArtLayer>(), sprites = Array.Empty<ActorSprite>(), error = error.Message });
             }
         }
 

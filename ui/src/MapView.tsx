@@ -251,7 +251,12 @@ export function MapView({ rooms, selected, onSelect, art = {}, showArt = false, 
                 (entry?.actors ?? []).map((actor, index) => {
                   const { cx, cy } = place(room, actor);
                   const unknown = unknownClass(actor.class);
+                  const sprite = entry?.sprites?.find((item) => item.class === actor.class);
                   const text = `${actor.class} ${actor.name} at (${Math.round(actor.x)}, ${Math.round(actor.y)}, ${Math.round(actor.z)})${unknown ? " · unknown class" : ""}`;
+
+                  // The real image, when the class has one, at the actor's own place.
+                  const tall = 0.5;
+                  const wide = sprite && sprite.height > 0 ? (tall * sprite.width) / sprite.height : tall;
 
                   return (
                     <g
@@ -259,18 +264,31 @@ export function MapView({ rooms, selected, onSelect, art = {}, showArt = false, 
                       data-actor={actor.name}
                       data-class={actor.class}
                       data-unknown={unknown ? "true" : "false"}
+                      data-sprite={sprite?.image ? "true" : "false"}
                       pointerEvents="none"
                     >
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={0.055}
-                        fill={unknown ? "var(--red)" : "var(--green)"}
-                        fillOpacity={0.9}
-                        stroke="rgba(0,0,0,0.6)"
-                        strokeWidth={0.6}
-                        vectorEffect="non-scaling-stroke"
-                      />
+                      {sprite?.image ? (
+                        <image
+                          href={`data:image/png;base64,${sprite.image}`}
+                          x={cx - wide / 2}
+                          y={cy - tall / 2}
+                          width={wide}
+                          height={tall}
+                          preserveAspectRatio="none"
+                          style={{ imageRendering: "pixelated" }}
+                        />
+                      ) : (
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={0.055}
+                          fill={unknown ? "var(--red)" : "var(--green)"}
+                          fillOpacity={0.9}
+                          stroke="rgba(0,0,0,0.6)"
+                          strokeWidth={0.6}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      )}
                       <title>{text}</title>
                     </g>
                   );

@@ -248,7 +248,9 @@ room, so a click selects that room.
 - **Room view** – two switches on the map, **Actors** and **Room art**, both off
   at first. **Actors** draws a small dot for every actor in each room in view, at
   its own x and z, and its class, name and place on hover; a class the build
-  cannot place is still drawn, marked as unknown. **Room art** asks for the room's
+  cannot place is still drawn, marked as unknown. When an actor class keeps a real
+  PNG, the sprite itself draws at the actor, and the panel shows that image and
+  its size. **Room art** asks for the room's
   background and foreground layers and reports each one: the size it would draw,
   or the reason it cannot. Nothing is guessed. The rooms in view are read once
   each and kept in a cache on the server, which reports how long the first read

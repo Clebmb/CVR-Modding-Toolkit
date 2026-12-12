@@ -104,3 +104,33 @@ inside compressed data, not an image: its chunk header is nonsense.
 decoder. If a PNG of `TEX_Tileset_DAC` and `TEX_Tileset_DAC_Emissive` (or the
 editor's own export) arrives, `TileMapArt` composes the layers with no other
 change; the cache, the API and the page are already built for it.
+
+### D3a — The Oodle route, checked (12 December 2026)
+
+**Found:** nothing to call. The game folder is the Unreal project, not a build:
+no `.exe`, no `.pak`, no `.ucas`/`.utoc`, no `.uexp` or `.ubulk`, and no
+`oo2core_*_win64.dll` anywhere inside it. The only binary is the editor plugin
+`Plugins/SpriteTools/Binaries/Win64/UnrealEditor-SpriteTools.dll`, which has no
+Oodle export. The engine folder the project names
+(`%LOCALAPPDATA%\UnrealEngine\5.4`) holds only `Saved/Config`, so there is no
+engine `oo2core` DLL on this machine either. The function that refused is
+therefore not one function but the whole route: there is no Oodle decoder to
+call, so `OodleLZ_Decompress` was never reached.
+
+**What does decode:** 27 texture packages in `Content` keep a real PNG (an
+`IHDR` chunk of length 13), all small UI and effect sprites: `TEX_Star` 7×7,
+`TEX_HealthBar` 64×3, `TEX_ChainLink` 6×130, `TEX_PlayerIcon_Inner` 4×4. Every
+tile sheet, every object sprite such as `TEX_Chest_Brown`, and every candle
+texture is cooked with no PNG. So the sheets are still blocked, and so are most
+scene objects.
+
+**Used instead:** the actor image path. A room names an actor class, the class
+package names a sprite, the sprite names a texture, and that texture is cut out
+when it has a PNG. `DAC_018` has two `BP_FallingSpike_C` actors and their real
+6 × 130 chain sprite draws on the map; the other eight classes of the room say
+why they have no image. `DAC_000` has 9 classes and none of them decodes.
+
+**Unproven:** whether a shipped build of the game would put an `oo2core` DLL
+next to the executable. If the owner has the installed game, one DLL plus its
+`OodleLZ_Decompress` export would open the sheets; the tile compose path is
+written and waiting.

@@ -846,6 +846,18 @@ actors and their art on top. Two switches, both off by default.
   **Room art** draws every layer that decoded, in BG1, BG2, FG order, and lists
   each layer with its size or its reason.
 
+`SpriteArt` adds the image of each actor class, found three packages deep: the
+room names the class, the class names a sprite, the sprite names a texture, and
+the texture is cut out when the editor kept a PNG. 27 textures in the game keep
+one, all small UI and effect sprites. `DAC_018` draws its two falling spikes with
+the real 6 × 130 chain sprite; the page lists every class of the room and says
+which has an image and which has none.
+
+**The Oodle route:** there is no decoder to call. The game folder is the Unreal
+project, not a build (no `.exe`, `.pak`, `.ucas`, `.uexp` or `ubulk`), and the
+engine folder the project names holds only `Saved/Config`. So the route stopped
+before any function: no `oo2core_*_win64.dll` exists on this machine. See D3a.
+
 **What the real game gives, 12 December 2026:** `DAC_000` has 16 actors and three
 layers. The layers are found and their world sizes read (BG1 2752 × 1472, FG
 3072 × 1472), but no layer decodes: the tile sheet `TEX_Tileset_DAC` is a cooked

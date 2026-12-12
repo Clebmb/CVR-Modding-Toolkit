@@ -288,8 +288,7 @@ input[type="number"] {
 }
 
 .art-layer {
-  display: flex;
-  gap: 8px;
+  display: block;
   font-size: 11px;
   line-height: 1.4;
   padding: 4px 6px;
@@ -298,12 +297,21 @@ input[type="number"] {
   border-left: 2px solid var(--red);
 }
 
+.art-sprite {
+  display: block;
+  margin-top: 4px;
+  image-rendering: pixelated;
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.08) 0% 25%, transparent 0% 50%) 50% / 8px 8px;
+  border-radius: 3px;
+}
+
 .art-layer--ready {
   border-left-color: var(--green);
 }
 
 .art-layer__name {
-  min-width: 34px;
+  display: block;
   font-weight: 600;
 }
 

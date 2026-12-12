@@ -75,6 +75,15 @@ export type RoomArtLayer = {
   worldHeight: number;
 };
 
+export type ActorSprite = {
+  class: string;
+  texture: string;
+  width: number;
+  height: number;
+  image: string | null;
+  reason: string;
+};
+
 export type RoomArtRoom = {
   room: string;
   path: string;
@@ -82,6 +91,7 @@ export type RoomArtRoom = {
   cached: boolean;
   actors: RoomActorInfo[];
   layers: RoomArtLayer[];
+  sprites: ActorSprite[];
   error: string | null;
 };
 

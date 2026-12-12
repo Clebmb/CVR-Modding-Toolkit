@@ -57,7 +57,8 @@ public sealed class RoomArtCache
             RoomArtReport report = RoomArt.Read(room, gameFolder);
             watch.Stop();
 
-            long bytes = report.Layers.Where(layer => layer.Image is not null).Sum(layer => (long)layer.Image!.Length);
+            long bytes = report.Layers.Where(layer => layer.Image is not null).Sum(layer => (long)layer.Image!.Length)
+                + report.Sprites.Where(sprite => sprite.Image is not null).Sum(sprite => (long)sprite.Image!.Length);
             var entry = new RoomArtEntry(report, bytes, (int)watch.ElapsedMilliseconds, false);
 
             _rooms[room] = entry;

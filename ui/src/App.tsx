@@ -741,6 +741,33 @@ export function App() {
                     {!artByRoom[room.name].layers.some((layer) => layer.status === "ready") && (
                       <div className="note">No layer of this room could be decoded. Nothing is drawn for it, and no art is guessed.</div>
                     )}
+
+                    <div className="art-sprites" data-art-sprites={String((artByRoom[room.name].sprites ?? []).filter((sprite) => sprite.image).length)}>
+                      <div className="mono">
+                        actor images: {(artByRoom[room.name].sprites ?? []).filter((sprite) => sprite.image).length} of{" "}
+                        {(artByRoom[room.name].sprites ?? []).length} classes
+                      </div>
+
+                      {(artByRoom[room.name].sprites ?? []).map((sprite) => (
+                        <div className={sprite.image ? "art-layer art-layer--ready" : "art-layer"} key={sprite.class} data-sprite-status={sprite.image ? "ready" : "none"}>
+                          <span className="art-layer__name">{sprite.class}</span>
+                          <span className="art-layer__text">
+                            {sprite.image
+                              ? `${sprite.width} × ${sprite.height} · ${sprite.texture}`
+                              : `no image — ${sprite.reason}`}
+                          </span>
+                          {sprite.image && (
+                            <img
+                              className="art-sprite"
+                              data-sprite-image={sprite.class}
+                              src={`data:image/png;base64,${sprite.image}`}
+                              alt={`${sprite.class} at ${sprite.width} × ${sprite.height}`}
+                              style={{ width: `${Math.min(96, Math.max(24, sprite.width * 3))}px`, height: `${Math.min(160, Math.max(24, sprite.height * 3))}px` }}
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
