@@ -321,6 +321,34 @@ public class PersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_layout_list_and_the_open_layout_report_the_same_errors()
+    {
+        await using var world = new World(_root);
+        await world.Connect();
+
+        // The list reads the file from disk; opening the same layout must give the
+        // same findings count. This is the badge a person sees in the Layouts list.
+        JsonElement maps = await world.Get("/api/maps");
+        JsonElement listed = maps.GetProperty("maps").EnumerateArray().Single(map => map.GetProperty("name").GetString() == "MAP_000.cvr");
+        JsonElement opened = await world.Post("/api/open", new { name = "MAP_000.cvr" });
+        JsonElement findings = opened.GetProperty("layout").GetProperty("findings");
+
+        Assert.Equal(listed.GetProperty("errors").GetInt32(), findings.EnumerateArray().Count(finding => finding.GetProperty("level").GetString() == "error"));
+        Assert.Equal(listed.GetProperty("warnings").GetInt32(), findings.EnumerateArray().Count(finding => finding.GetProperty("level").GetString() == "warning"));
+
+        // An install writes a new file, so the list must show it with its own count.
+        await world.Post("/api/install", new { name = "PROBE-B.cvr", force = true });
+
+        JsonElement next = await world.Get("/api/maps");
+        JsonElement probe = next.GetProperty("maps").EnumerateArray().Single(map => map.GetProperty("name").GetString() == "PROBE-B.cvr");
+        JsonElement reopened = await world.Post("/api/open", new { name = "PROBE-B.cvr" });
+        JsonElement after = reopened.GetProperty("layout").GetProperty("findings");
+
+        Assert.Equal(118, probe.GetProperty("rooms").GetInt32());
+        Assert.Equal(probe.GetProperty("errors").GetInt32(), after.EnumerateArray().Count(finding => finding.GetProperty("level").GetString() == "error"));
+    }
+
+    [Fact]
     public async Task An_install_without_a_game_folder_is_a_typed_400()
     {
         await using var world = new World(_root);

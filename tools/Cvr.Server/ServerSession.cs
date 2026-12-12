@@ -1007,6 +1007,98 @@ public sealed partial class ServerSession
         }
     }
 
+    /// <summary>
+    /// Move one actor inside a copy of the room package, and turn it when a rotation
+    /// is given. The game's own package is not touched.
+    /// </summary>
+    public object RoomMove(string room, string actor, double x, double y, double z, double? pitch, double? yaw, double? roll, string? output)
+    {
+        bool turn = pitch is not null || yaw is not null || roll is not null;
+        var place = new ActorPlace(x, y, z, pitch ?? 0, yaw ?? 0, roll ?? 0);
+
+        return RoomEdit(room, actor, output, "move", (path, target) => RoomEditor.Move(room, path, actor, place, target, turn));
+    }
+
+    /// <summary>Copy one actor and its parts, moved by an offset, into a copy of the room package.</summary>
+    public object RoomDuplicate(string room, string actor, double dx, double dy, double dz, string? output) =>
+        RoomEdit(room, actor, output, "duplicate", (path, target) => RoomEditor.Duplicate(room, path, actor, dx, dy, dz, target));
+
+    /// <summary>Delete one actor from a copy of the room package.</summary>
+    public object RoomDelete(string room, string actor, string? output) =>
+        RoomEdit(room, actor, output, "delete", (path, target) => RoomEditor.Delete(room, path, actor, target));
+
+    /// <summary>Put the edited copy of one room package in the game folder, keeping what was there as .bak.</summary>
+    public object RoomInstall(string room, string? path)
+    {
+        string game = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+        string file = path ?? EditPath(room);
+
+        try
+        {
+            return RoomEditor.Install(room, game, file);
+        }
+        catch (RoomEditException error)
+        {
+            throw new SessionException("bad_room_edit", error.Message);
+        }
+    }
+
+    private object RoomEdit(string room, string actor, string? output, string kind, Func<string, string, RoomEditResult> edit)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(room);
+        string game = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
+        string path = RoomPackage.PathOf(game, room);
+        string target = output ?? EditPath(room);
+
+        try
+        {
+            RoomEditor.RefuseGameWrite(game, target);
+            RoomEditResult result = edit(path, target);
+
+            return new
+            {
+                kind,
+                room = result.Room,
+                actor = result.Actor,
+                change = result.Summary,
+                output = result.Output,
+                backup = result.Backup,
+                bytesBefore = result.BytesBefore,
+                bytesAfter = result.BytesAfter,
+                changedBytes = result.ChangedBytes,
+                changes = result.Changes,
+                sha256Before = result.Sha256Before,
+                sha256After = result.Sha256After,
+                actors = result.ActorsAfter,
+                added = result.Added,
+                removed = result.Removed,
+                changed = result.Changed,
+                checks = new { actorsMatch = result.ActorsMatch, othersUnchanged = result.OthersUnchanged, parses = result.Parses },
+            };
+        }
+        catch (FileNotFoundException error)
+        {
+            throw new SessionException("room_package_missing", error.Message, 404);
+        }
+        catch (ArgumentException error)
+        {
+            throw new SessionException("bad_room_name", error.Message);
+        }
+        catch (RoomEditException error)
+        {
+            throw new SessionException("bad_room_edit", error.Message);
+        }
+    }
+
+    /// <summary>Where an edit writes its copy: beside the workspace file, never in the game folder.</summary>
+    private string EditPath(string room)
+    {
+        string? workspace = WorkspacePath;
+        string folder = (workspace is null ? null : System.IO.Path.GetDirectoryName(workspace)) ?? System.IO.Path.GetTempPath();
+
+        return System.IO.Path.Combine(folder, "edits", room + ".umap");
+    }
+
     /// <summary>Write one room map out again and say whether every byte survived.</summary>
     public object RoomCheck(string room)
     {

@@ -142,6 +142,18 @@ public static class CvrServer
         app.MapPost("/api/room/check", (HttpContext context, RoomRequest body, ServerSession s) =>
             Handle(context, () => s.RoomCheck(body.Room ?? string.Empty)));
 
+        app.MapPost("/api/room/move", (HttpContext context, RoomMoveRequest body, ServerSession s) =>
+            Handle(context, () => s.RoomMove(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.X, body.Y, body.Z, body.Pitch, body.Yaw, body.Roll, body.Output)));
+
+        app.MapPost("/api/room/duplicate", (HttpContext context, RoomDuplicateRequest body, ServerSession s) =>
+            Handle(context, () => s.RoomDuplicate(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.Dx, body.Dy, body.Dz, body.Output)));
+
+        app.MapPost("/api/room/delete", (HttpContext context, RoomActorRequest body, ServerSession s) =>
+            Handle(context, () => s.RoomDelete(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.Output)));
+
+        app.MapPost("/api/room/install", (HttpContext context, RoomInstallRequest body, ServerSession s) =>
+            Handle(context, () => s.RoomInstall(body.Room ?? string.Empty, body.Path)));
+
         app.MapPost("/api/write", async (HttpContext context, WriteRequest body, ServerSession s, EventHub h) =>
         {
             try
@@ -328,6 +340,10 @@ public static class CvrServer
             ["/api/room/art"] = Post("Actors and art layers for the rooms the page draws, from a cache.", "rooms"),
             ["/api/room/actors"] = Post("List every actor in one room map, with its class and place.", "room"),
             ["/api/room/check"] = Post("Write a room map out again and say whether every byte survived.", "room"),
+            ["/api/room/move"] = Post("Move an actor in a copy of the room package, and turn it when a rotation is given.", "room", "actor", "x", "y", "z", "pitch", "yaw", "roll", "output"),
+            ["/api/room/duplicate"] = Post("Copy an actor and its parts into a copy of the room package.", "room", "actor", "dx", "dy", "dz", "output"),
+            ["/api/room/delete"] = Post("Delete an actor from a copy of the room package.", "room", "actor", "output"),
+            ["/api/room/install"] = Post("Put the edited copy of a room package in the game folder, keeping what was there as .bak.", "room", "path"),
             ["/api/write"] = Post("Write the open layout to a path.", "path", "force"),
             ["/api/install"] = Post("Write the open layout into the game's Maps folder, keeping what was there as .bak.", "name", "force"),
             ["/api/games"] = Get("Every game folder this machine knows: the shipped build and the source project, with their layouts."),
@@ -379,6 +395,14 @@ public static class CvrServer
     public sealed record PairRequest(string? Room, string? Side, string? Area, int? Width = null, int? Height = null, string[]? Doors = null);
 
     public sealed record RoomRequest(string? Room);
+
+    public sealed record RoomActorRequest(string? Room, string? Actor, string? Output);
+
+    public sealed record RoomMoveRequest(string? Room, string? Actor, double X, double Y, double Z, double? Pitch = null, double? Yaw = null, double? Roll = null, string? Output = null);
+
+    public sealed record RoomDuplicateRequest(string? Room, string? Actor, double Dx, double Dy, double Dz, string? Output = null);
+
+    public sealed record RoomInstallRequest(string? Room, string? Path);
 
     public sealed record RoomsRequest(string[]? Rooms);
 
