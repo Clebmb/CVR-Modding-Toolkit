@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Threading.Channels;
+using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Mods;
 using Microsoft.AspNetCore.Builder;
@@ -100,7 +101,13 @@ public static class CvrServer
             Handle(context, () => { object state = s.Move(body.Room ?? string.Empty, body.X, body.Z); h.Publish("layout-changed"); return state; }));
 
         app.MapPost("/api/add", (HttpContext context, AddRequest body, ServerSession s, EventHub h) =>
-            Handle(context, () => { object state = s.Add(body.Area ?? string.Empty, body.X, body.Z); h.Publish("layout-changed"); return state; }));
+            Handle(context, () => { object state = s.Add(body.Area ?? string.Empty, body.X, body.Z, body.Width, body.Height, body.Doors); h.Publish("layout-changed"); return state; }));
+
+        app.MapPost("/api/new", (HttpContext context, NewRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.NewLayout(body.Name); h.Publish("layout-opened"); return state; }));
+
+        app.MapPost("/api/pair", (HttpContext context, PairRequest body, ServerSession s, EventHub h) =>
+            Handle(context, () => { object state = s.Pair(body.Room, body.Side, body.Area, body.Width, body.Height, body.Doors); h.Publish("layout-changed"); return state; }));
 
         app.MapPost("/api/remove", (HttpContext context, RoomRequest body, ServerSession s, EventHub h) =>
             Handle(context, () => { object state = s.Remove(body.Room ?? string.Empty); h.Publish("layout-changed"); return state; }));
@@ -282,6 +289,10 @@ public static class CvrServer
         {
             return Fail(context, "layout_unreadable", error.Message, 400);
         }
+        catch (LayoutEditException error)
+        {
+            return Fail(context, "bad_edit", error.Message, 400);
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return Fail(context, "io", error.Message, 500);
@@ -303,7 +314,9 @@ public static class CvrServer
             ["/api/game"] = Post("Connect a game folder.", "folder"),
             ["/api/open"] = Post("Open a layout by file name.", "name"),
             ["/api/move"] = Post("Move a room.", "room", "x", "z"),
-            ["/api/add"] = Post("Add a room to an area.", "area", "x", "z"),
+            ["/api/add"] = Post("Add a room to an area, with an entered size and doors or with the base map's.", "area", "x", "z", "width", "height", "doors"),
+            ["/api/new"] = Post("Make an empty layout with a file name; a shipped name is refused.", "name"),
+            ["/api/pair"] = Post("Put a room beside another one and pair their doors in one step.", "room", "side", "area", "width", "height", "doors"),
             ["/api/remove"] = Post("Remove a room.", "room"),
             ["/api/duplicate"] = Post("Duplicate a room beside itself, with the next free name.", "room"),
             ["/api/undo"] = Post("Take the last change back."),
@@ -359,7 +372,11 @@ public static class CvrServer
 
     public sealed record MoveRequest(string? Room, int X, int Z);
 
-    public sealed record AddRequest(string? Area, int X, int Z);
+    public sealed record AddRequest(string? Area, int X, int Z, int? Width = null, int? Height = null, string[]? Doors = null);
+
+    public sealed record NewRequest(string? Name);
+
+    public sealed record PairRequest(string? Room, string? Side, string? Area, int? Width = null, int? Height = null, string[]? Doors = null);
 
     public sealed record RoomRequest(string? Room);
 

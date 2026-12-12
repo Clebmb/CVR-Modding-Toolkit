@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Cvr.Core.Authoring;
 using Cvr.Core.Content;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
@@ -317,7 +318,102 @@ public sealed partial class ServerSession
             }
         });
 
-    public object Add(string area, int x, int z) => Edit($"added a {area} room at ({x}, {z})", project => LayoutEditor.Add(project, area, x, z, _registry, _pool));
+    public object Add(string area, int x, int z, int? width = null, int? height = null, string[]? doors = null) =>
+        Edit($"added a {area} room at ({x}, {z})", project =>
+        {
+            RoomSpec? spec = Spec(width, height, doors);
+
+            return spec is null
+                ? LayoutEditor.Add(project, area, x, z, _registry, _pool)
+                : NewMap.Add(project, area, x, z, spec, _registry, _pool);
+        });
+
+    /// <summary>
+    /// A layout from nothing: no rooms, a file name, and the name rule that keeps a
+    /// shipped layout safe.
+    /// </summary>
+    public object NewLayout(string? name)
+    {
+        lock (_gate)
+        {
+            string cleaned = NewMap.CheckFileName(name ?? string.Empty);
+
+            if (GameFolder is not null)
+            {
+                NewMap.RefuseExisting(cleaned, MapsFolder());
+            }
+
+            Project project = NewMap.Create(cleaned);
+
+            _history = new LayoutHistory(project);
+            _baseline = null;
+            _import = null;
+            _seed = null;
+            _seedLayout = null;
+            LayoutName = cleaned;
+            LayoutPath = null;
+
+            PersistLocked();
+
+            return State();
+        }
+    }
+
+    /// <summary>Put a room beside another one and pair their doors in one step.</summary>
+    public object Pair(string? room, string? side, string? area, int? width, int? height, string[]? doors) =>
+        Edit($"paired a {area} room beside {room}", project =>
+        {
+            if (string.IsNullOrWhiteSpace(room)) throw new SessionException("bad_edit", "name the room to pair from.");
+            if (string.IsNullOrWhiteSpace(area)) throw new SessionException("bad_edit", "name the area of the new room.");
+
+            return NewMap.Pair(project, room, Side(side), area, Spec(width, height, doors), _registry, _pool);
+        });
+
+    /// <summary>The size and doors a request entered, or null when it entered none.</summary>
+    private static RoomSpec? Spec(int? width, int? height, string[]? doors)
+    {
+        if (width is null && height is null && (doors is null || doors.Length == 0)) return null;
+
+        var list = new List<Door>();
+
+        foreach (string text in doors ?? Array.Empty<string>())
+        {
+            list.Add(Door(text));
+        }
+
+        return RoomSpec.With(width ?? 1, height ?? 1, list.ToArray());
+    }
+
+    private static Door Door(string text)
+    {
+        int colon = text.IndexOf(':', StringComparison.Ordinal);
+
+        if (colon <= 0)
+        {
+            throw new SessionException("bad_edit", $"'{text}' is not a door; write it as side:x,z, for example left:0,0.");
+        }
+
+        string[] cell = text[(colon + 1)..].Split(',');
+
+        if (cell.Length != 2
+            || !int.TryParse(cell[0], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int x)
+            || !int.TryParse(cell[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int z))
+        {
+            throw new SessionException("bad_edit", $"'{text}' is not a door; write it as side:x,z, for example left:0,0.");
+        }
+
+        return new Door(x, z, Side(text[..colon]));
+    }
+
+    private static Direction Side(string? text) => text?.Trim().ToLowerInvariant() switch
+    {
+        "left" => Direction.Left,
+        "right" => Direction.Right,
+        "up" => Direction.Up,
+        "down" => Direction.Down,
+        null or "" => Direction.Right,
+        _ => throw new SessionException("bad_edit", $"'{text}' is not a side; write left, right, up or down."),
+    };
 
     public object Duplicate(string room) => Edit($"duplicated {room}", project => LayoutEditor.Duplicate(project, room, _registry, _pool));
 
