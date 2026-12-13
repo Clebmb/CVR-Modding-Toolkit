@@ -44,6 +44,7 @@ public static class GameValidator
         CheckEnemyClasses(facts, findings);
         CheckItems(facts, findings);
         CheckStarts(facts, findings);
+        CheckSpawners(facts, findings);
         CheckItemKinds(facts, findings);
         CheckContainers(facts, findings);
         CheckChestFlags(facts, findings);
@@ -311,6 +312,39 @@ public static class GameValidator
             {
                 File = RoomFile(room),
                 Row = room,
+            });
+        }
+    }
+
+    /// <summary>
+    /// A spawner row is an enemy: the game spawns the enemy the row is named for.
+    /// A row whose name the enemy table does not hold cannot spawn anything.
+    /// </summary>
+    private static void CheckSpawners(GameFacts facts, List<Finding> findings)
+    {
+        var spawners = facts.Table("DT_SpawnerParameter").ToList();
+
+        if (spawners.Count == 0)
+        {
+            return;
+        }
+
+        var enemies = facts.Table(EnemyTable).Select(row => row.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (enemies.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.SpawnerEnemyUnknown, "DT_SpawnerParameter.uasset", string.Empty, string.Empty,
+                $"{EnemyTable}.uasset was not read, so the {spawners.Count} spawner row(s) could not be checked against the enemies."));
+            return;
+        }
+
+        foreach (GameRow row in spawners.Where(row => !enemies.Contains(row.Name)))
+        {
+            findings.Add(new Finding(FindingCodes.SpawnerEnemyUnknown, FindingLevel.Error, row.Name, null,
+                $"DT_SpawnerParameter.uasset row {row.Name} names an enemy, but {EnemyTable}.uasset has no row named {row.Name}.")
+            {
+                File = "DT_SpawnerParameter.uasset",
+                Row = row.Name,
             });
         }
     }

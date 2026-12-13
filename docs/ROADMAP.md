@@ -1533,7 +1533,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 33 | Room art | `*_BG1..BG4`, `*_FG` packages | real `DAC_000_BG1`; view needs oo2core 2.9.12 | no | Plan |
 | 34 | Enemy sheet | `DT_EnemyParameter` (SEnemyParameter) | real `Skeleton` row | no | **Built** |
 | 35 | Placement palette | `.umap` `BP_EnemyPlaceholder` (`DefaultSpawn`, `DefaultWeight`) | `DAC_000`: add a Skeleton | no | **Built** |
-| 36 | Spawner rules | `DT_SpawnerParameter` | real `Zombie` and `MedusaHead` rows | no | Plan |
+| 36 | Spawner rules | `DT_SpawnerParameter` | real `Zombie` and `MedusaHead` rows | no | **Built** |
 | 37 | Patrol | nothing found on the placeholder yet | read enemy assets first | no | Plan, unread |
 | 38 | Item sheets | 8 item tables and `DT_ItemParameter` | real `Potion` and weapon rows | no | **Built** |
 | 39 | Drop grid | `DT_EnemyDrop`, `DT_CandleDrop`, `DT_CandleDropGroup` | real rows, 13/11/6 | no | **Built** (single values built in 23) |
@@ -1577,6 +1577,18 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 **Test.** `TableTests` reads the real row and writes `RoomWidth` 2 → 3 into a copy. The copy reads back 3, the 119 row names are unchanged, the game's own file still reads 2, and every other value compares equal. The page shot `docs/shots/11-game-data-rooms.png` shows the same write and its note.
 
 **Read only.** `RoomType` is an enum, and `DoorList` is an array: this build reads both and writes neither. A row that does not hold a value cannot have one added.
+
+## Phase 36 — Spawner rules [BUILT]
+
+**What a person does.** Opens **Game data → Tables → Spawners**, picks a row such as `Zombie`, and changes the spawn radius, the safe zone, the off-screen switch, the maximum count or the delay in place. The sheet is the phase 29 table engine and has the same cards, Set and **Check only**; no new writer.
+
+**What the table holds, measured 13 December 2026.** Nine rows, each named for an enemy: `Zombie` (SpawnRadius 500, MaxSpawnCount 5), `Ghoul`, `MedusaHead` (OffScreenSpawnV true, SpawnDelay 2, SpawnRadius 300, SafeZoneRadius 400, MaxSpawnCount 8), `GorgonHead`, `Ghost`, `Gelso`, `Altair`, `WingedGuard` and `WingedSkeleton`. A row holds only the values it sets, so `Zombie` shows two of the five names and nothing is invented.
+
+**The gate learns one rule, and it passes.** `SPAWNER_ENEMY_UNKNOWN`: a spawner row whose name is not a row of `DT_EnemyParameter` is an error, because the row is the enemy the game spawns. All nine names are enemy rows on his install, so the rule finds nothing and the unproven list stays at 5. The enemy table is read by the same pass as before; `DT_SpawnerParameter` joins the tables the loader reads, which adds a few milliseconds. When the enemy table cannot be read, the rule says it cannot tell instead of passing.
+
+**Test.** `SpawnerTests`: the sheet exists and the table has nine rows; the real `Zombie` reads 500 and 5, and `MedusaHead` reads 300, 400 and 8; `SpawnRadius` 500 → 600 is written to a copy of the table, the copy reads 600 with nine rows, `MaxSpawnCount` 5 and `MedusaHead` at 300, and the game's own table still reads 500; `wide` is refused with its own value and "nothing was written"; a fixture row named `NoSuchEnemy` fails the rule with `DT_SpawnerParameter.uasset` and the row, and the real tables raise none. Shot: `docs/shots/26-spawners.png`.
+
+**Not built.** A spawner row cannot be added or deleted, and the sheet cannot be installed; the table engine says both, as it does for every sheet.
 
 ## Phase 35 — Placement palette [BUILT]
 

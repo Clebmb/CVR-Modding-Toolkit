@@ -132,6 +132,15 @@ public static class Sheets
                 new TableGroup("Its drops", new[] { "CommonDrop", "RareDrop" }),
                 new TableGroup("Weight", new[] { "DropRatio" }),
             }),
+        new TableSheet(
+            "DT_SpawnerParameter",
+            "Spawners",
+            "One row per enemy that spawns more of its kind: how far it spawns, how many, how long it waits and the safe zone. The row name is the enemy, and it must be a row of the enemy table.",
+            new[]
+            {
+                new TableGroup("Where it spawns", new[] { "SpawnRadius", "SafeZoneRadius", "OffScreenSpawnV" }),
+                new TableGroup("How many and how often", new[] { "MaxSpawnCount", "SpawnDelay" }),
+            }),
     };
 
     /// <summary>The sheet for one table key, or null when the table has no sheet.</summary>

@@ -288,6 +288,16 @@ try {
   await page.locator('[data-placement-written]').waitFor({ timeout: 30_000 });
   await page.locator('[data-placement-written]').scrollIntoViewIfNeeded();
   await shot("25-placements.png");
+
+  // Phase 36: the spawner rows. A radius checked on a copy of the table.
+  await page.locator('[data-game-view="tables"]').click();
+  await page.locator('[data-sheet="Spawners"]').click();
+  await page.locator('[data-table-row="Zombie"]').click();
+  await page.locator('[data-table-field="SpawnRadius"]').waitFor();
+  await page.locator('[data-table-field="SpawnRadius"] input').fill("600");
+  await page.locator('[data-set-field="SpawnRadius"]').click();
+  await page.locator('[data-table-written]').waitFor({ timeout: 30_000 });
+  await shot("26-spawners.png");
   await page.locator('[data-table-dry]').uncheck();
 
   /* ---------- a temp game copy: Mods with Undo ---------- */

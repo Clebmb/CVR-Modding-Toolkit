@@ -171,6 +171,7 @@ public static class GameFactsLoader
         "Item/DT_WeaponParameter",
         "DT_CandleDropParameter",
         "DT_CandleDropGroupParameter",
+        "DT_SpawnerParameter",
         "DT_RequirementParameter",
     };
 
