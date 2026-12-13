@@ -123,11 +123,11 @@ the file was read back.
   toolkit's own edits folder, with a `.bak` first.
 ## Part two, 13 December 2026
 
-**17 of 39 new phases are built**: 29 (room sheet), 30 (layers), 31 (starts
+**18 of 39 new phases are built**: 29 (room sheet), 30 (layers), 31 (starts
 and door links), 34 (enemy sheet), 35 (placement palette), 36 (spawner rules),
-46 (music sheet), 47 (sound assignment), 52 (string editor), 38 (item sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules),
+46 (music sheet), 47 (sound assignment), 52 (string editor), 53 (locres), 38 (item sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules),
 55 (save reader), 63 (validation rules), 64 (install gate) and 65 (MCP tools for
-the panels that exist). The other 22 are planned in `docs/ROADMAP.md` and are not
+the panels that exist). The other 21 are planned in `docs/ROADMAP.md` and are not
 claimed here.
 
 | Phase | What it is | State | The number that proves it |
@@ -138,6 +138,7 @@ claimed here.
 | 35 | Placement palette | built, 2 things marked | 3 placeholders in `DAC_000` (`Skeleton`, `Valkyrie`, `Skeleton`), 73 enemy names; a copy gets `Ghoul` at (100, 0, 200) with the other three unchanged |
 | 36 | Spawner rules | built | 9 rows; `Zombie` 500/5 and `MedusaHead` 300/400/8; `SpawnRadius` 500 → 600 in a copy, the game keeps 500; `SPAWNER_ENEMY_UNKNOWN` passes on all nine |
 | 46 | Music sheet | built, 1 thing marked | 69 rows, 225 writable values; `BGM_DarkChapel` wave `DOS_DarkChapel`, loop 745472 to 4640001; `LoopStart` + 1024 in a copy with the game unchanged |
+| 53 | Locres | built, 2 things marked | 1,412 keys in 3 namespaces, 78 shared texts; a copy with no change has the same SHA-256; one text split from its sibling and read back; cut, magic, version 2 and hash mismatch refused; the 1,412 texts equal the string tables |
 | 52 | String editor | built, 1 thing marked | 1,307 + 103 + 2 real keys in file order; a copy with no change has the same SHA-256; `MenuText_Save` → `Continue` read back, other keys equal; a cut file, a bad count and a wrong header refused |
 | 47 | Sound assignment | built, 2 things marked | 119 rooms and 69 tracks; `DAC_000` `BGM_DarkChapel` → `BGM_LostVillage` in a copy, 119 rows and the game unchanged; 65 tracks unused, 8 rooms with no track |
 | 34 | Enemy sheet | built, 1 thing marked | 73 rows, 1,027 writable values; `Skeleton` holds 18, `MaxHealth` 500 |
@@ -150,14 +151,14 @@ claimed here.
 | 64 | Install gate | built, 2 things marked | a pending save flag write proved by a temp copy; a bad `MusicId` blocks with 1 error naming `DT_RoomParameter.uasset`, `DAC_000`, `MusicId`; a missing layout leaves the write unproven |
 | 65 | MCP tools | built, 1 thing marked | 25 tools, each matched to its CLI route; `table_set` with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file |
 
-**434 tests pass, 0 fail** (360 core, 62 HTTP, 12 MCP). **35 things are marked**
+**444 tests pass, 0 fail** (368 core, 64 HTTP, 12 MCP). **37 things are marked**
 rather than claimed. The page has a **Game data** tab, and these shots show it:
 `docs/shots/11-game-data-rooms.png`, `12-game-data-enemies.png`,
 `13-game-data-saves.png`, `14-game-data-save-items.png`,
 `15-game-data-save-system.png`, `17-game-data-gate.png`,
 `18-game-data-gate-blocked.png`, `19-items-weapons.png` and
 `20-drops-grid.png`, `21-chests.png`, `22-containers.png` and
-`23-layers.png`, `24-starts.png`, `25-placements.png`, `26-spawners.png`, `27-music.png`, `28-sound.png` and `29-text.png`.
+`23-layers.png`, `24-starts.png`, `25-placements.png`, `26-spawners.png`, `27-music.png`, `28-sound.png`, `29-text.png` and `30-locres.png`.
 
 ### The marks (13 to 26)
 
@@ -184,7 +185,8 @@ rather than claimed. The page has a **Game data** tab, and these shots show it:
     byte, listed as not read, and the round trip covers them. No value is guessed.
 21. **These two saves hold no `HiddenWalls` property.** The name appears as one of the four `GuideUnlocks` entries in `System.sav`; the flags list shows it there, and the panel says the property itself is absent.
 22. **A chest flag's logic row is unproven.** `END_000_Item_2` is in the save, and `DAC_000_Item_0` is the only `_Item` flag name the plan pairs with a room, but neither has a `DT_LogicParameter` row. The rule says it cannot tell; it does not call the chest clean or broken.
-23. **String keys and requirements are unproven.** Phase 52 reads the three string tables, so the 1,412 keys are real, but no table this build reads names a string key: rooms name a track and chests name a save flag, both checked by their own rules. No table this build reads names a requirement either. Both rules list themselves as unproven on every run, and the gate says which of the two reasons stands.
+23. **The locres file and the string tables cannot be told apart by the game.** Both hold the same 1,412 keys and the same texts today, and this build cannot tell which one the UI shows. The gate holds them equal and warns when they differ. Only locres version 3 is read; version 2 and the legacy form are refused.
+24. **String keys and requirements are unproven.** Phase 52 reads the three string tables, so the 1,412 keys are real, but no table this build reads names a string key: rooms name a track and chests name a save flag, both checked by their own rules. No table this build reads names a requirement either. Both rules list themselves as unproven on every run, and the gate says which of the two reasons stands.
 24. **Two enemy classes are unproven.** `Death` and `Death2nd` hold no `SpawnClass` path this build can read, so the class rule says so instead of passing them.
 25. **The gate proves a temporary layout, not an install.** No install step exists yet (phases 60 and 62), so the gate says what would be written and proves the copy; it does not put anything in the game folder.
 26. **An MCP set keeps nothing unless asked.** `table_set` is a dry run by default; a kept copy needs `dryRun: false` and an `output` outside the table folder.

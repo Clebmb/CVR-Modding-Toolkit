@@ -32,10 +32,16 @@ public sealed class TextApiTests : IAsyncLifetime
         Directory.CreateDirectory(Path.Combine(game, "Config"));
         File.WriteAllText(Path.Combine(game, "Config", "DefaultGame.ini"), "ProjectVersion=0.5.1.0\n");
 
+        Directory.CreateDirectory(Path.Combine(game, "Content", "Localization", "Game", "en"));
+
         string? source = Game();
 
         if (source is not null)
         {
+            string locres = Path.Combine(source, "Content", "Localization", "Game", "en", "Game.locres");
+
+            if (File.Exists(locres)) File.Copy(locres, Path.Combine(game, "Content", "Localization", "Game", "en", "Game.locres"));
+
             string folder = Path.Combine(source, "Content", "StringTable");
 
             foreach (string name in new[] { "ST_GameText", "ST_SystemText", "ST_ScenarioText" })
@@ -88,8 +94,44 @@ public sealed class TextApiTests : IAsyncLifetime
         Assert.Equal(103, body.GetProperty("entries").GetArrayLength());
         Assert.Equal("MenuText_Save", body.GetProperty("entries")[0].GetProperty("key").GetString());
         Assert.Equal("Save", body.GetProperty("entries")[0].GetProperty("value").GetString());
-        Assert.Equal(3, body.GetProperty("tables").GetArrayLength());
+        Assert.Equal(4, body.GetProperty("tables").GetArrayLength());
         Assert.Empty(body.GetProperty("skipped").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task The_locres_file_sits_beside_the_tables_and_reads_its_keys()
+    {
+        if (!_hasData) return;
+
+        JsonElement body = await Read(await _client.GetAsync("/api/strings?table=Game.locres"));
+
+        Assert.Equal("Game.locres", body.GetProperty("name").GetString());
+        Assert.Equal(1412, body.GetProperty("entries").GetArrayLength());
+        Assert.Equal("GameText.ItemName_ThousandYearEgg", body.GetProperty("entries")[0].GetProperty("key").GetString());
+        Assert.Equal("GameText", body.GetProperty("entries")[0].GetProperty("space").GetString());
+        Assert.Contains(body.GetProperty("tables").EnumerateArray(), name => name.GetString() == "Game.locres");
+        Assert.Contains(body.GetProperty("tables").EnumerateArray(), name => name.GetString() == "ST_GameText");
+    }
+
+    [Fact]
+    public async Task A_locres_text_is_checked_in_a_copy_and_writes_nothing()
+    {
+        if (!_hasData) return;
+
+        HttpResponseMessage response = await _client.PostAsJsonAsync("/api/strings/set", new
+        {
+            table = "Game.locres",
+            key = "GameText.ItemName_ThousandYearEgg",
+            value = "Thousand Year Egg",
+            dryRun = true,
+        });
+
+        JsonElement body = await Read(response);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(body.GetProperty("proved").GetBoolean());
+        Assert.Contains("nothing was written", body.GetProperty("summary").GetString()!, StringComparison.Ordinal);
+        Assert.False(File.Exists(body.GetProperty("output").GetString()));
     }
 
     [Fact]

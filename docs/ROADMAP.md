@@ -1550,7 +1550,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 50 | Sprite replace | same-size PNG into a texture | proof on a copy | optional | Plan, blocked |
 | 51 | Flipbooks | PaperZD assets | editor plugin only | yes | Plan, optional |
 | 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | **Built** |
-| 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | Plan, unproven; its own reader is the phase |
+| 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | **Built** |
 | 54 | Where text shows | rich-text tables and UI references | preview panel | no | Plan |
 | 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | [BUILT] tag: name, complete type name (name, count, inner types), size, flag byte (0x01 index, 0x02 GUID, 0x10 true), optional index, optional GUID, value; save 3, packages 522/1012, engine 5.4.4, 76 custom versions; both files round-trip |
 | 56 | Save editor | items, flags, counts, upgrades | a real save copy | no | Plan |
@@ -1577,6 +1577,40 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 **Test.** `TableTests` reads the real row and writes `RoomWidth` 2 → 3 into a copy. The copy reads back 3, the 119 row names are unchanged, the game's own file still reads 2, and every other value compares equal. The page shot `docs/shots/11-game-data-rooms.png` shows the same write and its note.
 
 **Read only.** `RoomType` is an enum, and `DoorList` is an array: this build reads both and writes neither. A row that does not hold a value cannot have one added.
+
+## Phase 53 — Locres [BUILT]
+
+**What a person does.** Opens **Game data → Text** and picks **Game.locres** beside the three string tables, so the file that holds a line does not have to be known first. The picker, box, search, **Set text** and **Check only** are the same as phase 52.
+
+**What the file holds, measured 13 December 2026.** 83,758 bytes, version 3, its text table at byte 51,227. Three namespaces in file order: `GameText` (1,307 keys), `ST_ScenarioText` (2) and `SystemText` (103) — 1,412 keys, the same count as the three string tables. The text table has 1,233 texts, and 78 of them are shared by more than one key.
+
+**The layout this build reads.**
+
+| Part | Bytes |
+| --- | --- |
+| Magic | 16 |
+| Version | 1 (3) |
+| Place of the text table | 8, an absolute offset |
+| Entry count, namespace count | 4 + 4 |
+| Per namespace | name hash, name, key count |
+| Per key | key hash, key, source hash, text index |
+| The text table | count, then each text and the count of keys that use it |
+
+**Name hashes are checked, not trusted.** Version 3 keeps a CityHash64 value of each namespace name and each key, folded to 32 bits. This build computes that value and refuses a file where it does not match: all 2 namespaces and all 1,412 keys in his file match, so the check is real.
+
+**Read then write with no change gives the input bytes.** The writer rebuilds the header, the same namespaces and keys with the same hashes, and the text table, then compares. A copy written with a key's own text has the same SHA-256 as his file, 83,758 bytes.
+
+**A shared text is split, not shared.** 78 texts are used by more than one key. Writing one of them adds a new text for that key, lowers the old count by one, and leaves the other key alone; the test proves both keys then read their own text.
+
+**A file that does not fit is refused with a sentence.** A cut file gives `ends at byte … but holds …; its size does not match`; a wrong first byte gives `does not start with the locres magic`; version 2 gives `states version 2, which this build does not read`; a name hash that does not match gives `keeps the hash … beside the key …, but its name hashes to …; the name does not match its hash`; a key that is not there gives `has no key named …`.
+
+**What wins between the locres file and the string tables.** This build cannot tell which one the UI shows, and does not guess. It measured the two against each other instead: all 1,412 keys match and all 1,412 texts are equal, so today the question has no effect. The gate holds them equal with `LOCRES_DIFFERS`: a key that reads one way in the file and another in the tables is a warning that says to change both. His folder gives 0 errors, 0 warnings, 5 unproven.
+
+**Not tested.** Only version 3 is read. Version 2 (CRC32 name hashes) and the legacy form with no magic and inline text are refused, not read; his game holds no such file, so neither is tested. The source hash beside each key is kept as it is and not recomputed, because it is Unreal's own string hash and nothing in this build compares it.
+
+**Test.** `LocresTests` (8): the real file reads with 1,412 keys, the three namespaces in file order, the text table at byte 51,227 and 78 shared texts; a copy with no change has the same SHA-256; `ItemName_ThousandYearEgg` set to `Thousand Year Egg` reads back and his file is unchanged; a shared text splits and the sibling key keeps its own; a two-line text writes and reads back; a dry run keeps nothing; a cut file, a wrong magic, version 2, a wrong name hash and a missing key are refused with a sentence; and a key that reads two ways is a warning the gate gives, while his own folder gives none. `TextApiTests` (5): the locres file sits in the picker with the tables, reads 1,412 keys with their namespace, and a text checks in a copy and writes nothing. Shot: `docs/shots/30-locres.png`.
+
+**Not built.** A key cannot be added or removed. The source hash is not recomputed. Only the `en` locale is picked; another culture would need its own file.
 
 ## Phase 52 — String editor [BUILT]
 

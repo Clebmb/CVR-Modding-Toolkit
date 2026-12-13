@@ -53,6 +53,7 @@ public static class GameValidator
         CheckRoomSizes(facts, findings);
         CheckRequirements(facts, findings);
         CheckStringKeys(facts, findings);
+        CheckLocres(facts, findings);
         CheckTextures(facts, findings);
 
         findings.Sort(Compare);
@@ -496,6 +497,31 @@ public static class GameValidator
                 File = reference.File,
                 Row = reference.Row,
                 Field = reference.Field,
+            });
+        }
+    }
+
+    /// <summary>
+    /// A key reads the same in the locres file and in the string tables. The game
+    /// holds both, and this build cannot tell which one the UI shows, so it reports a
+    /// key that differs instead of picking a winner.
+    /// </summary>
+    private static void CheckLocres(GameFacts facts, List<Finding> findings)
+    {
+        if (facts.LocresUnread is not null)
+        {
+            findings.Add(Unproven(FindingCodes.LocresDiffers, string.Empty, string.Empty, string.Empty,
+                $"the locres file was not compared with the string tables: {facts.LocresUnread}"));
+            return;
+        }
+
+        foreach (LocresDiff diff in facts.LocresDiffs)
+        {
+            findings.Add(new Finding(FindingCodes.LocresDiffers, FindingLevel.Warning, string.Empty, null,
+                $"{diff.Namespace}.{diff.Key} reads '{diff.LocresText}' in the locres file and '{diff.TableText}' in the string tables. This build cannot tell which one the game shows, so change both.")
+            {
+                File = "Game.locres",
+                Field = $"{diff.Namespace}.{diff.Key}",
             });
         }
     }

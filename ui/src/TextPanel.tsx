@@ -104,7 +104,7 @@ export function TextPanel({ onNotice, dryRun }: Props) {
             }}
             disabled={busy}
           >
-            {(data?.tables ?? ["ST_GameText", "ST_SystemText", "ST_ScenarioText"]).map((name) => (
+            {(data?.tables ?? ["ST_GameText", "ST_SystemText", "ST_ScenarioText", "Game.locres"]).map((name) => (
               <option key={name} value={name}>
                 {name}
               </option>
@@ -132,14 +132,14 @@ export function TextPanel({ onNotice, dryRun }: Props) {
         <div className="chest-card start-add" data-text-assign="true">
           <header className="chest-card__head">
             <h3>{key || "a key"}</h3>
-            <span className="chip">SourceString</span>
+            <span className="chip">{data.name === "Game.locres" ? "SimpleString" : "SourceString"}</span>
           </header>
 
           <div className="chest-card__field">
             <div className="sheet-field__head">
               <span className="sheet-field__label">Text</span>
               <span className="sheet-field__name mono">
-                {data.name}.{key}
+                {data.name === "Game.locres" ? key : data.name + "." + key}
               </span>
               <span className="kind kind--name">string</span>
             </div>

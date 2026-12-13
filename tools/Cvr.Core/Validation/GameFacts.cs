@@ -34,6 +34,9 @@ public sealed record RequirementReference(string File, string Row, string Field,
 /// <summary>One string key a table or an asset asks for.</summary>
 public sealed record StringKeyReference(string File, string Key);
 
+/// <summary>A key whose locres text and string table text disagree.</summary>
+public sealed record LocresDiff(string Namespace, string Key, string TableText, string LocresText);
+
 /// <summary>A room as a layout has it: the name, and the size the room sheet should agree with.</summary>
 public sealed record RoomSize(string Name, int Width, int Height);
 
@@ -122,6 +125,15 @@ public sealed class GameFacts
 
     /// <summary>Rooms of the layout whose package could not be read, so the chest rule cannot tell.</summary>
     public IReadOnlyList<string> ChestRoomsUnread { get; init; } = Array.Empty<string>();
+
+    /// <summary>A key whose locres text differs from the string table's text for the same key.</summary>
+    public IReadOnlyList<LocresDiff> LocresDiffs { get; init; } = Array.Empty<LocresDiff>();
+
+    /// <summary>How many locres keys were compared with the string tables.</summary>
+    public int LocresCompared { get; init; }
+
+    /// <summary>Why the locres file was not compared, or null when it was.</summary>
+    public string? LocresUnread { get; init; }
 
     /// <summary>Rooms of the layout that were read and hold no player start.</summary>
     public IReadOnlyList<string> RoomsWithoutStart { get; init; } = Array.Empty<string>();
@@ -369,6 +381,56 @@ public static class GameFactsLoader
             }
         }
 
+        // The locres file and the string tables hold the same keys. This build cannot
+        // tell which one the UI reads, so the gate holds them against each other and
+        // reports a key that differs instead of picking a winner.
+        var locresDiffs = new List<LocresDiff>();
+        int locresCompared = 0;
+        string? locresUnread = null;
+
+        try
+        {
+            Locres.LocresReport? locres = null;
+
+            try
+            {
+                locres = Locres.LocresFile.Read(gameFolder);
+            }
+            catch (Locres.LocresException error)
+            {
+                locresUnread = error.Message;
+            }
+
+            if (locres is not null && knownKeys.Count > 0)
+            {
+                var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+
+                foreach (string name in Strings.StringTables.Names)
+                {
+                    foreach (Strings.StringEntry entry in Strings.StringTables.Read(gameFolder, name).Entries)
+                    {
+                        texts[entry.Key] = entry.Value;
+                    }
+                }
+
+                foreach (Locres.LocresEntry entry in locres.Entries)
+                {
+                    if (!texts.TryGetValue(entry.Key, out string? text)) continue;
+
+                    locresCompared++;
+
+                    if (!string.Equals(text, entry.Value, StringComparison.Ordinal))
+                    {
+                        locresDiffs.Add(new LocresDiff(entry.Namespace, entry.Key, text, entry.Value));
+                    }
+                }
+            }
+        }
+        catch (Strings.StringTableException error)
+        {
+            locresUnread = error.Message;
+        }
+
         var assets = new List<AssetReference>();
 
         try
@@ -399,6 +461,9 @@ public static class GameFactsLoader
             chests)
         {
             ChestPackagesRead = read,
+            LocresDiffs = locresDiffs,
+            LocresCompared = locresCompared,
+            LocresUnread = locresUnread,
             ChestRoomsUnread = unread.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
             RoomsWithoutStart = startless.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.Ordinal).ToArray(),
         };

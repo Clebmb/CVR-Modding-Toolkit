@@ -45,6 +45,7 @@ public static class FindingCodes
     public const string RoomSizeMismatch = "ROOM_SIZE_MISMATCH";
     public const string RequirementDangling = "REQUIREMENT_DANGLING";
     public const string StringKeyMissing = "STRING_KEY_MISSING";
+    public const string LocresDiffers = "LOCRES_DIFFERS";
     public const string TextureNotPowerOfTwo = "TEXTURE_NOT_POWER_OF_TWO";
 
     /// <summary>A row of one item kind table has no catalogue row (phase 38).</summary>

@@ -147,7 +147,7 @@ export function TablesPage({ onNotice }: Props) {
               </>
             ) : view === "text" ? (
               <>
-                The three string tables: every key with the text it holds, in file order. One key is set in a copy of the table and read back.
+                The three string tables and the locres file: every key with the text it holds, in file order. One key is set in a copy and read back. Both kinds sit in one picker, so you need not know which file holds a line.
               </>
             ) : view === "sound" ? (
               <>
