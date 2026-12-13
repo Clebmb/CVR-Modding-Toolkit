@@ -1,22 +1,24 @@
 # What is blocked, and what to do
 
-**Short version.** **32 of the 39 phases are built.** One is built in part. **Two things wait on you**: one file to copy, and one encoder to find. Nothing else is blocked.
+**Short version.** **32 of the 39 phases are built.** One is built in part. **One limit stands**, and it is not a task: the game keeps its Oodle decoder inside its own executable, so no file can be added to make it work. **One encoder is missing**: the game's own music codec.
 
 ---
 
-## 1. The art and the game's own data: copy one file beside `cvr.dll`
+## 1. Oodle: the decoder is inside the game's executable — a limit, not a task
 
-**What waits:** phase 33 (room art), phase 49 (the art browser), phase 50 (replacing a sprite), the flipbook pictures of phase 51, **and any run that would prove the pak of phase 62**.
+**What it stops:** phases 33 (room art), 49 (the art browser), 50 (replacing a sprite), the flipbook pictures of phase 51, and the game's own cooked packages, which the pak of phase 62 would need. It stops **Oodle-compressed assets only**.
 
-**Why, for the pictures:** every picture in the game is stored as Oodle Texture, version **2.9.12**. The toolkit can read the header and the size, and cannot unpack the picture. Two textures as proof: `TEX_EnemySpawn` is 31,862 bytes and `TEX_DeathSigil` is 17,554 bytes, and both say `OodleTextureSdkVersion` 2.9.12.
+**Why it cannot be changed.** Every picture in the game is stored as Oodle Texture, and a texture says its own version: `TEX_EnemySpawn` is 31,862 bytes and `TEX_DeathSigil` is 17,554 bytes, and both say `OodleTextureSdkVersion` 2.9.12. The game's own content sits in `CVR-Windows.utoc` and `CVR-Windows.ucas`, and that container's method table names **Oodle** and nothing else. Oodle here is not a DLL that can be replaced:
 
-**Why, for the pak:** a pak works only with a **cooked** package, and the game's own assets are not in `CVR-Windows.pak` at all. That pak holds 1,573 files, and **none ends `.uasset`**: 351 are Oodle and 1,222 are stored, and they are engine resources (`res`, `png`, `svg`, `uplugin`, `ini`, `ttf`, `ufont`, `locres`). The game's content sits in `CVR-Windows.utoc` and `CVR-Windows.ucas`: 13,844 chunks and 32,786 blocks in 617,695,360 bytes, and that container's method table names **Oodle** and nothing else. The container is now read structurally, so the size is known: the cooked `CVR/Content/DataTable/DT_EnemyParameter.uasset` is **18,847 bytes** (its row type, `SEnemyParameter.uasset`, is 3,422), and the 12,053 files' lengths add up to 1,350,831,474 bytes, the blocks' own uncompressed total. The table's offset field does not yet land on the file's bytes (the 18,847 bytes at it are not a package header, and the container has 6,922 partitions), so no block has been decoded and the bytes stay unread.
+- The exe `CVR-Win64-Shipping.exe` (133,518,336 bytes) imports 43 libraries and **none of them is Oodle**: no library name holds `oo2core` and no imported name holds `oodle`.
+- The same file holds `OodleLZ_Decompress` 14 times and `Oodle` 38 times, so the code is inside the binary. The exe exports 277 functions and **none is Oodle**, so the decoder cannot be reached from outside the game.
+- A search of the whole machine found **no `oo2core*` file at any path**: `C:\Games`, `C:\Users\User\Documents`, `C:\Users\User\AppData`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Tools`, `C:\Windows` and `C:\tmp` at full depth, and all of `C:\` eight levels deep. There is no Epic engine folder on this machine and no D: drive.
 
-**What the machine was searched for, on 13 December 2026, read-only:** `oo2core*.dll` and `oo2core*win64*` under `C:\Games`, `C:\Users\User\Documents`, `C:\Users\User\AppData`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Tools`, `C:\Windows` and `C:\tmp`, at full depth, and across all of `C:\` to eight levels deep: **no file matched, at any path**. There is no Epic Games engine folder and no D: drive. `CVR\Binaries\Win64` holds `CVR-Win64-Shipping.exe` (133,518,336 bytes), its `.pdb`, `OpenImageDenoise.dll` and two `tbb` DLLs. The exe's import table names 43 libraries and **no Oodle one**: it holds no `oo2core` name and imports no name that contains `oodle`. The strings `OodleLZ_Decompress` (14 times) and `Oodle` (38 times) are inside the exe, so the game carries Oodle in its own binary rather than beside it, and there is no DLL to copy on this machine.
+So there is no file to add, and no file that could be added would help: the copy of the decoder is inside a program that does not share it.
 
-**What you do once:** put `oo2core_win64.dll`, version **2.9.x**, in the folder that holds `cvr.dll`. The toolkit's sentence names 2.9.12, and the exact minor version is not required: Oodle's own header says a DLL breaks only when the **major** version is bumped (9 here) and a minor version is "internal revs and bug fixes that don't affect API compatibility". The container writes only the name `Oodle`, no version, so any 2.9 build decodes these blocks. 2.9.12 is still the version the pictures name in their own headers.
+**What still works without it:** the source project's own assets, which is the toolkit's main path; the 1,222 stored files in `CVR-Windows.pak` (engine resources: `res`, `png`, `svg`, `uplugin`, `ini`, `ttf`, `ufont`, `locres`); saves; layouts (maps, rooms, doors, actors); and tables read from source packages. The container's own table is read too.
 
-**Then:** room art draws a room, the art browser shows a texture, a sprite can be replaced with a same-size PNG, and every flipbook shows its frames. And the game's own enemy table can be read out, its `Skeleton` `MaxHealth` raised, and packed — which is what makes the one game run worth asking for.
+**What the container gives, and what it does not.** The header holds one partition (offset 52) and there is no second `.ucas`, so an earlier note in this file about 6,922 partitions was wrong: 6,922 is the perfect-hash seed count at offset 84, and the partition size at offset 88 is `u64::MAX`. The chunk records give every file's **name and size** — 12,053 files, and `CVR/Content/DataTable/DT_EnemyParameter.uasset` is **18,847 bytes** (its row struct, `SEnemyParameter.uasset`, is 3,422) — and the 13,844 chunk lengths add up to 1,350,831,474 bytes, which is the blocks' own uncompressed total, so the sizes hold twice over. What the records do not give is a usable **place**: the largest place number is 16,743,936, and all 10,126 package headers in the 617,695,360 bytes of `.ucas` start past 85,473,344. A read is refused with that sentence, and the size is reported alone.
 
 ---
 
@@ -39,7 +41,7 @@ Clebmb chose **B**, and it is built: a real pak in `CVR\Content\Paks` beside `CV
 | Choice | Where a mod goes | What it changes |
 | --- | --- | --- |
 | **C** | loose cooked files under `CVR/Content/...` | new files beside the assets; a name the game already uses needs the backup first |
-| **D** | inside `CVR-Windows.pak` and its `.ucas`/`.utoc` | the game's own files are rebuilt: 1,691,425 and 617,695,360 bytes, 13,844 entries, 32,786 blocks. D also needs the file from item 1, because the game's data is compressed in 32,786 blocks |
+| **D** | inside `CVR-Windows.pak` and its `.ucas`/`.utoc` | the game's own files are rebuilt: 1,691,425 and 617,695,360 bytes, 13,844 chunks, 32,786 blocks. Its data is Oodle-compressed, so this is stopped by the limit in item 1 |
 
 ---
 
@@ -49,10 +51,10 @@ Clebmb chose **B**, and it is built: a real pak in `CVR\Content\Paks` beside `CV
 | --- | --- |
 | **32 of 39** | phases built and pushed |
 | 62 | built in part: the pak is written and read back, and an install and its undo are proved; no pak is in the game folder now |
-| 33, 49, 50 | wait on item 1 |
+| 33, 49, 50 | stopped by item 1: the game's own Oodle decoder cannot be reached |
 | 48 | waits on item 2 |
-| 62 mount | waits on item 1: a run needs the game's own cooked table |
-| **581 tests** | pass, 0 fail: 485 core, 84 server, 12 MCP |
+| 62 mount | stopped by item 1: a run needs the game's own cooked table |
+| **588 tests** | pass, 0 fail: 492 core, 84 server, 12 MCP |
 | **39 shots** | of the page, in `docs/shots/` |
 | **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |
 

@@ -2,6 +2,8 @@
 
 Tools for making mods for **Castlevania Remembrance**, a UE 5.4 fangame.
 
+The game it mods: [Castlevania Remembrance](https://github.com/Lakifume/CVR), a roguelike DSVania fangame built from the ground up.
+
 One set of tools, three ways in: a browser UI for people, a command line for
 scripts, and an MCP server for agents. All of them call the same commands, so
 they validate the same way and produce the same files.

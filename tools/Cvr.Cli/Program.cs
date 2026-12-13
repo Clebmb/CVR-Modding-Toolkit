@@ -2702,9 +2702,7 @@ internal static class Program
 
             foreach (IoStoreEntry entry in found.Take(20))
             {
-                Console.WriteLine(
-                    $"  {entry.Path} chunk {entry.Chunk}, at {entry.Offset}, {entry.Length} bytes, {entry.Compressed} stored, " +
-                    $"{(entry.Codec.Length == 0 ? "stored" : entry.Codec)}, blocks {entry.FirstBlock}..{entry.FirstBlock + entry.BlockCount - 1}");
+                Console.WriteLine($"  {entry.Path} chunk {entry.Chunk}, {entry.Length} bytes, place {entry.Offset} (not a .ucas position)");
             }
 
             return 0;

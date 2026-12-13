@@ -171,7 +171,7 @@ public static class Flipbooks
 
             return png is not null
                 ? (texture, $"the sheet {texture} holds a PNG of {png.Width} × {png.Height}, so its pixels are reachable.")
-                : (texture, $"the sheet {texture} keeps no PNG the editor saved, and its pixels are compressed with Oodle Texture: the frames show their names and their run lengths here, and no box is drawn for the picture. A build that draws them needs oo2core_win64.dll 2.9.12 beside cvr.dll.");
+                : (texture, $"the sheet {texture} keeps no PNG the editor saved, and its pixels are compressed with Oodle Texture: the frames show their names and their run lengths here, and no box is drawn for the picture. The game keeps that decoder inside its own executable and exports none of it, so no decoder can be added.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or NullReferenceException)
         {

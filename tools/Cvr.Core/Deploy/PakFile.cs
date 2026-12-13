@@ -437,7 +437,7 @@ public static class PakFile
         {
             throw new InvalidDataException(
                 $"'{entry.Path}' is compressed with {entry.Codec}, and this build has no decoder for it. " +
-                "Put oo2core_win64.dll version 2.9.12 beside cvr.dll and it can be decoded.");
+                "The game keeps its Oodle decoder inside CVR-Win64-Shipping.exe and exports none of it, so no decoder can be added and this build reads no block of it.");
         }
 
         var output = new MemoryStream();

@@ -5,20 +5,12 @@ using System.Text;
 /// <summary>One compression block of the container: where it starts and how big it is.</summary>
 public sealed record IoStoreBlock(long Offset, int Compressed, int Uncompressed, int Method);
 
-/// <summary>One file of the container, with its size, its blocks and the codec they use.</summary>
-public sealed record IoStoreEntry(
-    string Path,
-    int Chunk,
-    long Offset,
-    long Length,
-    long Compressed,
-    int FirstBlock,
-    int BlockCount,
-    IReadOnlyList<int> Methods)
-{
-    /// <summary>The codec name, or empty when the file is stored as it is.</summary>
-    public string Codec { get; init; } = string.Empty;
-}
+/// <summary>
+/// One file of the container: its name, the chunk it lives in, its size, and the number
+/// the chunk record gives for its place. That number is kept as read; it is not a position
+/// in the <c>.ucas</c>, as the read of the game's container showed.
+/// </summary>
+public sealed record IoStoreEntry(string Path, int Chunk, long Offset, long Length);
 
 /// <summary>What one container says about itself and the files it holds.</summary>
 public sealed record IoStoreReport(
@@ -227,22 +219,6 @@ public static class IoStore
 
                         long offset = chunkOffsets[chunk];
                         long length = chunkLengths[chunk];
-                        int first = (int)(offset / compressionBlockSize);
-                        int last = length == 0 ? first : (int)((offset + length - 1) / compressionBlockSize);
-                        long compressed = 0;
-                        var used = new List<int>();
-
-                        for (int block = first; block <= last && block < blockCount; block++)
-                        {
-                            compressed += blocks[block].Compressed;
-                            used.Add(blocks[block].Method);
-                        }
-
-                        int method = used.FirstOrDefault(value => value != 0);
-                        string codec = method == 0
-                            ? string.Empty
-                            : method - 1 < methods.Count ? methods[method - 1] : $"method {method}";
-
                         string filePath = (folder.EndsWith('/') ? folder : folder + "/") + table[fileNames[file]];
 
                         if (mount.Length > 0 && filePath.StartsWith(mount, StringComparison.Ordinal))
@@ -250,18 +226,7 @@ public static class IoStore
                             filePath = filePath[mount.Length..];
                         }
 
-                        entries.Add(new IoStoreEntry(
-                            filePath.TrimStart('/'),
-                            chunk,
-                            offset,
-                            length,
-                            method == 0 ? length : compressed,
-                            first,
-                            used.Count,
-                            used)
-                        {
-                            Codec = codec,
-                        });
+                        entries.Add(new IoStoreEntry(filePath.TrimStart('/'), chunk, offset, length));
                     }
 
                     if (firstChild[directory] != -1)
@@ -277,14 +242,26 @@ public static class IoStore
         string container = System.IO.Path.ChangeExtension(path, ".ucas");
         long containerBytes = File.Exists(container) ? new FileInfo(container).Length : 0;
         long total = chunks == 0 ? 0 : chunkLengths.Sum();
+        long packed = blocks.Sum(block => (long)block.Uncompressed);
+
+        // Two records of one number: the chunks' lengths and the blocks' uncompressed
+        // sizes. The game's container agrees to the byte, and a file that does not is
+        // refused rather than reported with a size that nothing else confirms.
+        if (chunks > 0 && total != packed)
+        {
+            throw new InvalidDataException(
+                $"{System.IO.Path.GetFileName(path)} says its chunks add up to {total} bytes and its blocks to {packed}, so one of the two records is not read as the game wrote it.");
+        }
 
         return new IoStoreReport(path, container, version, mount, chunks, blockCount, containerBytes, flags, total, methods, entries);
     }
 
     /// <summary>
-    /// The bytes one file holds, when every block it covers is stored. A file with any
-    /// block in a codec this build does not hold is refused with the codec's name, so no
-    /// caller mistakes a refusal for a decode.
+    /// The bytes one file holds. This build refuses them, and says why: the container names
+    /// each file and gives its size, and the number it gives for the file's place does not
+    /// land on the file's bytes in the <c>.ucas</c>. The game's own container shows it — the
+    /// largest place it names is 16,743,936, and all 10,126 package headers in the 617 MB of
+    /// <c>.ucas</c> start past 85,473,344. A size with no place is reported as a size.
     /// </summary>
     public static byte[] ReadFile(IoStoreReport report, string entryPath)
     {
@@ -295,37 +272,9 @@ public static class IoStore
         IoStoreEntry entry = report.Entries.FirstOrDefault(item => item.Path.Equals(wanted, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidDataException($"the container holds no '{wanted}'.");
 
-        if (entry.Codec.Length != 0)
-        {
-            throw new InvalidDataException(
-                $"'{entry.Path}' is compressed with {entry.Codec}: {entry.Length} bytes unpacked, {entry.Compressed} stored. " +
-                "Put oo2core_win64.dll version 2.9.12 beside cvr.dll and this build can decode it.");
-        }
-
-        byte[] whole = File.ReadAllBytes(report.ContainerPath);
-
-        if (entry.Offset + entry.Length > whole.Length)
-        {
-            throw new InvalidDataException(
-                $"'{entry.Path}' says {entry.Length} bytes at {entry.Offset}, past the end of the {whole.Length}-byte .ucas.");
-        }
-
-        var bytes = whole.AsSpan((int)entry.Offset, (int)entry.Length).ToArray();
-
-        // The table's size holds, and its offset does not yet land on package bytes: these
-        // are not the file's header. Say so instead of handing back bytes that are not it.
-        bool cooked = bytes.Length >= 4 &&
-            ((bytes[0] == 0xC1 && bytes[1] == 0x83 && bytes[2] == 0x2A && bytes[3] == 0x9E) ||
-             (bytes[0] == 0x9E && bytes[1] == 0x2A && bytes[2] == 0x83 && bytes[3] == 0xC1));
-
-        if (!cooked)
-        {
-            throw new InvalidDataException(
-                $"'{entry.Path}' is {entry.Length} bytes, and the {entry.Length} bytes at {entry.Offset} are not a cooked package: " +
-                "the chunk's offset is not a position in the .ucas this build can use. The size is known; the bytes are not read.");
-        }
-
-        return bytes;
+        throw new InvalidDataException(
+            $"'{entry.Path}' is {entry.Length} bytes at the place {entry.Offset}, and that place does not address the .ucas: " +
+            "the container names each file and its size, and not where its bytes start. The size is known; the bytes are not read.");
     }
 
     private static long LittleEndian(byte[] bytes, int at, int count)

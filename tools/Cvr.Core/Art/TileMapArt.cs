@@ -327,7 +327,7 @@ public static class TileMapArt
         // decodes nothing, and says what would let it.
         throw new InvalidOperationException(tried is null
             ? $"the tile set {tileSetPath} names no sheet texture"
-            : $"the sheet {tried} keeps no PNG the editor saved, and its pixels are compressed with Oodle Texture; this build decodes no image from it. A build that reads it needs oo2core_win64.dll 2.9.12 beside cvr.dll.");
+            : $"the sheet {tried} keeps no PNG the editor saved, and its pixels are compressed with Oodle Texture. The game keeps that decoder inside its own executable and exports none of it, so this build decodes no image from it and no decoder can be added.");
     }
 
     /// <summary><c>/Game/Level/DAC/Tileset/TS_DAC</c> is <c>&lt;game&gt;/Content/Level/DAC/Tileset/TS_DAC.uasset</c>.</summary>

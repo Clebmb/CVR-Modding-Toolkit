@@ -73,7 +73,7 @@ public sealed class FlipbookApiTests : IAsyncLifetime
 
         Assert.Equal(5, book.GetProperty("frames").GetArrayLength());
         Assert.Equal("SP_DeathSigil_0", book.GetProperty("frames")[0].GetProperty("sprite").GetString());
-        Assert.Contains("oo2core_win64.dll 2.9.12", book.GetProperty("pixels").GetString(), StringComparison.Ordinal);
+        Assert.Contains("keeps that decoder inside its own executable", book.GetProperty("pixels").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

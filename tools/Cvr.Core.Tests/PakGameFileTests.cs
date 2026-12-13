@@ -43,6 +43,7 @@ public sealed class PakGameFileTests
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => PakFile.ReadEntry(pak.Path, registry.Path, pak));
 
         Assert.Contains("compressed with Oodle", error.Message, StringComparison.Ordinal);
-        Assert.Contains("oo2core_win64.dll version 2.9.12", error.Message, StringComparison.Ordinal);
+        Assert.Contains("The game keeps its Oodle decoder inside CVR-Win64-Shipping.exe and exports none of it", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Put oo2core", error.Message, StringComparison.Ordinal);
     }
 }

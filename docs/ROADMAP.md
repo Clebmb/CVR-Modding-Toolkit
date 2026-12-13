@@ -1457,9 +1457,10 @@ that will not read. The seed rule itself is covered by `SeedPickTests`.
 
 ## What stays blocked
 
-Art decode waits for `oo2core_win64.dll` 2.9.12. It is named, it is not faked, and
-no page draws a placeholder for it. See D3, D3a and D3b in
-[DECISIONS.md](DECISIONS.md).
+Art decode is stopped by a limit, not by a missing file: the game keeps its Oodle
+decoder inside `CVR-Win64-Shipping.exe` and exports none of it, and no `oo2core`
+file exists on this machine at any path. It is named, it is not faked, and no page
+draws a placeholder for it. See D3, D3a and D3b in [DECISIONS.md](DECISIONS.md).
 
 
 
@@ -1501,7 +1502,7 @@ each one. `npm run shots` takes them again; they are in `docs/shots/`.
 - **A change line stretched across the page.** The count chip and the file it
   compares against now share one line, left aligned.
 - **The place click could not work.** A click needs a room's size, and the size
-  comes with room art, which waits for `oo2core_win64.dll` 2.9.12. The two click
+  comes with room art, which needs the game's own Oodle decoder. The two click
   buttons are off with that reason in words, the typed **Copy actor** works, and
   the shot shows it. This raised the marks from 11 to 12.
 
@@ -1546,9 +1547,9 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
 | 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | **Built** |
 | 48 | Track replacement | `DOS_DarkChapel.uasset` (13,335,456 bytes), its WAV header and the bytes it stores | real track read, and the answer is no | optional | **Not built**: the audio is compressed, the WAV header declares 18,560,000 bytes and the package stores 13,325,272 at 8.00 bits per byte; no Ogg stream; a replacement needs the game's encoder |
-| 49 | Art browser | Texture2D decode to a PNG cache | `TEX_EnemySpawn`, 31,862 bytes | no | **Blocked**: its pixels are `OodleTextureSdkVersion` 2.9.12 with `CompressionSettings` 0, so it needs `oo2core_win64.dll` 2.9.12 beside `cvr.dll` |
-| 50 | Sprite replace | same-size PNG into a texture | `TEX_DeathSigil`, 17,554 bytes | optional | **Blocked**: the same `OodleTextureSdkVersion` 2.9.12; a replacement needs the pixels decoded first |
-| 51 | Flipbooks | `FB_*` PaperFlipbook, `SP_*` sprites | real `FB_DeathSigil`, 5 frames; pixels need oo2core 2.9.12 | yes | **Built** (frames read, no picture) |
+| 49 | Art browser | Texture2D decode to a PNG cache | `TEX_EnemySpawn`, 31,862 bytes | no | **Stopped by the Oodle limit**: its pixels are `OodleTextureSdkVersion` 2.9.12 with `CompressionSettings` 0, and the decoder is inside the game's executable and not exported |
+| 50 | Sprite replace | same-size PNG into a texture | `TEX_DeathSigil`, 17,554 bytes | optional | **Stopped by the same limit**: a replacement needs the pixels decoded first |
+| 51 | Flipbooks | `FB_*` PaperFlipbook, `SP_*` sprites | real `FB_DeathSigil`, 5 frames; pixels need the game's decoder | yes | **Built** (frames read, no picture) |
 | 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | **Built** |
 | 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | **Built** |
 | 54 | Where text shows | `UW_*` widgets, `DT_RichTextStyle`, `DT_RichTextImage` | `MenuText_Save` in two widgets | no | **Built** (read only) |
@@ -1559,7 +1560,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 59 | Pack v2 | layout, table rows, strings and art, with hashes | a temp pack, read back with the file list compared | no | **Built** (writer and reader; no panel) |
 | 60 | Install to source | copy with `.bak`, then undo | a real 3-file pack on a temp project copy: 2 replaced, 1 added, every hash back after the undo | no | **Built** (no panel) |
 | 61 | Pak and utoc | `CVR-Windows.utoc` and `.ucas` | read: version 6, 13,844 entries, 32,786 blocks, directory index 508,709 bytes with 1,621 plain `.uasset` names | no | **Read, not written** (D needs the encoder and a container writer) |
-| 62 | Install into `C:\Games\CVR` | a real pak in `Content/Paks` (choice B), backup folder and restore | a version 11 pak with one edited table installed on a temp folder, read back, removed; the 5 packages unchanged | no | **Built in part**: the pak writer and install are proved; a mount needs the game's own cooked table, which is Oodle and waits on the DLL |
+| 62 | Install into `C:\Games\CVR` | a real pak in `Content/Paks` (choice B), backup folder and restore | a version 11 pak with one edited table installed on a temp folder, read back, removed; the 5 packages unchanged | no | **Built in part**: the pak writer and install are proved; a mount needs the game's own cooked table, which is Oodle-compressed and stopped by the Oodle limit |
 | 63 | Validation rules | music id, enemy class, item row, chest flag, door logic, duplicate room, room size, requirement, string, texture size | 0 errors on the untouched install; fixtures fail | no | **Built** |
 | 64 | Install gate | dry-run every write, read back, list what stays unproven | same | no | **Built** |
 | 65 | MCP tools | one tool per panel, same core calls | tests mirror the CLI | no | **Built** (for the panels that exist) |

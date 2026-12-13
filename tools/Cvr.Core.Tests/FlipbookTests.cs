@@ -34,7 +34,8 @@ public class FlipbookTests
         FlipbookReport report = Flipbooks.Read(Game, "FB_DeathSigil");
 
         Assert.Contains("Oodle", report.Pixels, StringComparison.Ordinal);
-        Assert.Contains("oo2core_win64.dll 2.9.12", report.Pixels, StringComparison.Ordinal);
+        Assert.Contains("keeps that decoder inside its own executable", report.Pixels, StringComparison.Ordinal);
+        Assert.DoesNotContain("oo2core", report.Pixels, StringComparison.OrdinalIgnoreCase);
         Assert.False(report.Pixels.Contains("reachable", StringComparison.Ordinal));
     }
 

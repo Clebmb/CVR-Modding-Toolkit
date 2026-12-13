@@ -66,7 +66,7 @@ public sealed class IoStoreGameFileTests
     }
 
     [Fact]
-    public void The_bytes_at_a_files_offset_are_refused_when_they_are_not_a_package()
+    public void A_read_refuses_the_bytes_because_the_place_is_not_one()
     {
         IoStoreReport report = Read();
 
@@ -74,7 +74,18 @@ public sealed class IoStoreGameFileTests
             () => IoStore.ReadFile(report, "CVR/Content/DataTable/DT_EnemyParameter.uasset"));
 
         Assert.Contains("18847 bytes", error.Message, StringComparison.Ordinal);
-        Assert.Contains("not a cooked package", error.Message, StringComparison.Ordinal);
+        Assert.Contains("does not address the .ucas", error.Message, StringComparison.Ordinal);
         Assert.Contains("The size is known; the bytes are not read.", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_container_declares_one_partition_and_no_second_data_file()
+    {
+        IoStoreReport report = Read();
+
+        Assert.True(File.Exists(report.ContainerPath), $"there is no .ucas at '{report.ContainerPath}'.");
+        Assert.False(
+            File.Exists(Path.ChangeExtension(report.Path, "_s1.ucas")),
+            "a second data file exists, so this container is split and its place numbers could be relative to a partition.");
     }
 }

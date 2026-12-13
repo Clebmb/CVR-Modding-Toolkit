@@ -718,7 +718,7 @@ export function App() {
     if (!point) {
       setNotice({
         kind: "error",
-        text: `The size of ${target.name} is not known, so a click there cannot be a place. A room's size comes with its room art, and art decode waits for oo2core_win64.dll 2.9.12. Use Copy actor below: it writes a copy at a place you type.`,
+        text: `The size of ${target.name} is not known, so a click there cannot be a place. A room's size comes with its room art, and the game keeps its image decoder inside its own executable, so this build draws no room art. Use Copy actor below: it writes a copy at a place you type.`,
       });
       return;
     }
@@ -1376,9 +1376,9 @@ export function App() {
 
               {actors && actorName && !clickPlace && (
                 <div className="hint">
-                  A click needs the room's size, and the size comes with room art. Art decode waits for <code>oo2core_win64.dll</code>{" "}
-                  2.9.12, so the two click buttons stay off. <strong>Copy actor</strong> below writes a copy at a place you type, and that works
-                  today.
+                  A click needs the room's size, and the size comes with room art. The game keeps its image decoder inside its
+                  own executable, so this build draws no room art and the two click buttons stay off. <strong>Copy actor</strong> below
+                  writes a copy at a place you type, and that works today.
                 </div>
               )}
 
@@ -2140,9 +2140,8 @@ export function App() {
                   <div className="note" data-pak-load="unknown">
                     This build writes the pak with version 11 and the mount point{" "}
                     <span className="mono">../../../</span>, the same as CVR-Windows.pak, and every file in it is stored. The
-                    game is <strong>not yet known to load it</strong>. The game's own tables are Oodle-compressed inside its
-                    own container, so a run waits on <span className="mono">oo2core_win64.dll</span> version 2.9.12 beside
-                    <span className="mono">cvr.dll</span>.
+                    game is <strong>not yet known to load it</strong>. The game's own tables are compressed with Oodle inside its
+                    own container, and the game keeps that decoder inside its executable, so this build cannot read them out.
                   </div>
 
                   <div className="note">
