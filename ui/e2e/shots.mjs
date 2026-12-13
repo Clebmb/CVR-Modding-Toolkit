@@ -242,6 +242,14 @@ try {
   await shot("20-drops-grid.png");
   await page.locator('[data-table-dry]').uncheck();
 
+  // Phase 41: the chests of one room. A flag checked on a copy, with the mimic
+  // chance shown as the shape this build does not read.
+  await page.locator('[data-game-view="chests"]').click();
+  await page.locator('[data-chests-panel] select').selectOption("DAC_000");
+  await page.locator('[data-chest="BP_ItemChest_C_1"]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-chests-panel] [data-chest="BP_ItemChest_C_1"]').waitFor();
+  await shot("21-chests.png");
+
   /* ---------- a temp game copy: Mods with Undo ---------- */
 
   const stateB = join(root, "state-b");

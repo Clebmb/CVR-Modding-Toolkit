@@ -989,7 +989,7 @@ export function App() {
         {(
           [
             ["map", "Map editor", "rooms, actors and drops"],
-            ["tables", "Game data", "saves, gate, rooms, enemies, every table"],
+            ["tables", "Game data", "saves, gate, chests, drops, every table"],
             ["packs", "Packs", "your own content packs"],
             ["textures", "Textures", "art, one file each"],
             ["scripts", "Scripts", "hook mods and scripts"],

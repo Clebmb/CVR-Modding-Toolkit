@@ -163,6 +163,11 @@ public static class CvrServer
 
         app.MapGet("/api/gate", (HttpContext context, ServerSession s) => Handle(context, () => s.Gate()));
 
+        app.MapGet("/api/chests", (HttpContext context, string? room, ServerSession s) => Handle(context, () => s.Chests(room)));
+
+        app.MapPost("/api/chest/set", (HttpContext context, ChestSetRequest body, ServerSession s) =>
+            Handle(context, () => s.ChestSet(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.Field ?? string.Empty, body.Value ?? string.Empty, body.DryRun, body.Output)));
+
         app.MapGet("/api/saves", (HttpContext context, ServerSession s) => Handle(context, () => s.Saves()));
 
         app.MapGet("/api/save-file", (HttpContext context, ServerSession s) =>
@@ -419,6 +424,8 @@ public static class CvrServer
             ["/api/tables"] = Get("Every DataTable in the game folder, with the room sheet and the enemy sheet."),
             ["/api/table"] = Get("One table: every row and value, grouped by its sheet when it has one. ?key=DT_RoomParameter"),
             ["/api/table/set"] = Post("Set one value of one table row in a copy, read it back, and compare every other value.", "key", "row", "field", "value", "dryRun", "output"),
+            ["/api/chests"] = Get("The rooms of the open layout, and the chests of one of them when room is named."),
+            ["/api/chest/set"] = Post("Set one value of one chest in a copy of the room package, and read the copy back.", "room", "actor", "field", "value", "dryRun", "output"),
             ["/api/room/move"] = Post("Move an actor in a copy of the room package, and turn it when a rotation is given.", "room", "actor", "x", "y", "z", "pitch", "yaw", "roll", "output"),
             ["/api/room/duplicate"] = Post("Copy an actor and its parts into a copy of the room package.", "room", "actor", "dx", "dy", "dz", "output"),
             ["/api/room/delete"] = Post("Delete an actor from a copy of the room package.", "room", "actor", "output"),
@@ -501,6 +508,8 @@ public static class CvrServer
     public sealed record RoomPlaceRequest(string? Room, string? Actor, string? Target, double X, double Y, double Z, double? Pitch = null, double? Yaw = null, double? Roll = null, string? Output = null);
 
             public sealed record DropRequest(string? Table, string? Row, string? Field, string? Value, string? Output, bool DryRun = false);
+
+    public sealed record ChestSetRequest(string? Room, string? Actor, string? Field, string? Value, bool DryRun = false, string? Output = null);
 
     public sealed record TableSetRequest(string? Key, string? Row, string? Field, string? Value, bool DryRun = false, string? Output = null);
 

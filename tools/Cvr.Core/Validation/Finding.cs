@@ -49,6 +49,9 @@ public static class FindingCodes
 
     /// <summary>A row of one item kind table has no catalogue row (phase 38).</summary>
     public const string ItemKindRowMissing = "ITEM_KIND_ROW_MISSING";
+
+    /// <summary>A chest actor with no event flag (phase 41).</summary>
+    public const string ChestFlagEmpty = "CHEST_FLAG_EMPTY";
 }
 
 /// <summary>One thing the validator found.</summary>

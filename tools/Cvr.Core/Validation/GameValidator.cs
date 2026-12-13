@@ -43,6 +43,7 @@ public static class GameValidator
         CheckItems(facts, findings);
         CheckItemKinds(facts, findings);
         CheckChestFlags(facts, findings);
+        CheckChestActors(facts, findings);
         CheckRoomSizes(facts, findings);
         CheckRequirements(facts, findings);
         CheckStringKeys(facts, findings);
@@ -237,6 +238,33 @@ public static class GameValidator
 
             findings.Add(Unproven(FindingCodes.ChestFlagNoLogic, flag.File, flag.Flag, "EventFlag",
                 $"{flag.File} event flag {flag.Flag} has no row in {LogicTable}.uasset. The game's own chest flags have no logic row either, so this build cannot tell whether one is needed."));
+        }
+    }
+
+    /// <summary>
+    /// A chest actor sets a flag when it opens; a chest with no flag gives nothing.
+    /// The gate reads no room package, so with no chest fact it says it cannot tell.
+    /// </summary>
+    private static void CheckChestActors(GameFacts facts, List<Finding> findings)
+    {
+        if (facts.Chests.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.ChestFlagEmpty, string.Empty, string.Empty, "EventFlag",
+                "the gate does not open room packages, so it read no chest; the Chests panel reads one room at a time."));
+            return;
+        }
+
+        foreach (ChestFact chest in facts.Chests)
+        {
+            if (chest.EventFlag.Trim().Length > 0) continue;
+
+            findings.Add(new Finding(FindingCodes.ChestFlagEmpty, FindingLevel.Error, chest.Actor, null,
+                $"room {chest.Room} chest {chest.Actor} has no EventFlag, so nothing says what opening it gives.")
+            {
+                File = chest.Room + ".umap",
+                Row = chest.Actor,
+                Field = "EventFlag",
+            });
         }
     }
 

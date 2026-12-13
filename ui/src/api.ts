@@ -1,6 +1,8 @@
 import type {
   ActorPropertyReport,
   AppState,
+  ChestsResult,
+  ChestWriteResult,
   DropWriteResult,
   DropsResult,
   GameTableReport,
@@ -108,6 +110,9 @@ export const api = {
   tableSet: (key: string, row: string, field: string, value: string, dryRun: boolean) =>
     call<TableWriteResult>("/api/table/set", { key, row, field, value, dryRun }),
   gate: () => call<GateResult>("/api/gate"),
+  chests: (room?: string) => call<ChestsResult>(`/api/chests${room ? `?room=${encodeURIComponent(room)}` : ""}`),
+  chestSet: (room: string, actor: string, field: string, value: string, dryRun: boolean) =>
+    call<ChestWriteResult>("/api/chest/set", { room, actor, field, value, dryRun }),
   saves: () => call<SavesResult>("/api/saves"),
   saveFile: (name: string) => call<SaveFileReport>(`/api/save-file?name=${encodeURIComponent(name)}`),
   roomProperty: (room: string, actor: string, owner: string, name: string, part: string, value: string) =>

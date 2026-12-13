@@ -134,6 +134,37 @@ export type DropsResult = {
   milliseconds: number;
 };
 
+export type Chest = {
+  actor: string;
+  eventFlag: string;
+  facingLeft: boolean | null;
+  mimicChance: string;
+  mimicReadable: boolean;
+  sprite: string;
+};
+
+export type ChestsResult = {
+  game: string;
+  rooms: string[];
+  room: string | null;
+  path?: string;
+  bytes?: number;
+  chests: Chest[];
+  note?: string;
+  milliseconds?: number;
+};
+
+export type ChestWriteResult = {
+  room: string;
+  actor: string;
+  field: string;
+  value: string;
+  output: string;
+  dryRun: boolean;
+  proved: boolean;
+  summary: string;
+};
+
 export type DropWriteResult = {
   table: string;
   row: string;

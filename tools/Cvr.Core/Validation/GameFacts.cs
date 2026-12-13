@@ -20,6 +20,9 @@ public sealed record SaveItemReference(string File, string List, string Item);
 /// <summary>One flag a save says is set.</summary>
 public sealed record ChestFlagReference(string File, string Flag);
 
+/// <summary>One chest actor, and the flag it sets when it opens.</summary>
+public sealed record ChestFact(string Room, string Actor, string EventFlag);
+
 /// <summary>A PNG that a mod or a texture pack adds, with the size its header states.</summary>
 public sealed record TextureFact(string File, int Width, int Height);
 
@@ -55,7 +58,8 @@ public sealed class GameFacts
         IReadOnlyList<StringKeyReference> stringKeys,
         IReadOnlySet<string> knownStringKeys,
         IReadOnlyList<RoomSize> rooms,
-        IReadOnlyList<AssetReference> assets)
+        IReadOnlyList<AssetReference> assets,
+        IReadOnlyList<ChestFact>? chests = null)
     {
         Source = source;
         Rows = rows;
@@ -69,6 +73,7 @@ public sealed class GameFacts
         KnownStringKeys = knownStringKeys;
         Rooms = rooms;
         Assets = assets;
+        Chests = chests ?? Array.Empty<ChestFact>();
     }
 
     /// <summary>The game folder, or the name of a fixture.</summary>
@@ -106,6 +111,9 @@ public sealed class GameFacts
 
     /// <summary>The package path of an asset value, such as an enemy class.</summary>
     public IReadOnlyList<AssetReference> Assets { get; }
+
+    /// <summary>Chest actors the loader read. Empty until a caller reads a room's chests.</summary>
+    public IReadOnlyList<ChestFact> Chests { get; }
 
     /// <summary>A facts set with nothing read, for a test that asks one rule a question.</summary>
     public static GameFacts Empty(string source) => new(

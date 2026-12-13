@@ -297,7 +297,8 @@ public class GameValidationTests
             StringKeys,
             KnownStringKeys,
             Rooms,
-            Assets);
+            Assets,
+            new[] { new ChestFact("DAC_000", "BP_ItemChest_C_1", "DAC_000_Item_0") });
     }
 
     private static string? Game()

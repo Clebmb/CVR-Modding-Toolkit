@@ -2681,3 +2681,91 @@ input[type="number"] {
   color: var(--text-faint);
   font-size: 12px;
 }
+
+/* Game data: the Chests view. One card per chest in the room. ---------------- */
+.chests {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chests__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.chests__pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chests__pick select {
+  min-width: 190px;
+  padding: 6px 8px;
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.chests__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 12px;
+}
+
+.chest-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: linear-gradient(180deg, var(--ink-2), var(--ink-1));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.chest-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chest-card__head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+}
+
+.chest-card__field,
+.chest-card__read {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chest-card__field input {
+  flex: 1;
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  padding: 5px 8px;
+  background: var(--ink-0);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.chest-card__field input:focus {
+  outline: none;
+  border-color: var(--amber-line);
+  box-shadow: 0 0 0 3px var(--amber-soft);
+}
+
+.chest-card__field .sheet-field__value {
+  display: flex;
+  gap: 6px;
+}

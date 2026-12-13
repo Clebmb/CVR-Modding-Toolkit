@@ -1538,7 +1538,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 38 | Item sheets | 8 item tables and `DT_ItemParameter` | real `Potion` and weapon rows | no | **Built** |
 | 39 | Drop grid | `DT_EnemyDrop`, `DT_CandleDrop`, `DT_CandleDropGroup` | real rows, 13/11/6 | no | **Built** (single values built in 23) |
 | 40 | Enemy to item link | not in any table read yet | read the enemy and rando Blueprints | no | Plan, unread |
-| 41 | Chest sheet | `.umap` `BP_ItemChest`: `EventFlag` into its logic row, `MimicChance`, sprite | real `DAC_000` chest | no | Plan |
+| 41 | Chest sheet | `.umap` `BP_ItemChest`: `EventFlag` into its logic row, `MimicChance`, sprite | real `DAC_000` chest | no | **Built** (`MimicChance` marked) |
 | 42 | Container rules | candle and crate drop groups | real tables | no | Plan |
 | 43 | Flag browser | save `EventFlags` plus room logic rows | `Data0.sav` | no | Plan |
 | 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter` | real `DoubleJump` and `ThreeStones` rows | no | Plan |
@@ -1608,6 +1608,16 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 
 **Test.** `DropTests` adds a dry run that names the value, keeps nothing and leaves the game's table at 27, and a fixture whose drop row is `NoSuchItem` fails `ITEM_ROW_MISSING` naming `DT_EnemyDropParameter.uasset` and the row. The phase 23 tests still edit a real row and read it back, refuse a value that is not a number, and cover the unknown table, row and value. Shot: `docs/shots/20-drops-grid.png`.
 
+## Phase 41 — Chest sheet [BUILT]
+
+**What a person does.** Opens **Game data → Chests**, picks a room of the open layout, and sees one card per chest: the event flag it sets, which way it faces, the mimic chance and the sprite. The flag and the facing are written to a copy of the room package, read back and compared. **Check only** deletes the copy.
+
+**What the real chest holds.** `DAC_000` holds one chest, `BP_ItemChest_C_1`: `EventFlag` `DAC_000_Item_0`, `IsFacingLeft` true, sprite `Sprite`. `MimicChance` is a shape this build does not read (kind `other`, no value), so the card says so and never writes it; `MimicChance` and `MimicStream` are listed as read only.
+
+**The gate learns one rule, and the unproven list grows by one.** `CHEST_FLAG_EMPTY` is an error for a chest with no flag, because nothing says what opening it gives. The gate reads no room package: the open layout names 118 rooms, and opening every package would add about 15 seconds to every gate run, so it reports the rule as **unproven** with the reason, and the Chests panel reads one room at a time. `CHEST_FLAG_NO_LOGIC` stays unproven for a stronger reason now: `DT_LogicParameter` has no `_Item` row at all (its `DAC_000` rows are `DAC_000_0_0_Left`, `DAC_000_1_0_Right` and `DAC_000_1_1_Right`), so a chest flag cannot be paired with a logic row by name. The untouched install now reports **0 errors, 6 unproven, 0 warnings**.
+
+**Test.** `ChestTests`: the real chest reads its flag and sprite and says the mimic chance is unread; `EventFlag` `DAC_000_Item_0` → `DAC_000_Item_9` is written to a copy, the copy reads back the new flag, the room still reads the old one, and every other property is compared by the room editor; a dry run keeps no file; `MimicChance` is refused with a sentence that names it; a fixture chest with no flag fails the rule with `DAC_000.umap` and the actor, and a fixture with no chest read is unproven. Shot: `docs/shots/21-chests.png`.
+
 ## Phase 55 — Save reader [BUILT]
 
 **What a person does.** Opens **Game data**, picks **Saves**, and reads either save without Unreal: the class and engine, the flags as one searchable list with a count, the item lists with their counts, and the counts and names such as `FirstTimeFlag` and `DeathCount`. The panel says **Read only** in two places, and there is no button that writes.
@@ -1635,16 +1645,17 @@ A zero byte sits between the save class and the first property in both files; it
 
 **What a person does.** Runs `cvr gate --game <folder>`, opens **Game data → Gate**, or asks an MCP client. The gate reads the game's own tables, the save, the open layout and any texture folder, runs every rule, and says for each finding the file, the row and the field.
 
-**The rules.** `MUSIC_MISSING` (a room's `MusicId` has no `DT_MusicParameter` row), `ENEMY_CLASS_UNKNOWN` (a `SpawnClass` package is not in `Content`), `ITEM_ROW_MISSING` (an enemy drop or a save item list names no `DT_ItemParameter` row), `ITEM_KIND_ROW_MISSING` (phase 38: a kind table row has no catalogue row), `CHEST_FLAG_NO_LOGIC` (a save `_Item` flag has no `DT_LogicParameter` row), `DOOR_NOWHERE` (the layout rules already catch this and the gate carries it), `ROOM_NAME_DUPLICATE`, `ROOM_SIZE_MISMATCH` (the sheet's width and height against the layout's, with the sheet default 1x1), `REQUIREMENT_DANGLING`, `STRING_KEY_MISSING`, `TEXTURE_NOT_POWER_OF_TWO`.
+**The rules.** `MUSIC_MISSING` (a room's `MusicId` has no `DT_MusicParameter` row), `ENEMY_CLASS_UNKNOWN` (a `SpawnClass` package is not in `Content`), `ITEM_ROW_MISSING` (an enemy drop or a save item list names no `DT_ItemParameter` row), `ITEM_KIND_ROW_MISSING` (phase 38: a kind table row has no catalogue row), `CHEST_FLAG_NO_LOGIC` (a save `_Item` flag has no `DT_LogicParameter` row), `CHEST_FLAG_EMPTY` (phase 41: a chest with no flag; unproven while the gate opens no room package), `DOOR_NOWHERE` (the layout rules already catch this and the gate carries it), `ROOM_NAME_DUPLICATE`, `ROOM_SIZE_MISMATCH` (the sheet's width and height against the layout's, with the sheet default 1x1), `REQUIREMENT_DANGLING`, `STRING_KEY_MISSING`, `TEXTURE_NOT_POWER_OF_TWO`.
 
 **"I cannot tell" is a level of its own.** `FindingLevel.Unproven` is neither a pass nor a warning. It means the value behind the rule was not read, so the rule never counts it as clean. On the untouched install four rules say so:
 
 - `STRING_KEY_MISSING`: no string-table reader is built (phases 52 and 53).
 - `REQUIREMENT_DANGLING`: no table this build reads names a requirement.
-- `CHEST_FLAG_NO_LOGIC`: the save's `END_000_Item_2` has no logic row, and `DAC_000_Item_0` has no logic row either, so the plan's pairing of a chest flag to a row is unconfirmed.
+- `CHEST_FLAG_NO_LOGIC`: the save's `END_000_Item_2` has no logic row, `DAC_000_Item_0` has no logic row either, and `DT_LogicParameter` holds no `_Item` row at all, so the plan's pairing of a chest flag to a row is unconfirmed.
+- `CHEST_FLAG_EMPTY`: the chest reader exists (phase 41) but reads one room at a time, and the gate opens no room package, so it cannot tell.
 - `ENEMY_CLASS_UNKNOWN` for `Death` and `Death2nd`: their `SpawnClass` holds no path this build can read.
 
-The untouched install therefore reports **0 errors, 5 unproven, 0 warnings** and a verdict that does not call the result clean.
+The untouched install therefore reports **0 errors, 6 unproven, 0 warnings** and a verdict that does not call the result clean. (The fifth, `CHEST_FLAG_EMPTY`, arrived with phase 41; the list did not shrink, and phase 41 says why.)
 
 **Test.** `GameValidationTests`: a clean facts set gives nothing; one fixture per rule fails that rule (and only that rule's message is checked, so a rule that silently passes is caught); a texture 100x128 and a room 3x3 against a 2x2 sheet are errors; a room the sheet leaves at 1x1 passes; the real folder has 0 errors and lists its unproven rules. Facts are built in memory, so no test needs a game folder; the real-folder test skips when there is none.
 
@@ -1656,7 +1667,7 @@ The untouched install therefore reports **0 errors, 5 unproven, 0 warnings** and
 
 **Test.** `GateTests`: the untouched install passes with 0 errors and no pending write; a fixture with one bad music row blocks with 1 error that names file, row and field; a pending save-flag write is proved by the temp copy; a layout path that does not exist leaves the write unproven and blocks. The suite runs in sequence, because two readers of the same package collide on the file lock.
 
-**Seen.** `docs/shots/17-game-data-gate.png` is the gate on the real folder: 0 errors, 5 unproven, 1/1 pending write proved, verdict **No error stands**. `docs/shots/18-game-data-gate-blocked.png` is the same gate on a copy whose `DT_RoomParameter` row `DAC_000` names `BGM_NoSuchTrack`: 1 error, verdict **Blocked**, and the message names the table, the row and the field.
+**Seen.** `docs/shots/17-game-data-gate.png` is the gate on the real folder: 0 errors, 6 unproven, 1/1 pending write proved, verdict **No error stands**. `docs/shots/18-game-data-gate-blocked.png` is the same gate on a copy whose `DT_RoomParameter` row `DAC_000` names `BGM_NoSuchTrack`: 1 error, verdict **Blocked**, and the message names the table, the row and the field.
 
 ## Phase 65 — MCP tools [BUILT for the panels that exist]
 
