@@ -33,7 +33,7 @@ the file was read back.
 
 1. **Art decode.** The toolkit needs `oo2core_win64.dll`, version 2.9.12, to
    unpack the game's textures. It is not here. No art is faked and no placeholder
-   is drawn. Name: `oo2core_win64.dll` 2.9.12. This also holds the map click: a
+   is drawn. Name: `oo2core_win64.dll` 2.9.12. Phases 49 and 50 read one texture each (`TEX_EnemySpawn` 31,862 bytes, `TEX_DeathSigil` 17,554 bytes) and both carry the same `OodleTextureSdkVersion` 2.9.12. This also holds the map click: a
    click becomes a place only when the room's world size is known, and the size
    comes with the room art. Until the file is here, **Place a copy** and **Move the
    picked one** stay off with that reason, and **Copy actor** writes a copy at a
@@ -123,8 +123,8 @@ the file was read back.
   toolkit's own edits folder, with a `.bak` first.
 ## Part two, 13 December 2026
 
-**26 of 39 new phases are built**: 29 (room sheet), 30 (layers), 31 (starts
-and door links), 32 (collision), 37 (patrol), 40 (enemy drop pool), 51 (flipbook frames), 54 (where text shows), 43 (flag pairs), 44 (progression graph), 45 (item graph), 34 (enemy sheet), 35 (placement palette),
+**27 of 39 new phases are built**, and 62 is built in part: 29 (room sheet), 30 (layers), 31 (starts
+and door links), 32 (collision), 37 (patrol), 40 (enemy drop pool), 51 (flipbook frames), 54 (where text shows), 43 (flag pairs), 44 (progression graph), 45 (item graph), 59 (pack v2), 62 (backup and restore), 34 (enemy sheet), 35 (placement palette),
 36 (spawner rules), 46 (music sheet), 47 (sound assignment), 52 (string editor),
 53 (locres), 38 (item sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules),
 55 (save reader), 63 (validation rules), 64 (install gate) and 65 (MCP tools for
@@ -135,6 +135,7 @@ game's audio encoder: the package stores compressed audio, so a swap would be a 
 
 | Phase | What it is | State | What it needs |
 | --- | --- | --- | --- |
+| 49, 50 | Art browser, sprite replace | blocked | `TEX_EnemySpawn` 31,862 bytes and `TEX_DeathSigil` 17,554 bytes both hold `OodleTextureSdkVersion` 2.9.12 with `CompressionSettings` 0, so both wait on the same `oo2core_win64.dll` 2.9.12 as phase 33. No preview was drawn. |
 | 48 | Track replacement | not built | `DOS_DarkChapel.uasset` is 13,335,456 bytes with a WAV header at 10,140 that declares 18,560,000 bytes of 16-bit stereo PCM at 44,100 Hz; the package stores 13,325,272 bytes at 8.00 bits per byte, and no `OggS` stream is inside it. So the audio is compressed with a codec this build cannot name or encode, and a new track would move every size after it: a re-cook, not a swap. `MusicTracks.Replace` refuses with that sentence and writes nothing. |
 | 33 | Room art | blocked | `DAC_000_BG1` reads, and its sheet `TEX_Tileset_DAC` is 1350 × 576 pixels, 18 × 18 per tile, with no PNG inside; the pixels are `OodleTextureSdkVersion` 2.9.12. Put `oo2core_win64.dll` 2.9.12 in the folder that holds `cvr.dll`. |
 
@@ -167,7 +168,7 @@ game's audio encoder: the package stores compressed audio, so a swap would be a 
 | 64 | Install gate | built, 2 things marked | a pending save flag write proved by a temp copy; a bad `MusicId` blocks with 1 error naming `DT_RoomParameter.uasset`, `DAC_000`, `MusicId`; a missing layout leaves the write unproven |
 | 65 | MCP tools | built, 1 thing marked | 25 tools, each matched to its CLI route; `table_set` with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file |
 
-**519 tests pass, 0 fail** (425 core, 82 HTTP, 12 MCP). **48 things are marked**
+**533 tests pass, 0 fail** (439 core, 82 HTTP, 12 MCP). **52 things are marked**
 rather than claimed. The page has a **Game data** tab, and these shots show it:
 `docs/shots/11-game-data-rooms.png`, `12-game-data-enemies.png`,
 `13-game-data-saves.png`, `14-game-data-save-items.png`,

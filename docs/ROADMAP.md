@@ -1546,8 +1546,8 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
 | 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | **Built** |
 | 48 | Track replacement | `DOS_DarkChapel.uasset` (13,335,456 bytes), its WAV header and the bytes it stores | real track read, and the answer is no | optional | **Not built**: the audio is compressed, the WAV header declares 18,560,000 bytes and the package stores 13,325,272 at 8.00 bits per byte; no Ogg stream; a replacement needs the game's encoder |
-| 49 | Art browser | Texture2D decode to a PNG cache | real `TEX_EnemySpawn`; needs oo2core 2.9.12 | no | Plan, blocked |
-| 50 | Sprite replace | same-size PNG into a texture | proof on a copy | optional | Plan, blocked |
+| 49 | Art browser | Texture2D decode to a PNG cache | `TEX_EnemySpawn`, 31,862 bytes | no | **Blocked**: its pixels are `OodleTextureSdkVersion` 2.9.12 with `CompressionSettings` 0, so it needs `oo2core_win64.dll` 2.9.12 beside `cvr.dll` |
+| 50 | Sprite replace | same-size PNG into a texture | `TEX_DeathSigil`, 17,554 bytes | optional | **Blocked**: the same `OodleTextureSdkVersion` 2.9.12; a replacement needs the pixels decoded first |
 | 51 | Flipbooks | `FB_*` PaperFlipbook, `SP_*` sprites | real `FB_DeathSigil`, 5 frames; pixels need oo2core 2.9.12 | yes | **Built** (frames read, no picture) |
 | 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | **Built** |
 | 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | **Built** |
@@ -1556,10 +1556,10 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 56 | Save editor | items, flags, counts, upgrades | a real save copy | no | Plan |
 | 57 | Seed test run | seed, scratch install, matching save | real maps plus a copy | no | Plan |
 | 58 | Seed diff | two seeds side by side | fixtures and real | no | Plan |
-| 59 | Pack v2 | layout, table rows, strings and art, with hashes | round-trip a pack | no | Plan |
+| 59 | Pack v2 | layout, table rows, strings and art, with hashes | a temp pack, read back with the file list compared | no | **Built** (writer and reader; no panel) |
 | 60 | Install to source | copy with `.bak`, then undo | temp project copy | no | Plan |
 | 61 | Pak and utoc | `CVR-Windows.utoc` and `.ucas` | read first, proof on a copy | no | Plan, unread |
-| 62 | Install into `C:\Games\CVR` | backup folder and restore | temp build copy | no | Plan, waits on the loader |
+| 62 | Install into `C:\Games\CVR` | backup folder and restore | one file in the installed game, put back with the 5 packages unchanged | no | **Built in part**: backup and restore; the install step waits on the loader choice |
 | 63 | Validation rules | music id, enemy class, item row, chest flag, door logic, duplicate room, room size, requirement, string, texture size | 0 errors on the untouched install; fixtures fail | no | **Built** |
 | 64 | Install gate | dry-run every write, read back, list what stays unproven | same | no | **Built** |
 | 65 | MCP tools | one tool per panel, same core calls | tests mirror the CLI | no | **Built** (for the panels that exist) |
@@ -1796,6 +1796,17 @@ An unlock the save does not hold still shows a card, marked "not in the save", s
 
 **Not built.** No unlock can be gained or taken here, no requirement changed, and no save is written.
 
+## Phases 49 and 50 — Art browser and sprite replace [BLOCKED ON ONE FILE]
+
+One texture of each was read, and both are behind the same DLL that phase 33 waits on.
+
+| Phase | Texture | Bytes | Pixels |
+| --- | --- | --- | --- |
+| 49 Art browser | `Content/Character/Enemy/Common/Texture/TEX_EnemySpawn` | 31,862 | `OodleTextureSdkVersion` **2.9.12**, `CompressionSettings` 0 |
+| 50 Sprite replace | `Content/Character/Boss/Death/Texture/TEX_DeathSigil` | 17,554 | `OodleTextureSdkVersion` **2.9.12**, `CompressionSettings` 0 |
+
+So the line already written for phase 33 holds both of them, and it went into that one block rather than a second block: put `oo2core_win64.dll` version 2.9.12 in the folder that holds `cvr.dll`. No preview was drawn for either, and no PNG was written. A sprite replace needs the pixels decoded before they can be encoded again, so it waits on the same file as the art browser.
+
 ## Phase 48 — Track replacement [NOT BUILT: THE AUDIO IS COMPRESSED]
 
 **The row asked a question first: can the bytes be swapped at all? The answer is no, and these are the numbers.**
@@ -1823,6 +1834,50 @@ An unlock the save does not hold still shows a card, marked "not in the save", s
 **Test.** `MusicTrackTests` (6): the real track gives 13,335,456 bytes, 2 channels, 44,100 Hz, 18,560,000 declared and less stored, 105.215416 s, 4,640,000 samples, entropy above 7.9 and no Ogg; the refusal names both sizes; a replacement is refused and writes no file; a missing source is refused; a cut copy of 9,000 bytes is refused with its own sentence; a track that is not there is refused by name. No shot: there is nothing to look at.
 
 **Not built.** No byte of any music package is written, and no preview exists.
+
+## Phase 62 — Install into the installed game [BUILT IN PART]
+
+**The backup and the restore are built, and were proved on the installed game with one file.**
+
+| Step | What happened |
+| --- | --- |
+| Before | `C:\Games\CVR\CVR\Content\Paks` held 5 files: `CVR-Windows.pak` 10,611,629, `CVR-Windows.ucas` 617,695,360, `CVR-Windows.utoc` 1,691,425, `global.ucas` 2,191,648, `global.utoc` 611 |
+| One file in | `~~toolkit-backup-test.txt`, 28 bytes, written into that folder and nowhere else |
+| Backup | `GameBackup.Save` copied it to a temp folder, with its size and hash in `backup.json` |
+| Removed | the file was deleted, and the folder held the 5 packages again |
+| Restore | `GameBackup.Restore` put the 28 bytes back: 1 file restored, 0 missing, the hash equal |
+| After | the file was removed again, and all 5 packages have the same SHA-256, size and date as before |
+
+The five hashes before and after are the same: `49a8ed3a…` `.pak`, `6f74713e…` `.ucas`, `d693a348…` `.utoc`, `63e2225d…` `global.ucas`, `46a7db3e…` `global.utoc`. Nothing else was installed, and the folder holds its 5 files again.
+
+**The install step waits on the loader choice.** This folder can take a mod in four places, and each changes something different.
+
+| Choice | Where the files go | What it changes |
+| --- | --- | --- |
+| A | a new `~mods` folder inside `CVR/Content/Paks`, holding a `.pak` | one new folder and one new file; nothing that exists is touched |
+| B | `CVR/Content/Paks`, beside `CVR-Windows.pak` | one new file; the game's own packages stay as they are |
+| C | loose cooked files under `CVR/Content/...` | new files beside the assets; a file whose name the game already uses would be replaced, so that one needs the backup first |
+| D | inside `CVR-Windows.pak` and its `.ucas`/`.utoc` | the game's own containers are rewritten, so all 5 packages must be backed up first |
+
+A, B and C need only the copy the toolkit already makes and the backup above. D needs a writer for the game's own container, which phase 61 has not read. Until the choice is made, no install runs.
+
+**Refusals, each with a sentence.** No folder: `there is no folder at '…', so nothing was backed up.` A name that is not a file: `'…' is not a file in '…', so it was not backed up.` A path outside the game: `'…' is outside '…', so it was not touched.` No backup manifest: `there is no backup.json at '…', so nothing was restored.` A backup whose copy is gone: 1 missing, and the restore says it is not ok.
+
+**Test.** `GameBackupTests` (7) on a temp game folder: a saved file is put back and its neighbour is not touched, a file already the same says `same`, and five refusals. `GameFolderProofTests` (1, runs only when `CVR_PROOF_GAMES=1`): the one-file proof above on `C:\Games\CVR`.
+
+**Not built.** The install into the installed game, the `.utoc` and `.ucas` reader of phase 61, and stages A to D. No panel.
+
+## Phase 59 — Pack v2 [BUILT]
+
+**What a pack v2 holds.** The archive of pack v1, plus `parts.json`, which says what each file is for. Four kinds: `layout`, `table`, `string`, `art`. A part must name a file that `mod.json` already lists, so a pack still says what it holds in one place.
+
+**Proof on a temp folder.** A fixture with four files packs into `chests-v2.cvrmod`: 4 files, 4 parts, and every part carries the size and the hash of its file. The writer reads the archive back at once, and `PackV2.SameFiles` compares both lists name for name and hash for hash: they match. A byte turned over inside a part makes `ModPack.Check` name that file as `changed`.
+
+**A sentence for each refusal.** An unknown kind: `'music' is not a part kind; use layout, table, string or art.` A part naming a file the manifest does not list: `… and mod.json does not list that file.` Two parts with one name: `two parts are called '…', so a reader could not tell them apart.` No parts file: `the mod folder holds no parts.json, so there is no part to pack.` No parts in it: `parts.json names no part, so the pack would say nothing about its files.` A write that does not read back the same: `… was written, and the read back does not match what was packed.` No pack at a path: `there is no pack at '…', so nothing was read.`
+
+**Not built.** No panel: the Packs page lists pack v1 mods, and a v2 pack installs through the same reader, so a page of its own would show nothing new. No install, and no unpack to a folder.
+
+**Test.** `PackV2Tests` (6): the round trip with both lists equal, a changed byte named, and four refusals.
 
 ## Phase 54 — Where text shows [BUILT, READ ONLY]
 
