@@ -323,10 +323,11 @@ public static class TileMapArt
         }
 
         // The pixels are cooked: the editor kept no PNG in the package, and the
-        // engine's own texture data is compressed, so this build decodes nothing.
+        // engine's own texture data is compressed with Oodle, so this build
+        // decodes nothing, and says what would let it.
         throw new InvalidOperationException(tried is null
             ? $"the tile set {tileSetPath} names no sheet texture"
-            : $"the sheet {tried} is a cooked texture (Oodle Texture); this build can decode no image from it");
+            : $"the sheet {tried} keeps no PNG the editor saved, and its pixels are compressed with Oodle Texture; this build decodes no image from it. A build that reads it needs oo2core_win64.dll 2.9.12 beside cvr.dll.");
     }
 
     /// <summary><c>/Game/Level/DAC/Tileset/TS_DAC</c> is <c>&lt;game&gt;/Content/Level/DAC/Tileset/TS_DAC.uasset</c>.</summary>

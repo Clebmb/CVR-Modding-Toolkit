@@ -85,7 +85,7 @@ public static class SpriteArt
     /// <summary>The PNG of one texture package, decoded once, or null with the reason.</summary>
     private static ActorSprite? FromTexture(string actorClass, string texturePackage, string texturePath, out string reason)
     {
-        reason = "its textures are cooked, and this build decodes no image from them";
+        reason = "its textures are compressed with Oodle, and this build decodes no image from them until oo2core_win64.dll 2.9.12 sits beside cvr.dll";
 
         if (!File.Exists(texturePath))
         {

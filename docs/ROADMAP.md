@@ -1690,6 +1690,29 @@ The payload is a 13-byte header of zeros, the table id, the key count, then that
 
 **Not built.** A room with no placeholder cannot get its first one here; the panel says so. A placeholder cannot be deleted or turned, and its sprite scale is shown read only.
 
+## Phase 33 — Room art [BLOCKED]
+
+**What was read.** `DAC_000_BG1` names the tile set `TS_DAC`, and `TS_DAC` imports one sheet, `/Game/Level/DAC/Tileset/Texture/TEX_Tileset_DAC`, plus an emissive sheet. The packages are real and read fine; the pixels are not in a form this build can decode.
+
+**What the sheet holds, measured 13 December 2026.** `TEX_Tileset_DAC.uasset`, 291,843 bytes, holds three exports; the `Texture2D` export is 1,208 bytes and the pixels are in the bulk data after it, 278,958 bytes.
+
+| What | Value |
+| --- | --- |
+| Source size | 1350 × 576 pixels, 1 slice, 1 mip |
+| Tiles it feeds | `TS_DAC` 75 × 32 tiles → 18 × 18 pixels each |
+| PNG inside the package | none: the signature does not occur in the file |
+| Source format | 0 of the texture source enum |
+| Compression | `OodleTextureSdkVersion` = **2.9.12** |
+| Emissive sheet | `TEX_Tileset_DAC_Emissive.uasset`, 15,452 bytes, same form |
+
+**Why it is blocked.** The pixels are compressed with Oodle Texture, and only Oodle's own library unpacks them. That library is `oo2core_win64.dll`, and the version must match 2.9.12: Oodle refuses a block written by another version. The toolkit does not ship it and cannot download it.
+
+**What the panel says now, in its own words.** The **Room art** view keeps its `no-image` state for each layer, with this reason: "the sheet … keeps no PNG the editor saved, and its pixels are compressed with Oodle Texture; this build decodes no image from it. A build that reads it needs oo2core_win64.dll 2.9.12 beside cvr.dll." No grey box is drawn.
+
+**The one thing that unblocks it.** Put `oo2core_win64.dll` 2.9.12 in the folder that holds `cvr.dll`. Then the reader can decompress one block at a time, decode the BC7 or BC1 blocks beneath it, and cut the tiles at 18 × 18.
+
+**Not tested.** Nothing about the pixels was decoded, so the tile pitch of 18 pixels is arithmetic from the two sizes, not a read of a `TileWidth` property.
+
 ## Phase 32 — Collision [BUILT]
 
 **What a person does.** Opens **Game data → Collision**, picks a room, and sees its foreground tile map: the map size, the thickness, each layer with its cells and how many carry a collision shape, and the tile sets behind them. The thickness sits in one box; **Set thickness** writes it in a copy of the foreground package and reads the copy back, and **Check only** deletes the copy.

@@ -128,8 +128,13 @@ and door links), 32 (collision), 34 (enemy sheet), 35 (placement palette),
 36 (spawner rules), 46 (music sheet), 47 (sound assignment), 52 (string editor),
 53 (locres), 38 (item sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules),
 55 (save reader), 63 (validation rules), 64 (install gate) and 65 (MCP tools for
-the panels that exist). The other 20 are planned in `docs/ROADMAP.md` and are not
-claimed here.
+the panels that exist). The other 19 are planned in `docs/ROADMAP.md` and are not
+claimed here, and phase 33 (room art) is **blocked** on one file: its sheet is
+Oodle Texture 2.9.12, and nothing here unpacks that.
+
+| Phase | What it is | State | What it needs |
+| --- | --- | --- | --- |
+| 33 | Room art | blocked | `DAC_000_BG1` reads, and its sheet `TEX_Tileset_DAC` is 1350 × 576 pixels, 18 × 18 per tile, with no PNG inside; the pixels are `OodleTextureSdkVersion` 2.9.12. Put `oo2core_win64.dll` 2.9.12 in the folder that holds `cvr.dll`. |
 
 | Phase | What it is | State | The number that proves it |
 | --- | --- | --- | --- |
@@ -194,6 +199,8 @@ rather than claimed. The page has a **Game data** tab, and these shots show it:
 25. **The gate proves a temporary layout, not an install.** No install step exists yet (phases 60 and 62), so the gate says what would be written and proves the copy; it does not put anything in the game folder.
 26. **An MCP set keeps nothing unless asked.** `table_set` is a dry run by default; a kept copy needs `dryRun: false` and an `output` outside the table folder.
 27. **`MimicChance` is not read.** A chest's mimic chance is a shape UAssetAPI reports as `other` with no value. The chest card says so and never writes it; no rule guesses at it.
+29. **Room art waits on the Oodle library.** Every room art layer reads: `DAC_000_BG1` is a tile map on `TS_DAC`, `TS_DAC` imports `TEX_Tileset_DAC`, and that package holds its 1350 × 576 pixels as bulk data compressed with Oodle Texture, version 2.9.12. No `.png` is inside it. **Do this one thing:** put `oo2core_win64.dll` version 2.9.12 in the folder that holds `cvr.dll`. The version must match, because Oodle refuses a block from another version. Until then the **Room art** view says so in each layer, and draws no box. Recorded in the phase 33 row, with the size, the format and the version.
+30. **The gate cuts text out of the package instead of parsing it.** Reading the three string tables took 4.9 s, and the gate went to 7 s. The reader now takes the export map only, then cuts the string table's bytes out of the file where the export says they sit: 1 ms to 28 ms per table. The gate is 1.9 s to 2.1 s again with the layout. The reads still prove the same 1,412 keys and the locres still holds them equal.
 28. **The gate reads room packages, and says when it cannot.** Phase 30 made the gate read the packages of the layout for chest flags, side by side, so the rule is a real answer. A layout with a package it cannot read, or no layout at all, keeps `CHEST_FLAG_EMPTY` unproven with the count and the first names in the sentence. A layer can be moved but not added, deleted or turned.
 
 `C:\Games\CVR` was not written to. Every write went to a temp folder.

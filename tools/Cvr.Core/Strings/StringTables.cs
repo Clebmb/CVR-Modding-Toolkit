@@ -97,9 +97,13 @@ public static class StringTables
         }
 
         byte[] file = File.ReadAllBytes(path);
-        UAsset asset = Load(path, file);
+
+        // The payload is cut straight from the file: the export map gives its
+        // place, and reading the properties of the package first took four
+        // seconds across the three tables, which the gate cannot pay each run.
+        UAsset asset = Load(path, file, CustomSerializationFlags.SkipParsingExports);
         RawExport export = ExportOf(asset, path);
-        byte[] payload = export.Data ?? Array.Empty<byte>();
+        byte[] payload = PayloadOf(export, file, path);
         (string id, List<StringEntry> entries, string? skip) = Parse(payload, name);
         watch.Stop();
 
@@ -208,11 +212,26 @@ public static class StringTables
     public static string Short(string value) =>
         value.Length <= 40 ? value.Replace("\r", " ").Replace("\n", " ") : value[..40].Replace("\r", " ").Replace("\n", " ") + "…";
 
-    private static UAsset Load(string path, byte[] file)
+    /// <summary>The bytes of one export, cut from the file where the export map says they sit.</summary>
+    private static byte[] PayloadOf(RawExport export, byte[] file, string path)
+    {
+        long offset = export.SerialOffset;
+        long size = export.SerialSize;
+
+        if (offset < 0 || size <= 0 || offset + size > file.Length)
+        {
+            throw new StringTableException(
+                $"'{Path.GetFileName(path)}' says its string table sits at {offset} for {size} bytes, and the file is {file.LongLength} bytes, so nothing was read.");
+        }
+
+        return file[(int)offset..(int)(offset + size)];
+    }
+
+    private static UAsset Load(string path, byte[] file, CustomSerializationFlags flags = CustomSerializationFlags.None)
     {
         try
         {
-            return new UAsset(path, EngineVersion.VER_UE5_4, null, CustomSerializationFlags.None);
+            return new UAsset(path, EngineVersion.VER_UE5_4, null, flags);
         }
         catch (Exception error)
         {
