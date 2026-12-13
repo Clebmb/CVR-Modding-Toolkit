@@ -178,6 +178,8 @@ public static class CvrServer
         app.MapPost("/api/collision/set", (HttpContext context, CollisionSetRequest body, ServerSession s) =>
             Handle(context, () => s.CollisionSet(body.Room ?? string.Empty, body.Thickness, body.DryRun, body.Output)));
 
+        app.MapGet("/api/patrol", (HttpContext context, ServerSession s) => Handle(context, () => s.Patrol()));
+
         app.MapGet("/api/strings", (HttpContext context, string? table, ServerSession s) => Handle(context, () => s.Strings(table)));
 
         app.MapPost("/api/strings/set", (HttpContext context, StringSetRequest body, ServerSession s) =>

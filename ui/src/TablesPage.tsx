@@ -6,6 +6,7 @@ import { PlacementsPanel } from "./PlacementsPanel";
 import { SoundPanel } from "./SoundPanel";
 import { TextPanel } from "./TextPanel";
 import { CollisionPanel } from "./CollisionPanel";
+import { PatrolPanel } from "./PatrolPanel";
 import { StartsPanel } from "./StartsPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
@@ -24,7 +25,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -151,6 +152,11 @@ export function TablesPage({ onNotice }: Props) {
                 The tile collision of one room: which cells carry a collision shape, the tile sets behind them, and the thickness that
                 scales them. The thickness is written in a copy of the foreground package and read back.
               </>
+            ) : view === "patrol" ? (
+              <>
+                The patrol tasks of the game&apos;s behaviour trees: which tree holds one, where the task hangs, and the numbers its own
+                blueprint holds. This view is read only, because the numbers live in a blueprint.
+              </>
             ) : view === "text" ? (
               <>
                 The three string tables and the locres file: every key with the text it holds, in file order. One key is set in a copy and read back. Both kinds sit in one picker, so you need not know which file holds a line.
@@ -250,6 +256,15 @@ export function TablesPage({ onNotice }: Props) {
               Collision
             </button>
             <button
+              className={`game-view${view === "patrol" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "patrol"}
+              onClick={() => setView("patrol")}
+              data-game-view="patrol"
+            >
+              Patrol
+            </button>
+            <button
               className={`game-view${view === "text" ? " is-active" : ""}`}
               role="tab"
               aria-selected={view === "text"}
@@ -329,6 +344,7 @@ export function TablesPage({ onNotice }: Props) {
       {view === "text" && <TextPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "collision" && <CollisionPanel onNotice={onNotice} dryRun={dryRun} />}
+      {view === "patrol" && <PatrolPanel onNotice={onNotice} />}
 
       {view === "tables" && (
         <>

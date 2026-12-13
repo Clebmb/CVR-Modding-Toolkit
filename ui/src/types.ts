@@ -6,6 +6,37 @@ export type Finding = {
   message: string;
 };
 
+export type PatrolValue = {
+  name: string;
+  value: string;
+};
+
+export type PatrolNode = {
+  name: string;
+  kind: string;
+  class: string;
+  parent: string;
+  children: string[];
+  patrol: boolean;
+  values: PatrolValue[];
+};
+
+export type PatrolTree = {
+  name: string;
+  path: string;
+  bytes: number;
+  nodes: number;
+  patrolTasks: number;
+  patrolNodes: PatrolNode[];
+  note: string;
+};
+
+export type PatrolResult = {
+  trees: PatrolTree[];
+  notes: string[];
+  milliseconds: number;
+};
+
 export type CollisionSet = {
   name: string;
   package: string;

@@ -2871,3 +2871,21 @@ input[type="number"] {
   padding: 6px 8px;
   font-size: 12px;
 }
+
+.patrol__task {
+  display: grid;
+  gap: 4px;
+  border-left: 2px solid var(--line);
+  padding-left: 8px;
+}
+
+.patrol__task .collision__row > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.patrol__values {
+  display: grid;
+  gap: 2px;
+}

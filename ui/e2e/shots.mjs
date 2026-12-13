@@ -347,6 +347,13 @@ try {
   await page.locator('[data-collision-written="DAC_000"]').waitFor({ timeout: 30_000 });
   await page.locator('[data-collision-written]').scrollIntoViewIfNeeded();
   await shot("31-collision.png");
+
+  await page.locator('[data-game-view="patrol"]').click();
+  await page.locator('[data-patrol-tree="BT_FleaMan"]').waitFor({ timeout: 60_000 });
+  await page.locator('[data-patrol-panel]').scrollIntoViewIfNeeded();
+  await shot("32-patrol.png");
+
+  await page.locator('[data-game-view="collision"]').click();
   await page.locator('[data-table-dry]').uncheck();
 
   /* ---------- a temp game copy: Mods with Undo ---------- */

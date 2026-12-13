@@ -1534,7 +1534,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 34 | Enemy sheet | `DT_EnemyParameter` (SEnemyParameter) | real `Skeleton` row | no | **Built** |
 | 35 | Placement palette | `.umap` `BP_EnemyPlaceholder` (`DefaultSpawn`, `DefaultWeight`) | `DAC_000`: add a Skeleton | no | **Built** |
 | 36 | Spawner rules | `DT_SpawnerParameter` | real `Zombie` and `MedusaHead` rows | no | **Built** |
-| 37 | Patrol | nothing found on the placeholder yet | read enemy assets first | no | Plan, unread |
+| 37 | Patrol | `BT_*` trees and `BTT_*` tasks | real `BT_FleaMan`; view from the task blueprint | no | **Built** (read only) |
 | 38 | Item sheets | 8 item tables and `DT_ItemParameter` | real `Potion` and weapon rows | no | **Built** |
 | 39 | Drop grid | `DT_EnemyDrop`, `DT_CandleDrop`, `DT_CandleDropGroup` | real rows, 13/11/6 | no | **Built** (single values built in 23) |
 | 40 | Enemy to item link | not in any table read yet | read the enemy and rando Blueprints | no | Plan, unread |
@@ -1689,6 +1689,34 @@ The payload is a 13-byte header of zeros, the table id, the key count, then that
 **Test.** `PlacementTests`: the real room reads its three placeholders and the palette holds `Skeleton` and `Ghoul`; `Ghoul` with weight 3 at (100, 0, 200) is placed in a copy, the copy reads four placeholders with the new one spawning `Ghoul` at that place, the other three keep their spawn, weight and place, and the game's room still reads three; a dry run keeps no file and no temporary copy; `NoSuchEnemy` is refused with "no row named" and a chest is refused with "not an enemy placeholder". Shot: `docs/shots/25-placements.png`.
 
 **Not built.** A room with no placeholder cannot get its first one here; the panel says so. A placeholder cannot be deleted or turned, and its sprite scale is shown read only.
+
+## Phase 37 — Patrol [BUILT, READ ONLY]
+
+**Where the patrol is.** Not on the enemy placeholder: it is in the enemy's behaviour tree. A tree is a `BT_*` package beside the enemy, and a patrol is a task inside it. The task's own numbers sit in its blueprint, a `BTT_*` package.
+
+**What the game holds, measured 13 December 2026.** 12 trees name a patrol, read in 195 ms to 251 ms.
+
+| Tree | Patrol task | Its numbers |
+| --- | --- | --- |
+| `BT_FleaMan` | `BTT_FleaManPatrol_C_0` under `BTComposite_SimpleParallel_0` | HighJumpRate 0.3, LowForwardRate 0.4, HighForwardRate 0.7, LowJumpRange1 0.2 to 0.5, HighJumpRange1 0.7 to 1 |
+| `BT_AutomatonZX`, `BT_BlackPanther`, `BT_ChosenUne`, `BT_DeadHound` and the rest | `BTT_MoveForward_C` | MovementRate 1 |
+| `BT_DeadMate`, `BT_GraveDigger` | 1 and 2 patrol tasks | MovementRate 1 |
+
+The tree `BT_FleaMan` is 16,021 bytes and holds 9 nodes: a root, two selectors, a simple parallel, two decorators, a service, and the patrol, animation and wait tasks. `BTT_FleaManPatrol` is 144,271 bytes and is a blueprint, so its numbers are the defaults of `Default__BTT_FleaManPatrol_C`. A shared task is not beside its tree: `BTT_MoveForward` sits at `Content/Character/Enemy/Common/AI/Task`, and the reader finds it by name under `Content`.
+
+**Read only, and it says so.** The numbers are blueprint defaults, and this build writes no blueprint. The panel states that in its own words at the foot of the view, so no one looks for a box to edit.
+
+**Nothing is written, so the proof is the file.** The read opens each package and changes nothing: a test hashes `BT_FleaMan.uasset` before and after a full read of every tree and gets the same SHA-256.
+
+**A tree that does not fit is refused with a sentence.** A folder with no `Content` gives `the game has no Content folder at …`; a package that cannot be opened gives `'X.uasset' (n bytes) is not a package this build can open`, and the rest of the trees are still read.
+
+**The gate learns no rule, and the row says why.** Patrol is a property of an enemy's brain, not of a room or a table the game boots from, and a tree that names a task whose blueprint is missing is the only failure shape that could be checked. It is 0 on his folder, and reading 12 trees costs about 200 ms of a 2 s gate for a rule that would stay silent; the view reports the same thing when he opens it.
+
+**Not tested.** A tree is only opened when the word `Patrol` occurs in its bytes, so a patrol with another name is not seen: nothing in the game suggests one, and this build does not claim to know. A task whose number is a struct other than a Min and Max pair is not shown, and only the `Default__` export is read, not a value set in the tree itself.
+
+**Test.** `PatrolTests` (7): 12 trees read with `BT_FleaMan` holding one patrol task; the task's numbers are 0.3, 0.7 and a range; a shared `BTT_MoveForward` gives MovementRate 1; a read leaves the file's SHA-256 unchanged; a folder with no trees gives an empty list and no note; a folder with no `Content` is refused with a sentence; each node names its parent. `PatrolApiTests` (2): the route reads the tree and the task's numbers, and an empty game gives an empty list. Shot: `docs/shots/32-patrol.png`.
+
+**Not built.** No patrol value can be changed, and a tree cannot be made or edited.
 
 ## Phase 33 — Room art [BLOCKED]
 
