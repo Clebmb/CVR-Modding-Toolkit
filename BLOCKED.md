@@ -81,7 +81,7 @@ the music.
 | 33, 49, 50 | blocked on item 1 |
 | 48 | refused on item 3 |
 | 62 install | waits on item 2 |
-| **545 tests** | pass, 0 fail: 451 core, 82 HTTP, 12 MCP |
+| **555 tests** | pass, 0 fail: 461 core, 82 HTTP, 12 MCP |
 | **38 shots** | of the page, in `docs/shots/` |
 | **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |
 

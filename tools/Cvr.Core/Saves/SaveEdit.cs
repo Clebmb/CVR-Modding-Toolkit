@@ -42,7 +42,7 @@ public static class SaveEdit
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         string from = Path.GetFullPath(source);
-        string to = Target(from, output);
+        string to = TargetOf(from, output);
 
         if (!File.Exists(from))
         {
@@ -87,7 +87,7 @@ public static class SaveEdit
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         string from = Path.GetFullPath(source);
-        string to = Target(from, output);
+        string to = TargetOf(from, output);
 
         if (!File.Exists(from))
         {
@@ -175,7 +175,7 @@ public static class SaveEdit
     }
 
     /// <summary>The output path, which must differ from the source.</summary>
-    private static string Target(string source, string output)
+    public static string TargetOf(string source, string output)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(output);
 
