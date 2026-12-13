@@ -1197,3 +1197,10 @@ export type SaveEditResult = {
   changes: { property: string; before: string; after: string }[];
   output: string;
 };
+
+export type SeedRunsState = {
+  game: string;
+  inputs: number;
+  sentence: string;
+  runs: { seed: number; id: string; preparedUtc: string; sum: string; same: boolean; changes: string[] }[];
+};

@@ -381,6 +381,7 @@ try {
 
   await page.locator('[data-game-view="save"]').click();
   await page.locator('[data-save-panel]').waitFor({ timeout: 60_000 });
+  await page.locator('[data-seed-block]').waitFor({ timeout: 60_000 });
   await shot("39-save.png");
 
   await page.locator('[data-game-view="collision"]').click();

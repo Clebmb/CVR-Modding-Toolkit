@@ -1554,7 +1554,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 54 | Where text shows | `UW_*` widgets, `DT_RichTextStyle`, `DT_RichTextImage` | `MenuText_Save` in two widgets | no | **Built** (read only) |
 | 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | [BUILT] tag: name, complete type name (name, count, inner types), size, flag byte (0x01 index, 0x02 GUID, 0x10 true), optional index, optional GUID, value; save 3, packages 522/1012, engine 5.4.4, 76 custom versions; both files round-trip |
 | 56 | Save editor | items, flags, counts, upgrades | copies of `Data0.sav`: `DeathCount` 5 → 7; a flag set and cleared back to his bytes; an item and a progression entry added and removed back to his bytes; the panel shows 745 rows, the status bar 745 | yes | **Built** |
-| 57 | Seed test run | seed, scratch install, matching save | real maps plus a copy | no | Plan |
+| 57 | Seed test run | a run with a known seed, on a copy | a run folder holding seed 7, the folder, the time and 2 input hashes, read back; one byte changed in one input is caught | no | **Built (prepared, not started)**: he starts the game once |
 | 58 | Seed diff | two seeds side by side | fixtures and real | no | Plan |
 | 59 | Pack v2 | layout, table rows, strings and art, with hashes | a temp pack, read back with the file list compared | no | **Built** (writer and reader; no panel) |
 | 60 | Install to source | copy with `.bak`, then undo | a real 3-file pack on a temp project copy: 2 replaced, 1 added, every hash back after the undo | no | **Built** (no panel) |
@@ -1932,6 +1932,20 @@ A, B and C need only the copy the toolkit already makes and the backup above. D 
 **Not built.** No panel: the Packs page lists pack v1 mods, and a v2 pack installs through the same reader, so a page of its own would show nothing new. No install, and no unpack to a folder.
 
 **Test.** `PackV2Tests` (6): the round trip with both lists equal, a changed byte named, and four refusals.
+
+## Phase 57 — Seed test run [PREPARED, NOT STARTED]
+
+**What it does.** A run is a folder. It holds the seed, the game folder, the time, and a hash of every input file the run touched, written before the run. Reading it back gives the same seed and the same hashes, and checking it against the files as they are now names every input that changed.
+
+**What is proved.** On fixture files, six tests: a run records seed 7 and two input hashes and reads back the same seed, folder, time and hashes; a run with no change says *"seed 7: every one of the 1 input(s) holds the hash it had before the run"*; **one byte changed in one input** is caught, with the file named, its size the same and its hash different, and the sentence *"1 of the 2 input(s) changed after the run"*; two runs with seed 7 hold the same seed and inputs; a run with seed 8 says *"the seeds differ: 7 and 8"*; a seed of −2 is refused with its range; a folder with no run says *"there is no run at …"*.
+
+**What it does not do.** It does not start the game. Nothing here claims that a seed changes the game's own randomiser, because no run has been made and no result compared. The panel says so in its own words.
+
+**What he does once.** On the Save tab, choose a seed and press **Record a run with this seed**. Then start the game once himself with that seed and play. The panel reads the recorded inputs again and says, run by run, which of them changed after the run. Two runs with the same seed can then be compared (phase 58).
+
+**Panel.** The Save tab holds a **Seed test run** block: the sentence, the number of input files that would be recorded, the seed box, the button, and one line per recorded run. The shot `39-save.png` shows it with *"3 input file(s) would be recorded"* and the seed box at 0.
+
+**Test.** `SeedRunTests` (6).
 
 ## Phase 56 — Save editor [PART BUILT]
 

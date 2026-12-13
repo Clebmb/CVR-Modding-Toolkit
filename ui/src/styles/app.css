@@ -3079,3 +3079,6 @@ input[type="number"] {
 .save-held { margin: 0; font-size: 0.82rem; }
 
 .save-intro { margin: 0; line-height: 1.5; max-width: none; }
+
+.save-seed { width: 90px; min-width: 0; }
+.save-runs { margin: 0; padding-left: 18px; font-size: 0.85rem; display: flex; flex-direction: column; gap: 4px; }

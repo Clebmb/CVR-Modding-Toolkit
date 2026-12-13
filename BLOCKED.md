@@ -1,8 +1,7 @@
 # What is blocked, and what to do
 
 **Short version.** Three things are waiting: one file to add, one choice to make, and one
-file to find. Nothing else is blocked. **27 of the 39 new phases are built**, and phases 56 and 62
-are built in part.
+file to find. Nothing else is blocked. **30 of the 39 new phases are built**, and phase 62 is built in part.
 
 ---
 
@@ -81,7 +80,7 @@ the music.
 | 33, 49, 50 | blocked on item 1 |
 | 48 | refused on item 3 |
 | 62 install | waits on item 2 |
-| **558 tests** | pass, 0 fail: 462 core, 84 server, 12 MCP |
+| **564 tests** | pass, 0 fail: 468 core, 84 server, 12 MCP |
 | **38 shots** | of the page, in `docs/shots/` |
 | **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |
 

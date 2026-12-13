@@ -180,6 +180,10 @@ public static class CvrServer
 
         app.MapGet("/api/save-edit", (HttpContext context, ServerSession s) => Handle(context, () => SaveEditorApi.State(s.GameFolder, null)));
 
+        app.MapGet("/api/seed-runs", (HttpContext context, ServerSession s) => Handle(context, () => SeedRunApi.State(s.GameFolder)));
+
+        app.MapPost("/api/seed-runs", (HttpContext context, SeedRunRequest body, ServerSession s) => Handle(context, () => SeedRunApi.Prepare(s.GameFolder, body)));
+
         app.MapPost("/api/save-edit", (HttpContext context, SaveEditRequest body, ServerSession s) => Handle(context, () => SaveEditorApi.Apply(s.GameFolder, body)));
 
         app.MapGet("/api/flags", (HttpContext context, string? save, ServerSession s) => Handle(context, () => s.Flags(save)));

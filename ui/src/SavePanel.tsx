@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 
-import type { SaveEditResult, SaveEditState } from "./types";
+import type { SaveEditResult, SaveEditState, SeedRunsState } from "./types";
 
 type Props = { onNotice: (notice: { kind: "ok" | "error"; text: string }) => void };
 
@@ -206,12 +206,77 @@ export function SavePanel({ onNotice }: Props) {
         </section>
       </div>
 
+      <SeedRunBlock onNotice={onNotice} />
+
       {result && (
         <p className="save-result" data-save-result>
           {result.sum}. {result.bytesBefore} bytes before, {result.bytesAfter} after; SHA-256 {result.sha256After.slice(0, 16)}…
         </p>
       )}
     </div>
+  );
+}
+
+/** A seed test run: recorded here, started by him, compared by the toolkit. */
+function SeedRunBlock({ onNotice }: Props) {
+  const [data, setData] = useState<SeedRunsState | null>(null);
+  const [seed, setSeed] = useState("0");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function load() {
+    try {
+      setData(await api.seedRuns());
+    } catch (error) {
+      setProblem(describe(error));
+    }
+  }
+
+  useEffect(() => {
+    void load();
+    // One read when the panel opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function record() {
+    setBusy(true);
+    setProblem(null);
+
+    try {
+      const done = await api.seedRun(Number(seed));
+      onNotice({ kind: "ok", text: done.sum });
+      await load();
+    } catch (error) {
+      setProblem(describe(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="save-block" data-seed-block>
+      <h4>Seed test run</h4>
+      <p className="save-copy" data-seed-sentence>{data?.sentence ?? "Reading the recorded runs…"}</p>
+      <p className="muted save-held">
+        {data ? `${data.inputs} input file(s) would be recorded: his save, the tables the seed uses, and the .utoc files.` : "…"}
+      </p>
+      <div className="save-buttons">
+        <input value={seed} onChange={(event) => setSeed(event.target.value)} inputMode="numeric" className="save-seed" data-seed-input />
+        <button type="button" disabled={busy} onClick={record}>
+          Record a run with this seed
+        </button>
+      </div>
+      {problem && <p className="save-problem" data-seed-problem>{problem}</p>}
+      {data && data.runs.length > 0 && (
+        <ul className="save-runs">
+          {data.runs.map((run) => (
+            <li key={run.id} data-seed-run>
+              seed {run.seed}: {run.sum}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

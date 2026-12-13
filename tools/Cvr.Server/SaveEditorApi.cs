@@ -108,3 +108,56 @@ public static class SaveEditorApi
 }
 
 public sealed record SaveEditRequest(string? What, string? Save, string? Name, bool? On, int? Deaths);
+
+/// <summary>A seed test run: what it recorded, and what the inputs read as now.</summary>
+public sealed record SeedRunRequest(int? Seed);
+
+public static class SeedRunApi
+{
+    /// <summary>Where the runs live. Nothing here starts the game.</summary>
+    public static string Root => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CvrToolkit", "runs");
+
+    public static object State(string? gameFolder)
+    {
+        string folder = gameFolder ?? string.Empty;
+        var runs = new List<object>();
+
+        if (Directory.Exists(Root))
+        {
+            foreach (string path in Directory.EnumerateDirectories(Root).OrderByDescending(item => item, StringComparer.Ordinal).Take(8))
+            {
+                try
+                {
+                    Cvr.Core.Runs.SeedRun run = Cvr.Core.Runs.SeedRuns.Read(path);
+                    Cvr.Core.Runs.SeedRunCheck check = Cvr.Core.Runs.SeedRuns.Verify(path);
+                    runs.Add(new { run.Seed, run.Id, run.PreparedUtc, check.Sum, same = check.Same, changes = check.Changes.Select(change => change.Path) });
+                }
+                catch (ArgumentException)
+                {
+                    // A folder that is not a run is not shown.
+                }
+            }
+        }
+
+        return new
+        {
+            game = folder,
+            runs,
+            inputs = folder.Length > 0 && Directory.Exists(folder) ? Cvr.Core.Runs.SeedRuns.InputsOf(folder).Count : 0,
+            sentence = "This panel does not start the game. Choose a seed and record a run; then start the game once yourself with that seed. The toolkit reads the recorded inputs again and tells you which of them changed after the run, and two runs with the same seed can be compared."
+        };
+    }
+
+    public static object Prepare(string? gameFolder, SeedRunRequest body)
+    {
+        if (string.IsNullOrWhiteSpace(gameFolder) || !Directory.Exists(gameFolder))
+        {
+            throw new SessionException("no_game", "connect a game folder first, so the run can record what it read.");
+        }
+
+        Cvr.Core.Runs.SeedRun run = Cvr.Core.Runs.SeedRuns.Prepare(Root, body.Seed ?? 0, gameFolder);
+
+        return new { run.Seed, run.Id, run.Sum, inputs = run.Inputs.Select(item => new { path = item.Path, bytes = item.Bytes, sha256 = item.Sha256 }) };
+    }
+}

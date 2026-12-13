@@ -1,5 +1,6 @@
 import type {
   SaveEditState,
+  SeedRunsState,
   SaveEditResult,
   ActorPropertyReport,
   AppState,
@@ -136,6 +137,8 @@ export const api = {
     call<SoundWriteResult>("/api/sound/set", { room, track, dryRun }),
   flags: () => call<FlagResult>("/api/flags"),
   saveEdit: () => call<SaveEditState>("/api/save-edit"),
+  seedRuns: () => call<SeedRunsState>("/api/seed-runs"),
+  seedRun: (seed: number) => call<{ id: string; seed: number; sum: string }>("/api/seed-runs", { seed }),
   saveEditWrite: (body: { what: string; name?: string; on?: boolean; deaths?: number }) =>
     call<SaveEditResult>("/api/save-edit", body),
   progression: () => call<ProgressionResult>("/api/progression"),
