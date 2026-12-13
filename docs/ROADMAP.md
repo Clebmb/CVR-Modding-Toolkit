@@ -1551,7 +1551,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 51 | Flipbooks | `FB_*` PaperFlipbook, `SP_*` sprites | real `FB_DeathSigil`, 5 frames; pixels need oo2core 2.9.12 | yes | **Built** (frames read, no picture) |
 | 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | **Built** |
 | 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | **Built** |
-| 54 | Where text shows | rich-text tables and UI references | preview panel | no | Plan |
+| 54 | Where text shows | `UW_*` widgets, `DT_RichTextStyle`, `DT_RichTextImage` | `MenuText_Save` in two widgets | no | **Built** (read only) |
 | 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | [BUILT] tag: name, complete type name (name, count, inner types), size, flag byte (0x01 index, 0x02 GUID, 0x10 true), optional index, optional GUID, value; save 3, packages 522/1012, engine 5.4.4, 76 custom versions; both files round-trip |
 | 56 | Save editor | items, flags, counts, upgrades | a real save copy | no | Plan |
 | 57 | Seed test run | seed, scratch install, matching save | real maps plus a copy | no | Plan |
@@ -1689,6 +1689,33 @@ The payload is a 13-byte header of zeros, the table id, the key count, then that
 **Test.** `PlacementTests`: the real room reads its three placeholders and the palette holds `Skeleton` and `Ghoul`; `Ghoul` with weight 3 at (100, 0, 200) is placed in a copy, the copy reads four placeholders with the new one spawning `Ghoul` at that place, the other three keep their spawn, weight and place, and the game's room still reads three; a dry run keeps no file and no temporary copy; `NoSuchEnemy` is refused with "no row named" and a chest is refused with "not an enemy placeholder". Shot: `docs/shots/25-placements.png`.
 
 **Not built.** A room with no placeholder cannot get its first one here; the panel says so. A placeholder cannot be deleted or turned, and its sprite scale is shown read only.
+
+## Phase 54 — Where text shows [BUILT, READ ONLY]
+
+**The question, answered first: does anything in the game name a string key?** Yes. Two widget packages name `MenuText_Save`, and each of them also holds the name `ST_SystemText` beside it.
+
+| Widget package | Times it names the key | Table name in the same file |
+| --- | --- | --- |
+| `Content/UI/Guide/UW_GuideEntry.uasset` (103,505 bytes) | 2 | `ST_SystemText` |
+| `Content/UI/HUD/Message/UW_SelectableAction.uasset` (105,571 bytes) | 3 | `ST_SystemText` |
+
+So the key `MenuText_Save` shows the word **Save** in those two widgets. That is a real answer, read from his files.
+
+**What the rich-text tables hold.** `DT_RichTextStyle` has 1 row, `Default`, with 11 fields and **no text field**: Font, ColorAndOpacity, ShadowOffset, ShadowColorAndOpacity, SelectedBackgroundColor, HighlightColor, HighlightShape, StrikeBrush, UnderlineBrush, TransformPolicy, OverflowPolicy. `DT_RichTextImage` has 134 rows with 12 fields and no text field either: they name images and their settings. A rich-text table is a style, not a sentence, so it is not where a text shows.
+
+**How the lookup works, and its limit.** The **Where** view takes a key, finds its text and table, then reads every `UW_*` and `WBP_*` package and reports each one whose bytes hold the key, with the table names that appear beside it. The limit is real and the panel states it: most of the 1,412 keys are named by the game's code, which this build cannot read. `ItemName_QuickSlide` is such a key: it is in `ST_GameText` and no widget names it, so the view says exactly that.
+
+**A key that does not fit is refused with a sentence.** No key gives `no string table holds the key 'X', so there is no text to look up`; a game with no `Content` gives `no Content folder at …`; a request with no key at all is a typed 400, `a key is needed, for example MenuText_Save`.
+
+**Read only, and nothing changes.** This view reads packages and writes nothing; the panel says so in its blurb and at its foot.
+
+**The gate learns no rule, and the row says why.** A check would ask "is every key shown?", and the only honest answer is that a widget is not the only way a key shows: the code shows most of them. That rule would be wrong on his folder rather than silent, so the gate does not learn it, and the view answers what it can see.
+
+**Not tested.** The occurrence count is a count of the key's bytes, so it counts places a widget stores the key, not the number of times a player sees the text. A key held in a widget as literal text rather than as a table key is not found, and no widget in this game does that for `MenuText_Save`. PaperZD, materials and blueprints that are not widgets were not searched.
+
+**Test.** `TextShowsTests` (5): `MenuText_Save` is in `ST_SystemText` and shows in exactly `UW_GuideEntry` and `UW_SelectableAction`, each with `ST_SystemText` beside it; `ItemName_QuickSlide` shows in none and the sentence says so; `DT_RichTextStyle` has 1 row, no text field, and Font and ColorAndOpacity among its fields; a key no table holds, and a folder with no `Content`, are refused with a sentence. `TextShowsApiTests` (2): the route reads the widget and the style, and an unknown key is a typed error. Shot: `docs/shots/35-text-shows.png`.
+
+**Not built.** No key, widget or text is changed here. A key's text is changed in the Text view (phase 52), which writes a copy and reads it back.
 
 ## Phase 51 — Flipbooks [BUILT: FRAMES READ, PIXELS BLOCKED]
 

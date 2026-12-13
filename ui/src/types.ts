@@ -6,6 +6,32 @@ export type Finding = {
   message: string;
 };
 
+export type TextShow = {
+  package: string;
+  asset: string;
+  count: number;
+  tables: string[];
+};
+
+export type RichTextTable = {
+  name: string;
+  path: string;
+  rows: number;
+  fields: string[];
+  holdsText: boolean;
+};
+
+export type TextShowsResult = {
+  key: string;
+  text: string;
+  table: string;
+  shows: TextShow[];
+  richText: RichTextTable[];
+  sum: string;
+  notes: string[];
+  milliseconds: number;
+};
+
 export type FlipFrame = {
   index: number;
   sprite: string;

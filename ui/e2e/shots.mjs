@@ -362,6 +362,11 @@ try {
   await page.locator('[data-flipbook-frame="1"]').waitFor({ timeout: 60_000 });
   await shot("34-flipbooks.png");
 
+  await page.locator('[data-game-view="textShows"]').click();
+  await page.locator('[data-text-shows-look]').click();
+  await page.locator('[data-text-shows-list]').waitFor({ timeout: 60_000 });
+  await shot("35-text-shows.png");
+
   await page.locator('[data-game-view="collision"]').click();
   await page.locator('[data-table-dry]').uncheck();
 
