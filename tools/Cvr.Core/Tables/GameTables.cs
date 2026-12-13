@@ -147,10 +147,12 @@ public static class GameTables
     /// <summary>The title of one table key, for a report.</summary>
     public static string TitleOf(string key)
     {
-        string name = key.StartsWith("DT_", StringComparison.OrdinalIgnoreCase) ? key[3..] : key;
+        string name = key;
         int slash = name.LastIndexOf('/');
 
         if (slash >= 0) name = name[(slash + 1)..];
+
+        if (name.StartsWith("DT_", StringComparison.OrdinalIgnoreCase)) name = name[3..];
 
         return ActorProperties.Label(name.Replace("Parameter", string.Empty, StringComparison.Ordinal).Trim());
     }
@@ -359,8 +361,7 @@ public static class GameTables
             : column;
     }
 
-    private static UAsset Load(string path) =>
-        new(path, EngineVersion.VER_UE5_4, null, CustomSerializationFlags.None);
+    private static UAsset Load(string path) => Cvr.Core.Packages.PackageFile.Open(path);
 
     private static DataTableExport TableOf(UAsset asset, string path)
     {

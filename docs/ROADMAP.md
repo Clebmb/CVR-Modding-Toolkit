@@ -1535,7 +1535,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 35 | Placement palette | `.umap` `BP_EnemyPlaceholder` (`DefaultSpawn`, `DefaultWeight`) | `DAC_000`: add a Skeleton | no | Plan |
 | 36 | Spawner rules | `DT_SpawnerParameter` | real `Zombie` and `MedusaHead` rows | no | Plan |
 | 37 | Patrol | nothing found on the placeholder yet | read enemy assets first | no | Plan, unread |
-| 38 | Item sheets | 8 item tables and `DT_ItemParameter` | real `Potion` and weapon rows | no | Plan |
+| 38 | Item sheets | 8 item tables and `DT_ItemParameter` | real `Potion` and weapon rows | no | **Built** |
 | 39 | Drop grid | `DT_EnemyDrop`, `DT_CandleDrop`, `DT_CandleDropGroup` | real rows, 13/11/6 | no | Plan (single values built in 23) |
 | 40 | Enemy to item link | not in any table read yet | read the enemy and rando Blueprints | no | Plan, unread |
 | 41 | Chest sheet | `.umap` `BP_ItemChest`: `EventFlag` into its logic row, `MimicChance`, sprite | real `DAC_000` chest | no | Plan |
@@ -1588,6 +1588,16 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 
 **Not built yet.** A new row cannot be added, a value cannot be deleted, and a table copy cannot be installed in the game. The panel says all three.
 
+## Phase 38 — Item sheets [BUILT]
+
+**What a person does.** Opens **Game data → Tables**, picks **Items**, **Weapons**, **Armour**, **Accessories**, **Consumables**, **Food**, **Progression items**, **Special items** or **Upgrades**, and changes a value in place. Each sheet has its groups, its cards, a Set button and the **Check only** switch. The writer is the same `GameTables` engine phase 29 uses: no new writer.
+
+**What the tables hold, measured 13 December 2026.** The catalogue `DT_ItemParameter` has 745 rows: `IconIndex` int, `ItemType` (enum, read only), `ItemLimit`, `ColorScheme`, `ItemTier`, `Exclusivity` (read only). The eight kind tables: weapons 153 rows (`AttackValue` 22 on `LeatherWhip`), accessories 222, armour 104, consumables 119 (`Potion` `EffectValue` 0.1), food 99, progression 10, special 132, upgrades 5. Every one of the 944 kind-table rows has a catalogue row of the same name; nothing is missing today.
+
+**The gate learns one rule.** `ITEM_KIND_ROW_MISSING`: a row of a kind table with no row of the same name in `DT_ItemParameter` is an error, and the message names the kind file, the row and that the catalogue is what the game lists an item from. On his install it finds nothing, so the list of unproven things does not grow or shrink from this phase. A kind table the loader could not read says so as unproven instead of passing.
+
+**Test.** `ItemSheetTests`: every item table has a sheet; the real `LeatherWhip.AttackValue` 22 → 30 is written to a copy, the copy reads back 30 with all 153 rows and every other value equal, and the game's own table still reads 22; `AttackValue` `strong` is refused with a sentence that contains the value and "nothing was written"; a fixture whose weapon row is not in the catalogue fails the rule with the file and row; the real tables raise no `ITEM_KIND_ROW_MISSING`. Shot: `docs/shots/19-items-weapons.png`.
+
 ## Phase 55 — Save reader [BUILT]
 
 **What a person does.** Opens **Game data**, picks **Saves**, and reads either save without Unreal: the class and engine, the flags as one searchable list with a count, the item lists with their counts, and the counts and names such as `FirstTimeFlag` and `DeathCount`. The panel says **Read only** in two places, and there is no button that writes.
@@ -1615,7 +1625,7 @@ A zero byte sits between the save class and the first property in both files; it
 
 **What a person does.** Runs `cvr gate --game <folder>`, opens **Game data → Gate**, or asks an MCP client. The gate reads the game's own tables, the save, the open layout and any texture folder, runs every rule, and says for each finding the file, the row and the field.
 
-**The rules.** `MUSIC_MISSING` (a room's `MusicId` has no `DT_MusicParameter` row), `ENEMY_CLASS_UNKNOWN` (a `SpawnClass` package is not in `Content`), `ITEM_ROW_MISSING` (an enemy drop or a save item list names no `DT_ItemParameter` row), `CHEST_FLAG_NO_LOGIC` (a save `_Item` flag has no `DT_LogicParameter` row), `DOOR_NOWHERE` (the layout rules already catch this and the gate carries it), `ROOM_NAME_DUPLICATE`, `ROOM_SIZE_MISMATCH` (the sheet's width and height against the layout's, with the sheet default 1x1), `REQUIREMENT_DANGLING`, `STRING_KEY_MISSING`, `TEXTURE_NOT_POWER_OF_TWO`.
+**The rules.** `MUSIC_MISSING` (a room's `MusicId` has no `DT_MusicParameter` row), `ENEMY_CLASS_UNKNOWN` (a `SpawnClass` package is not in `Content`), `ITEM_ROW_MISSING` (an enemy drop or a save item list names no `DT_ItemParameter` row), `ITEM_KIND_ROW_MISSING` (phase 38: a kind table row has no catalogue row), `CHEST_FLAG_NO_LOGIC` (a save `_Item` flag has no `DT_LogicParameter` row), `DOOR_NOWHERE` (the layout rules already catch this and the gate carries it), `ROOM_NAME_DUPLICATE`, `ROOM_SIZE_MISMATCH` (the sheet's width and height against the layout's, with the sheet default 1x1), `REQUIREMENT_DANGLING`, `STRING_KEY_MISSING`, `TEXTURE_NOT_POWER_OF_TWO`.
 
 **"I cannot tell" is a level of its own.** `FindingLevel.Unproven` is neither a pass nor a warning. It means the value behind the rule was not read, so the rule never counts it as clean. On the untouched install four rules say so:
 

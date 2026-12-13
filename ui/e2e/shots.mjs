@@ -223,6 +223,14 @@ try {
   await page.locator("[data-gate-verdict]").waitFor({ timeout: 120_000 });
   await shot("17-game-data-gate.png");
 
+  // Phase 38: the item sheets. The weapons sheet on a real weapon, with its
+  // catalogue row beside it in the rail.
+  await page.locator('[data-game-view="tables"]').click();
+  await page.locator('[data-sheet="Weapons"]').click();
+  await page.locator('[data-table-row="LeatherWhip"]').click();
+  await page.locator('[data-table-field="AttackValue"]').waitFor();
+  await shot("19-items-weapons.png");
+
   /* ---------- a temp game copy: Mods with Undo ---------- */
 
   const stateB = join(root, "state-b");
@@ -291,7 +299,15 @@ try {
   // a music track that does not exist. The gate must block.
   await page.locator('[data-tab="tables"]').click();
   await page.locator('[data-game-view="gate"]').click();
-  await page.locator("[data-gate-verdict]").waitFor({ timeout: 120_000 });
+
+  try {
+    await page.locator("[data-gate-verdict]").waitFor({ timeout: 120_000 });
+  } catch (error) {
+    await page.screenshot({ path: join(shots, "18-gate-timeout.png") });
+    console.log("the gate did not answer; the panel says:", (await page.locator(".gate").innerText().catch(() => "no gate panel")));
+    throw error;
+  }
+
   await shot("18-game-data-gate-blocked.png");
 
   if (consoleErrors.length > 0) {

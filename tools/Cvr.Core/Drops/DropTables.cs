@@ -240,7 +240,7 @@ public static class DropTables
     {
         if (!File.Exists(path)) throw new DropException($"no drop table at '{path}'");
 
-        return new UAsset(path, EngineVersion.VER_UE5_4, null, CustomSerializationFlags.None);
+        return Cvr.Core.Packages.PackageFile.Open(path);
     }
 
     private static DataTableExport TableOf(UAsset asset, string path)

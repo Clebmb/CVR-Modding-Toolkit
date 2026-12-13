@@ -19,6 +19,19 @@ public static class GameValidator
     private const string LogicTable = "DT_LogicParameter";
     private const string RequirementTable = "DT_RequirementParameter";
 
+    /// <summary>The eight item kind tables, each keyed by the catalogue row of the same name.</summary>
+    private static readonly string[] ItemKindTables =
+    {
+        "Item/DT_AccessoryParameter",
+        "Item/DT_ArmorParameter",
+        "Item/DT_ConsumableParameter",
+        "Item/DT_FoodParameter",
+        "Item/DT_ProgressionParameter",
+        "Item/DT_SpecialParameter",
+        "Item/DT_UpgradeParameter",
+        "Item/DT_WeaponParameter",
+    };
+
     public static ValidationReport Validate(GameFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
@@ -28,6 +41,7 @@ public static class GameValidator
         CheckMusic(facts, findings);
         CheckEnemyClasses(facts, findings);
         CheckItems(facts, findings);
+        CheckItemKinds(facts, findings);
         CheckChestFlags(facts, findings);
         CheckRoomSizes(facts, findings);
         CheckRequirements(facts, findings);
@@ -156,6 +170,45 @@ public static class GameValidator
                 Row = item.List,
                 Field = "ItemName",
             });
+        }
+    }
+
+    /// <summary>Every row of an item kind table is a row of the catalogue, and the other way round for the names the game uses.</summary>
+    private static void CheckItemKinds(GameFacts facts, List<Finding> findings)
+    {
+        var items = facts.Table(ItemTable).Select(row => row.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string table in ItemKindTables)
+        {
+            GameRow[] rows = facts.Table(table).ToArray();
+            string file = System.IO.Path.GetFileName(table) + ".uasset";
+
+            if (rows.Length == 0)
+            {
+                findings.Add(Unproven(FindingCodes.ItemKindRowMissing, file, string.Empty, string.Empty,
+                    $"{file} was not read, so its rows could not be checked against {ItemTable}.uasset."));
+                continue;
+            }
+
+            if (items.Count == 0)
+            {
+                findings.Add(Unproven(FindingCodes.ItemKindRowMissing, ItemTable + ".uasset", string.Empty, string.Empty,
+                    $"{ItemTable}.uasset was not read, so the {rows.Length} row(s) of {file} could not be checked."));
+                continue;
+            }
+
+            foreach (GameRow row in rows)
+            {
+                if (items.Contains(row.Name)) continue;
+
+                findings.Add(new Finding(FindingCodes.ItemKindRowMissing, FindingLevel.Error, row.Name, null,
+                    $"{file} row {row.Name} has no row of the same name in {ItemTable}.uasset; the catalogue is what the game lists an item from.")
+                {
+                    File = file,
+                    Row = row.Name,
+                    Field = "RowName",
+                });
+            }
         }
     }
 

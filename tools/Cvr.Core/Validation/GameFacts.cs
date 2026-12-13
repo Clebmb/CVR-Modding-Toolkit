@@ -142,6 +142,14 @@ public static class GameFactsLoader
         "DT_MusicParameter",
         "DT_LogicParameter",
         "DT_ItemParameter",
+        "Item/DT_AccessoryParameter",
+        "Item/DT_ArmorParameter",
+        "Item/DT_ConsumableParameter",
+        "Item/DT_FoodParameter",
+        "Item/DT_ProgressionParameter",
+        "Item/DT_SpecialParameter",
+        "Item/DT_UpgradeParameter",
+        "Item/DT_WeaponParameter",
         "DT_RequirementParameter",
     };
 

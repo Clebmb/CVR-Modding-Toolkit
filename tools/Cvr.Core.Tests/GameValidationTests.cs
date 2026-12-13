@@ -232,6 +232,16 @@ public class GameValidationTests
         facts.Rows.Add(Row("DT_MusicParameter", "BGM_Test", ("WaveAsset", "asset")));
         facts.Rows.Add(Row("DT_EnemyParameter", "Zombie", ("MaxHealth", "120"), ("SpawnClass", "asset")));
         facts.Rows.Add(Row("DT_ItemParameter", "Potion", ("IconIndex", "178")));
+
+        foreach (string kind in new[]
+                 {
+                     "Item/DT_AccessoryParameter", "Item/DT_ArmorParameter", "Item/DT_ConsumableParameter",
+                     "Item/DT_FoodParameter", "Item/DT_ProgressionParameter", "Item/DT_SpecialParameter",
+                     "Item/DT_UpgradeParameter", "Item/DT_WeaponParameter",
+                 })
+        {
+            facts.Rows.Add(Row(kind, "Potion", ("EffectValue", "0.1")));
+        }
         facts.Rows.Add(Row("DT_LogicParameter", "DAC_000_0_0_Left", ("Target", "map")));
         facts.Rows.Add(Row("DT_RequirementParameter", "Height", ("Requirement", "array")));
 

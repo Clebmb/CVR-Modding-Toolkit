@@ -141,7 +141,7 @@ export function TablesPage({ onNotice }: Props) {
               </>
             ) : (
               <>
-                Every table under <span className="mono">Content/DataTable</span>, with a sheet for rooms and one for enemies. Pick a row,
+                Every table under <span className="mono">Content/DataTable</span>. Rooms, enemies, items, weapons and containers have a sheet. Pick a row,
                 change a value, and the toolkit writes a copy and reads it back.
               </>
             )}
@@ -259,7 +259,7 @@ export function TablesPage({ onNotice }: Props) {
 
           <div className="tables__rows">
             <div className="tables__rows-head">
-              <strong>{report?.title ?? "—"}</strong>
+              <strong>{report?.sheet?.title ?? report?.title ?? "—"}</strong>
               <span className="mono">{report ? `${report.rows.length} rows` : ""}</span>
             </div>
 

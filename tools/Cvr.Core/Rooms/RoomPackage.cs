@@ -152,7 +152,7 @@ public static class RoomPackage
         return System.IO.Path.Combine(gameFolder, "Content", "Level", area, room + ".umap");
     }
 
-    internal static UAsset Load(string path) => new(path, EngineVersion.VER_UE5_4, null, CustomSerializationFlags.None);
+    internal static UAsset Load(string path) => Cvr.Core.Packages.PackageFile.Open(path);
 
     internal static List<RoomActor> Actors(UAsset asset)
     {

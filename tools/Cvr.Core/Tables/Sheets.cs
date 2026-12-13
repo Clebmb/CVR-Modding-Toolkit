@@ -22,6 +22,95 @@ public static class Sheets
                 new TableGroup("Its doors", new[] { "DoorList" }),
             }),
         new TableSheet(
+            "DT_ItemParameter",
+            "Items",
+            "The catalogue: one row per item in the game, whatever kind it is. A weapon, an armour piece or a food row also has a row in its own kind table, and both must exist.",
+            new[]
+            {
+                new TableGroup("Its icon", new[] { "IconIndex" }),
+                new TableGroup("Kind", new[] { "ItemType", "ItemTier", "Exclusivity" }),
+                new TableGroup("Inventory", new[] { "ItemLimit" }),
+                new TableGroup("Colour", new[] { "ColorScheme" }),
+            }),
+        new TableSheet(
+            "Item/DT_WeaponParameter",
+            "Weapons",
+            "One row per weapon: its attack value, the kind of weapon, and the attack it spawns. A weapon row and its catalogue row share the name.",
+            new[]
+            {
+                new TableGroup("Its damage", new[] { "AttackValue" }),
+                new TableGroup("Kind", new[] { "WeaponType" }),
+                new TableGroup("What it spawns", new[] { "SpawnClass", "SpawnOffset" }),
+                new TableGroup("Animation", new[] { "AnimFree", "AnimRate" }),
+            }),
+        new TableSheet(
+            "Item/DT_ArmorParameter",
+            "Armour",
+            "One row per armour piece: defence, the stats it adds, its effect and what it resists.",
+            new[]
+            {
+                new TableGroup("Defence", new[] { "PhysicalDefense", "MagicalDefense" }),
+                new TableGroup("Stats", new[] { "Speed", "Intelligence", "Strength", "Luck" }),
+                new TableGroup("Effect", new[] { "SpecialEffect", "EffectValue" }),
+                new TableGroup("Resistance", new[] { "Tolerances" }),
+            }),
+        new TableSheet(
+            "Item/DT_AccessoryParameter",
+            "Accessories",
+            "One row per accessory: the stats it adds, its effect, what it resists, and the equip slot it fills.",
+            new[]
+            {
+                new TableGroup("Stats", new[] { "Luck", "Intelligence", "Constitution", "Mind", "Strength", "Speed" }),
+                new TableGroup("Effect", new[] { "SpecialEffect", "EffectValue" }),
+                new TableGroup("Resistance", new[] { "Tolerances" }),
+                new TableGroup("Its slot", new[] { "EquipId" }),
+            }),
+        new TableSheet(
+            "Item/DT_ConsumableParameter",
+            "Consumables",
+            "One row per potion and tonic: its effect, how strong it is, and how long it lasts.",
+            new[]
+            {
+                new TableGroup("Effect", new[] { "SpecialEffect", "EffectValue" }),
+                new TableGroup("Duration", new[] { "TimeLimit" }),
+            }),
+        new TableSheet(
+            "Item/DT_FoodParameter",
+            "Food",
+            "One row per food item: the stat bonus and the stat it raises.",
+            new[]
+            {
+                new TableGroup("Bonus", new[] { "StatBonusValue", "StatBonusType" }),
+            }),
+        new TableSheet(
+            "Item/DT_ProgressionParameter",
+            "Progression items",
+            "One row per progression item, such as a double jump: its effect and the value it carries.",
+            new[]
+            {
+                new TableGroup("Effect", new[] { "SpecialEffect", "EffectValue" }),
+            }),
+        new TableSheet(
+            "Item/DT_SpecialParameter",
+            "Special items",
+            "One row per special item: what it spawns, what it costs, how long it takes, and how many can be out at once.",
+            new[]
+            {
+                new TableGroup("What it spawns", new[] { "SpawnClass", "SpawnOffset" }),
+                new TableGroup("Cost and time", new[] { "MagicCost", "ChargeTime", "CastTime" }),
+                new TableGroup("Attack", new[] { "AttackMultiplier" }),
+                new TableGroup("Limits", new[] { "MaxAtOnce", "MinDistance" }),
+                new TableGroup("Animation", new[] { "SpecialAnim", "AnimDependent", "AutoAttach" }),
+            }),
+        new TableSheet(
+            "Item/DT_UpgradeParameter",
+            "Upgrades",
+            "One row per upgrade: what it raises and by how much.",
+            new[]
+            {
+                new TableGroup("Effect", new[] { "UpgradeType", "UpgradeValue" }),
+            }),
+        new TableSheet(
             "DT_EnemyParameter",
             "Enemies",
             "One row per enemy: health, attack, defence, experience, weight and flags. A room holds placeholders, and each placeholder names one of these rows.",
