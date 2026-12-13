@@ -1555,7 +1555,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | [BUILT] tag: name, complete type name (name, count, inner types), size, flag byte (0x01 index, 0x02 GUID, 0x10 true), optional index, optional GUID, value; save 3, packages 522/1012, engine 5.4.4, 76 custom versions; both files round-trip |
 | 56 | Save editor | items, flags, counts, upgrades | copies of `Data0.sav`: `DeathCount` 5 → 7; a flag set and cleared back to his bytes; an item and a progression entry added and removed back to his bytes; the panel shows 745 rows, the status bar 745 | yes | **Built** |
 | 57 | Seed test run | a run with a known seed, on a copy | a run folder holding seed 7, the folder, the time and 2 input hashes, read back; one byte changed in one input is caught | no | **Built (prepared, not started)**: he starts the game once |
-| 58 | Seed diff | two seeds side by side | fixtures and real | no | Plan |
+| 58 | Two runs compared | same seed, same result, or the difference by file and field | two runs on copies: one changed byte named at offset 100; two seeds say so first; `DeathCount` 5 against 7 named | no | **Built** |
 | 59 | Pack v2 | layout, table rows, strings and art, with hashes | a temp pack, read back with the file list compared | no | **Built** (writer and reader; no panel) |
 | 60 | Install to source | copy with `.bak`, then undo | a real 3-file pack on a temp project copy: 2 replaced, 1 added, every hash back after the undo | no | **Built** (no panel) |
 | 61 | Pak and utoc | `CVR-Windows.utoc` and `.ucas` | read: version 6, 13,844 entries, 32,786 blocks, directory index 508,709 bytes with 1,621 plain `.uasset` names | no | **Read, not written** (D needs the encoder and a container writer) |
@@ -1932,6 +1932,18 @@ A, B and C need only the copy the toolkit already makes and the backup above. D 
 **Not built.** No panel: the Packs page lists pack v1 mods, and a v2 pack installs through the same reader, so a page of its own would show nothing new. No install, and no unpack to a folder.
 
 **Test.** `PackV2Tests` (6): the round trip with both lists equal, a changed byte named, and four refusals.
+
+## Phase 58 — Two runs compared [BUILT]
+
+**What it does.** Compares two recorded runs. The same seed and the same inputs come out as one sentence with the seed named once: *"both runs used seed 7 and the same 1 input hash(es)"*. A different seed is said first, and nothing else is compared after it: *"the seeds differ: 7 and 8. The inputs were not compared, so nothing here says the content changed."*
+
+**A changed input is named down to the byte.** Two runs whose copies of `save.sav` differ give *"save.sav has hash 9f2c1a44b3d0… in one run and 3a1b7c02e19d… in the other, first differing byte at offset 100: 0x2b and 0x2a"*.
+
+**Two saves are compared by what a person changes.** `CompareSaves` reads both saves and names each difference: *"DeathCount is 5 in the first run and 7 in the second"*, *"ConsumableList holds Potion in the first run and not in the second"*, *"EventFlags holds STR_000_Intro in the first run and not in the second"*. Two saves that hold the same values give no line.
+
+**What it does not claim.** Nothing says a seed changes the game's own randomiser. Two runs of his, made by him, are what would show it.
+
+**Test.** `SeedRunCompareTests` (6): same seed and inputs, one changed input with its offset, two seeds said first even when an input also differs, only `DeathCount` differing, a list entry differing, and two saves with no difference.
 
 ## Phase 57 — Seed test run [PREPARED, NOT STARTED]
 

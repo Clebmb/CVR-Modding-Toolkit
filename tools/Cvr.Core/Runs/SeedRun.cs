@@ -80,7 +80,7 @@ public static class SeedRuns
             throw new ArgumentException($"there is no game folder at '{folder}', so nothing was recorded.", nameof(gameFolder));
         }
 
-        string id = "seed-" + seed.ToString(CultureInfo.InvariantCulture) + "-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        string id = "seed-" + seed.ToString(CultureInfo.InvariantCulture) + "-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("n")[..6];
         string runFolder = Path.Combine(Path.GetFullPath(root), id);
         Directory.CreateDirectory(runFolder);
 
@@ -162,43 +162,102 @@ public static class SeedRuns
         return new SeedRunCheck(run, changes, sum);
     }
 
-    /// <summary>Two runs: the same seed and the same inputs, or the difference named.</summary>
+    /// <summary>Two runs: the same seed and the same inputs, or the difference named file by file.</summary>
     public static SeedRunCompare Compare(string leftFolder, string rightFolder)
     {
         SeedRun left = Read(leftFolder);
         SeedRun right = Read(rightFolder);
+
+        // A seed mismatch is said first, and nothing else is compared after it: a reader
+        // must not take a different seed for a different result.
+        if (left.Seed != right.Seed)
+        {
+            return new SeedRunCompare(left, right, false, false, new[] { $"the seeds differ: {left.Seed} and {right.Seed}" },
+                $"the seeds differ: {left.Seed} and {right.Seed}. The inputs were not compared, so nothing here says the content changed.");
+        }
+
         var differences = new List<string>();
+        var leftFiles = left.Inputs.GroupBy(item => Path.GetFileName(item.Path), StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var rightFiles = right.Inputs.GroupBy(item => Path.GetFileName(item.Path), StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
-        if (left.Seed != right.Seed) differences.Add($"the seeds differ: {left.Seed} and {right.Seed}");
-
-        var leftFiles = left.Inputs.ToDictionary(item => item.Path, item => item.Sha256, StringComparer.OrdinalIgnoreCase);
-        var rightFiles = right.Inputs.ToDictionary(item => item.Path, item => item.Sha256, StringComparer.OrdinalIgnoreCase);
-
-        foreach ((string path, string hash) in leftFiles)
+        foreach ((string name, SeedRunFile file) in leftFiles)
         {
-            if (!rightFiles.TryGetValue(path, out string? other))
+            if (!rightFiles.TryGetValue(name, out SeedRunFile? other))
             {
-                differences.Add($"{Path.GetFileName(path)} is in one run and not the other");
+                differences.Add($"{name} is in one run and not the other");
+                continue;
             }
-            else if (other != hash)
-            {
-                differences.Add($"{Path.GetFileName(path)} has hash {hash[..12]}… in one run and {other[..12]}… in the other");
-            }
+
+            if (other.Sha256 == file.Sha256 && other.Bytes == file.Bytes) continue;
+
+            differences.Add($"{name} has hash {file.Sha256[..12]}… in one run and {other.Sha256[..12]}… in the other" + Offset(file.Path, other.Path));
         }
 
-        foreach (string path in rightFiles.Keys.Where(item => !leftFiles.ContainsKey(item)))
+        foreach (string name in rightFiles.Keys.Where(item => !leftFiles.ContainsKey(item)))
         {
-            differences.Add($"{Path.GetFileName(path)} is in one run and not the other");
+            differences.Add($"{name} is in one run and not the other");
         }
 
-        bool sameSeed = left.Seed == right.Seed;
-        bool sameInputs = leftFiles.Count == rightFiles.Count && differences.Count == 0;
-        string sum = sameSeed && sameInputs
+        bool sameInputs = differences.Count == 0;
+        string sum = sameInputs
             ? $"both runs used seed {left.Seed} and the same {leftFiles.Count} input hash(es)"
             : $"the runs differ: {string.Join("; ", differences)}";
 
-        return new SeedRunCompare(left, right, sameSeed, sameInputs, differences, sum);
+        return new SeedRunCompare(left, right, true, sameInputs, differences, sum);
     }
+
+    /// <summary>The first byte that differs between the two runs' copies of one input, when both copies are there.</summary>
+    private static string? Offset(string path, string otherPath)
+    {
+        if (!File.Exists(path) || !File.Exists(otherPath)) return null;
+
+        byte[] a = File.ReadAllBytes(path);
+        byte[] b = File.ReadAllBytes(otherPath);
+
+        for (int i = 0; i < Math.Min(a.Length, b.Length); i++)
+        {
+            if (a[i] != b[i]) return $", first differing byte at offset {i}: 0x{a[i]:x2} and 0x{b[i]:x2}";
+        }
+
+        return a.Length == b.Length ? null : $", and the lengths differ: {a.Length} and {b.Length} bytes";
+    }
+
+    /// <summary>Two saves compared by what a person changes: the death count, the flags, and the two lists.</summary>
+    public static IReadOnlyList<string> CompareSaves(string leftSave, string rightSave)
+    {
+        Cvr.Core.Saves.SaveFile left = Cvr.Core.Saves.Gvas.Read(leftSave);
+        Cvr.Core.Saves.SaveFile right = Cvr.Core.Saves.Gvas.Read(rightSave);
+        var lines = new List<string>();
+
+        foreach (string name in new[] { "DeathCount", "ItemsUsed", "MagicSpent" })
+        {
+            string? a = left.Properties.FirstOrDefault(item => item.Name == name)?.Value;
+            string? b = right.Properties.FirstOrDefault(item => item.Name == name)?.Value;
+
+            if (a is not null && b is not null && a != b) lines.Add($"{name} is {a} in the first run and {b} in the second");
+        }
+
+        foreach (string list in new[] { "EventFlags", "ConsumableList", "ProgressionList" })
+        {
+            string[] a = Entries(left, list);
+            string[] b = Entries(right, list);
+
+            foreach (string entry in a.Where(item => !b.Contains(item, StringComparer.Ordinal)).Take(8))
+            {
+                lines.Add($"{list} holds {entry} in the first run and not in the second");
+            }
+
+            foreach (string entry in b.Where(item => !a.Contains(item, StringComparer.Ordinal)).Take(8))
+            {
+                lines.Add($"{list} holds {entry} in the second run and not in the first");
+            }
+        }
+
+        return lines;
+    }
+
+    private static string[] Entries(Cvr.Core.Saves.SaveFile save, string property) =>
+        save.Properties.Where(item => item.Name == property).SelectMany(item => item.Entries.Select(entry => entry.Value)).ToArray();
 
     private static void Write(SeedRun run)
     {
