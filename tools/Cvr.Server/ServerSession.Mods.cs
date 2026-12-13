@@ -49,6 +49,37 @@ public sealed partial class ServerSession
         };
     }
 
+    /// <summary>The one list of the packs this build wrote into the game's Paks folder.</summary>
+    public object PakList()
+    {
+        string game = RequireGame();
+        InstalledPaksReport report = InstalledPaks.List(game);
+
+        return new
+        {
+            game = report.GameFolder,
+            paks = report.PaksFolder,
+            files = report.Files,
+            count = report.Packs.Count,
+            bytes = report.Bytes,
+            undo = InstalledPaks.Undo(report.GameFolder),
+            summary = report.Summary(),
+            packs = report.Packs.Select(pack => new
+            {
+                name = pack.Name,
+                path = pack.Path,
+                bytes = pack.Bytes,
+                modified = pack.ModifiedUtc,
+                sha256 = pack.Sha256,
+                readable = pack.Readable,
+                version = pack.Version,
+                entries = pack.Entries,
+                mount = pack.MountPoint,
+                summary = pack.Summary(),
+            }),
+        };
+    }
+
     /// <summary>Pack a mod folder into one archive, with a hash for every file.</summary>
     public object PackMod(string? folder, string? output)
     {

@@ -7,8 +7,9 @@ using ModelContextProtocol.Server;
 namespace Cvr.Mcp;
 
 /// <summary>
-/// The pak tools: one installs a pack into the game's Paks folder, one removes it again.
-/// Both need a game folder and <c>confirm true</c>, and both write an audit line.
+/// The pak tools: one lists the packs this build wrote, one installs a pack into the game's
+/// Paks folder, and one removes it again. The install and the remove need a game folder and
+/// <c>confirm true</c>, and both write an audit line; the list only reads.
 /// </summary>
 [McpServerToolType]
 public static class PakTools
@@ -18,6 +19,49 @@ public static class PakTools
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
+
+    [McpServerTool(Name = "pak_list", ReadOnly = true, Idempotent = true)]
+    [Description("List the packs this toolkit wrote into the game's Content/Paks folder, with size, date and hash, and the one command that puts a removed pack back. It names only its own files.")]
+    public static string PakListTool(
+        [Description("The game folder that holds Content/Paks. Default: CVR_GAME.")] string? game = null)
+    {
+        string folder = Game(game);
+
+        InstalledPaksReport report;
+
+        try
+        {
+            report = InstalledPaks.List(folder);
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            throw new McpException($"the list did not complete: {error.Message}");
+        }
+
+        return Text(new
+        {
+            game = report.GameFolder,
+            paks = report.PaksFolder,
+            files = report.Files,
+            count = report.Packs.Count,
+            bytes = report.Bytes,
+            undo = InstalledPaks.Undo(report.GameFolder),
+            summary = report.Summary(),
+            packs = report.Packs.Select(pack => new
+            {
+                name = pack.Name,
+                path = pack.Path,
+                bytes = pack.Bytes,
+                modified = pack.ModifiedUtc,
+                sha256 = pack.Sha256,
+                readable = pack.Readable,
+                version = pack.Version,
+                entries = pack.Entries,
+                mount = pack.MountPoint,
+                summary = pack.Summary(),
+            }),
+        });
+    }
 
     [McpServerTool(Name = "pak_install", ReadOnly = false, Idempotent = true)]
     [Description("Install a .pak into the game's Content/Paks folder under a name that mounts after the game's own, then read it back. It never writes over a file of the game's own, and it needs confirm true.")]

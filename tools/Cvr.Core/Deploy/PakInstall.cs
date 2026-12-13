@@ -253,7 +253,7 @@ public static class PakInstall
     }
 
     /// <summary>The game's <c>Content/Paks</c> folder, or a sentence that says why there is none.</summary>
-    private static string PaksFolder(string gameFolder)
+    public static string PaksFolder(string gameFolder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameFolder);
 

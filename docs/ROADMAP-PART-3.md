@@ -174,7 +174,7 @@ Every phase below is built **once, in `Cvr.Core`**, and given **two faces in the
 
 ## 8. Part three, in build order: phases 68 to 81
 
-Each row: what it builds, what proves it, and whether it needs him. **A** = works without a cook; **B** = needs a cook or a loader. **68 and 69 are built. 70 to 80 are held**, because under his settled answer nothing they write can land in the game.
+Each row: what it builds, what proves it, and whether it needs him. **A** = works without a cook; **B** = needs a cook or a loader. **68, 69, 81 and 83 are built. 70 to 80 are held**, because under his settled answer nothing they write can land in the game.
 
 | Phase | What it builds | Proof | Needs him | Buttons ⇄ tools |
 | --- | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ Each row: what it builds, what proves it, and whether it needs him. **A** = work
 | **78** | Texture path: replace the 27 whole PNGs at the same size; then a BC1 block writer, so a cooked texture's pixels can be replaced at the same size | replace one 32 × 6 texture and read it back; then encode 6 blocks of BC1 from a PNG and decode them back to 3 colours each | no | **Replace texture** / **Encode block** ⇄ `texture_replace`, `texture_block_encode` |
 | **79** | Custom music: measure whether any wav the game reads can be built without its codec, and either build a track swap or refuse with the numbers | a track whose declared size and stored size both fit, or a refusal that names the codec gap | no | **New track** / **Track check** ⇄ `music_track_new`, `music_track_check` |
 | **80** | Logic: a `.cvr` room flag and a `DT_LogicParameter` row as the two editable halves, with the BP event named but not written | set a room's flag and a logic row, read both back; the panel says the event itself needs a cook | no | **Room logic** / **Logic row** ⇄ `room_logic_set`, `row_logic_new` |
-| **81** | Mods manager: every pack, save and asset change in one list, with install, undo, and an audit line each; the last screen that ties parts one to three together | install 3 changes, remove them in reverse, prove the game folder's SHA-256 is back to its first value | no | **Mods** / **Install** / **Undo** ⇄ `mods_list`, `mods_install`, `mods_undo` |
+| **81** | **Built in part.** The pack half is one list: what this build put in `Content/Paks`, with remove, undo and an audit line each. The save half and the asset-change half stay on their own tabs (**Saves**, **Changes**), which already list them with undo, so nothing was moved into a fourth list. Mods manager: every pack, save and asset change in one list, with install, undo, and an audit line each; the last screen that ties parts one to three together | install 3 changes, remove them in reverse, prove the game folder's SHA-256 is back to its first value | no | **Mods** / **Install** / **Undo** ⇄ `mods_list`, `mods_install`, `mods_undo` |
 
 **Order why.** 68–69 come first because the map file is the only layout the shipped game reads without a cook, so it is the one custom-layout feature that can be proved end to end. 70–72 build the inside of a room. 73–74 are the cheapest custom content and land before any cook. 75–77 are the cook wall, in the order "bring a cook", "prove a pak mounts", "try to avoid the cook". 78–80 are the remaining kinds. 81 closes the loop with one undo.
 
@@ -210,7 +210,8 @@ Each row: what it builds, what proves it, and whether it needs him. **A** = work
 | 62 | built in part: the pak is written; the mount needs one run |
 | **+14** | part three, phases 68 to 81: **4 reach the game without a cook** (68, 69, 73, 74), **10 need a cook, a run, or research** |
 | **+2 built** | phases **68** and **69** are built, pushed and tested |
-| **+1 waiting** | phase **82** (text pak) is built and installed, and waits on one game run; **616 tests** pass, 0 fail |
+| **+1 waiting** | phase **82** (text pak) is built and installed, and waits on one game run; **626 tests** pass, 0 fail |
+| **+3 built, +1 in part** | phase **83** joins 68 and 69; phase **81** is built in part: the pack half is one list with remove, undo and an audit line, and saves and asset changes keep their own tabs |
 | **53** | the total after part three |
 
 Of the 14, **11 need nothing from him**; **2 need one cook and one game run** (75, 76); **1 waits on his decision** (the cook against the loader, at the top of this document).
@@ -315,6 +316,35 @@ The written table is **83,768 bytes** (ten bytes more). Its namespace, key names
 **What it adds.** `cvr stored list --install <folder> [--json]`, `ShippedFiles` in the core (a five-line split with tests on the real manifest), and a corrected block on the Packs shelf that says what a stored file can change, in the counted words.
 
 **Test.** `ShippedFilesTests` (4): 24,563 listed, 22,985 cooked, 1,578 stored and the two add up; the text table is stored and a blueprint is cooked; no `CVR/`-owned picture or font is stored, the game's 8 fonts are `ufont` and all 14 `ufont` are stored; the kind counts add up, with `locres` 4, `png` 421, `svg` 266 and 29 `ttf`+`ufont`.
+
+---
+
+## 11d. Phase 81, built in part: one list of installed packs, and one remove
+
+**What is not in it.** The phase's line asks for "every pack, save and asset change in one list". This build gives the pack half that list, and leaves the save half on the **Saves** tab and the asset-change half on the **Changes** tab, where both are already listed with an undo. Moving them into a fourth list would take three working screens apart for one word — so the phase is ticked **in part**, and the one sentence that is not true is the phrase "one list" for all three.
+
+**What it adds.** A list of what this build put in the game's packed file folder, and a remove for one pack. The list reads `Content/Paks` and names **only** files that carry this build's name, so the game's own package is a count and never a mod:
+
+```
+game       : C:\Games\CVR\CVR
+paks       : C:\Games\CVR\CVR\Content\Paks
+files      : 6 (1 from this toolkit)
+bytes      : 84254
+
+  ZZZ_toolkit_cvr_text_P.pak
+    a pak of version 11, 1 file(s), 84254 bytes, changed 2026-12-13 14:08.
+    sha256 2cd9a31d…3d5b
+
+Content/Paks holds 6 file(s), and 1 of them came from this toolkit: 84254 bytes in all.
+The other 5 file(s) are the game's own, and a remove never touches them.
+To put a pack back, install that same .pak again: cvr paks install <its .pak> --game C:\Games\CVR\CVR
+```
+
+**Four faces, one rule.** `cvr mods list` and `cvr mods remove <name> --confirm`, the tool `pak_list` (read only, the **29th** tool) beside the existing `pak_remove`, the route `GET /api/mods/paks`, and a **Mods** tab with one row per pack, a **Remove** button that asks once ("Remove this one file from the game folder?" → *Yes, remove it* / *Cancel*), and the undo sentence under the list. The remove calls the same `PakInstall.Undo` the install already had, so the rule lives in one place: a name that does not start with `ZZZ_toolkit_` and end in `_P.pak` is refused, whoever asks.
+
+**Proved on his folder.** `cvr mods list --game C:\Games\CVR\CVR` names the one pack and counts the other 5 files; `cvr mods remove ZZZ_toolkit_cvr_text_P.pak` without `--confirm` prints what it would do, writes nothing and exits 2; `cvr mods remove CVR-Windows.pak --confirm` is refused with "does not start with ZZZ_toolkit_, so this build did not write it and will not touch it", and the pack is still in place. No file was removed in this step.
+
+**Test.** `ModsTests` (5) on a temp game folder that holds **three files** — a pak this build wrote, the game's own `CVR-Windows.pak`, and a stray `notes.txt`: the list names only the toolkit pack (3 files, 1 pack, version 11, 1 entry); a remove takes that one file, leaves 3 → 2 files and both other files in place; a name this build did not write is refused three ways; a second remove says there is nothing to remove; the undo sentence names `cvr paks install`.
 
 ---
 

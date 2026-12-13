@@ -32,6 +32,7 @@ public sealed class McpClientTests : IAsyncLifetime
         ["layout_duplicate"] = "layout duplicate",
         ["layout_diff"] = "layout diff",
         ["layout_install"] = "layout install",
+        ["pak_list"] = "mods list",
         ["pak_install"] = "paks install",
         ["pak_remove"] = "paks remove",
         ["room_actors"] = "room actors",
@@ -117,7 +118,7 @@ public sealed class McpClientTests : IAsyncLifetime
         Assert.Contains("layout duplicate", commands);
         Assert.Contains("table set", commands);
         Assert.Contains("save info", commands);
-        Assert.Equal(28, ToolCommands.Count);
+        Assert.Equal(29, ToolCommands.Count);
     }
 
     [Fact]

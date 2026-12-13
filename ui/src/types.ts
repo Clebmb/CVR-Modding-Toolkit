@@ -1240,3 +1240,29 @@ export type SeedRunsState = {
   sentence: string;
   runs: { seed: number; id: string; preparedUtc: string; sum: string; same: boolean; changes: string[] }[];
 };
+
+/// <summary>One pack this toolkit wrote into the game's Content/Paks folder.</summary>
+export type InstalledPak = {
+  name: string;
+  path: string;
+  bytes: number;
+  modified: string;
+  sha256: string;
+  readable: boolean;
+  version: number;
+  entries: number;
+  mount: string;
+  summary: string;
+};
+
+/// <summary>The one list of installed packs, and the command that puts one back.</summary>
+export type InstalledPaksResult = {
+  game: string;
+  paks: string;
+  files: number;
+  count: number;
+  bytes: number;
+  undo: string;
+  summary: string;
+  packs: InstalledPak[];
+};

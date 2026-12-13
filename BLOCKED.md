@@ -94,8 +94,10 @@ Clebmb chose **B**, and it is built: a real pak in `CVR\Content\Paks` beside `CV
 | 68 | built (part three): the castle map file takes a room move and writes a copy that reads back; his two real maps write back byte for byte (2,040 and 2,128 bytes) |
 | 69 | built (part three): the castle map page edits and installs a layout into `Maps` with the prior file kept as `.bak`; `layout_install` is the 26th tool, and it needs `confirm true` |
 | 70–80 | held: each writes a file the shipped game cannot read without a cook, and there is no cook here |
+| 81 | built (part three): one list of the packs this build wrote into `Content/Paks` and one remove, as `cvr mods list`, `cvr mods remove --confirm`, the 29th tool `pak_list`, the route `GET /api/mods/paks`, and a **Mods** tab with a confirm on each remove; a name this build did not write is refused, so the game's own pak is never touched |
+| 83 | built (part three): `cvr stored list` counts the shipped build's files — 24,563 listed, 22,985 cooked, 1,578 stored — and proves the game stores no picture and no font of its own; its eight fonts are cooked `.ufont` faces |
 | 82 | built and installed, **waiting on one game run**: a pak of 84,254 bytes that changes one text, `Press any button` → `MOD WORKS - PRESS A BUTTON`, installed as `ZZZ_toolkit_cvr_text_P.pak` |
-| **616 tests** | pass, 0 fail: 513 core, 84 server, 19 MCP |
+| **626 tests** | pass, 0 fail: 523 core, 84 server, 19 MCP |
 | **39 shots** | of the page, in `docs/shots/` |
 | **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |
 

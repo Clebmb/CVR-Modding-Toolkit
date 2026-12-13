@@ -67,6 +67,7 @@ internal static class Program
             "art" => ArtCommand(args[1..]),
             "text" => TextCommand(args[1..]),
             "stored" => StoredCommand(args[1..]),
+            "mods" => ModsCommand(args[1..]),
             "exe" => ExeCommand(args[1..]),
             "iostore" => IoStoreCommand(args[1..]),
             "save" => SaveCommand(args[1..]),
@@ -2538,6 +2539,143 @@ internal static class Program
     }
 
     private static bool IsModError(Exception error) => error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or InvalidOperationException or DirectoryNotFoundException;
+
+    /// <summary>
+    /// The packs this build put in the game's packed file folder: one list of them, and one
+    /// remove that takes away that one file and says what puts it back.
+    /// </summary>
+    private static int ModsCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: mods needs a word: list or remove.");
+            return Usage(2);
+        }
+
+        string action = args[0];
+        string? game = null;
+        string? name = null;
+        bool confirm = false;
+        bool json = false;
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--confirm":
+                    confirm = true;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (action == "remove" && name is null)
+                    {
+                        name = args[index];
+                        break;
+                    }
+
+                    return Unknown($"mods {action} {args[index]}");
+            }
+        }
+
+        if (action is not ("list" or "remove"))
+        {
+            return Unknown($"mods {action}");
+        }
+
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: mods {action} needs --game <folder>, the folder that holds Content/Paks.");
+            return Usage(2);
+        }
+
+        try
+        {
+            if (action == "list")
+            {
+                Deployment.InstalledPaksReport report = Deployment.InstalledPaks.List(game);
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(new
+                    {
+                        game = report.GameFolder,
+                        paks = report.PaksFolder,
+                        files = report.Files,
+                        count = report.Packs.Count,
+                        bytes = report.Bytes,
+                        summary = report.Summary(),
+                        packs = report.Packs,
+                    }, JsonOptions));
+                    return 0;
+                }
+
+                Console.WriteLine($"game       : {report.GameFolder}");
+                Console.WriteLine($"paks       : {report.PaksFolder}");
+                Console.WriteLine($"files      : {report.Files} ({report.Packs.Count} from this toolkit)");
+                Console.WriteLine($"bytes      : {report.Bytes}");
+                Console.WriteLine();
+
+                foreach (Deployment.InstalledPak pack in report.Packs)
+                {
+                    Console.WriteLine($"  {pack.Name}");
+                    Console.WriteLine($"    {pack.Summary()}");
+                    Console.WriteLine($"    sha256 {pack.Sha256}");
+                }
+
+                Console.WriteLine();
+                Console.WriteLine(report.Summary());
+                Console.WriteLine(Deployment.InstalledPaks.Undo(report.GameFolder));
+                return 0;
+            }
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                Console.Error.WriteLine($"{ToolName}: mods remove needs the pack's file name, for example ZZZ_toolkit_cvr_text_P.pak.");
+                return Usage(2);
+            }
+
+            if (!confirm)
+            {
+                Console.Error.WriteLine(
+                    $"{ToolName}: mods remove would remove '{Deployment.PakInstall.CheckName(name)}' from {Deployment.PakInstall.PaksFolder(game)}, " +
+                    "and nothing was removed. Add --confirm when it should go.");
+                return 2;
+            }
+
+            Deployment.PakUndoReport undo = Deployment.InstalledPaks.Remove(game, name);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    game = undo.GameFolder,
+                    paks = undo.PaksFolder,
+                    file = undo.Name,
+                    path = undo.Path,
+                    bytes = undo.Bytes,
+                    filesBefore = undo.FilesBefore,
+                    filesAfter = undo.FilesAfter,
+                    summary = undo.Summary(),
+                    undo = Deployment.InstalledPaks.Undo(game),
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(undo.Summary());
+            Console.WriteLine(Deployment.InstalledPaks.Undo(game));
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
 
     /// <summary>
     /// The shipped build's own file list, split into cooked packages and stored files: the
@@ -5381,6 +5519,8 @@ internal static class Program
               {{ToolName}} table list --game <folder> [--json]
               {{ToolName}} table show --game <folder> --table <key> [--row <name>] [--json]
               {{ToolName}} table set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset> [--dry-run]
+              {{ToolName}} mods list --game <folder> [--json]
+              {{ToolName}} mods remove <pack name> --game <folder> --confirm
               {{ToolName}} stored list --install <folder> [--json]
               {{ToolName}} text list --project <folder> [--like <word>] [--json]
               {{ToolName}} text pak --project <folder> --key <ns.key> --value <text> --pak <file.pak> [--json]

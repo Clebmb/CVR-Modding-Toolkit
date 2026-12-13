@@ -322,6 +322,9 @@ public static class CvrServer
         app.MapPost("/api/mods/undo", (HttpContext context, ModNameRequest body, ServerSession s) =>
             ModHandle(context, () => s.UndoMod(body.Name)));
 
+        app.MapGet("/api/mods/paks", (HttpContext context, ServerSession s) =>
+            ModHandle(context, () => s.PakList()));
+
         app.MapPost("/api/mods/pak-install", (HttpContext context, ModFileRequest body, ServerSession s) =>
             ModHandle(context, () => s.InstallPak(body.File)));
 
@@ -505,6 +508,9 @@ public static class CvrServer
             ["/api/mods/install"] = Post("Install a checked archive into the game folder, keeping what was there as .bak.", "file", "force"),
             ["/api/mods/uninstall"] = Post("Remove a mod and put the previous files back.", "name"),
             ["/api/mods/undo"] = Post("Undo one install in one step, with file count and bytes before and after.", "name"),
+            ["/api/mods/paks"] = Get("The one list of packs this toolkit wrote into the game's Content/Paks folder, with the undo sentence."),
+            ["/api/mods/pak-install"] = Post("Install a .pak into Content/Paks under a name that mounts after the game's own, read back.", "file"),
+            ["/api/mods/pak-undo"] = Post("Remove one pack this toolkit wrote, by file name.", "name"),
             ["/api/content"] = Get("The person's own shelves: content packs, textures and art, or scripts. ?kind=packs|textures|scripts"),
             ["/api/content/add"] = Post("Copy a file or a folder onto a shelf.", "kind", "path"),
             ["/api/content/remove"] = Post("Take one item off a shelf, keeping a copy in .removed.", "kind", "name"),

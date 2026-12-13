@@ -601,9 +601,10 @@ can do what the page does with no editor open. Without a flag it talks JSON-RPC
 on standard input and output; `cvr mcp --http` listens on
 `http://127.0.0.1:1748/mcp`.
 
-It has 25 tools (`layout_info`, `layout_validate`, `layout_export`,
+It has 29 tools (`layout_info`, `layout_validate`, `layout_export`,
 `layout_import`, `layout_move`, `layout_add`, `layout_new`, `layout_pair`,
-`layout_duplicate`, `layout_remove`, `layout_save`, `layout_diff`, `room_actors`,
+`layout_duplicate`, `layout_remove`, `layout_save`, `layout_diff`,
+`layout_install`, `pak_list`, `pak_install`, `pak_remove`, `room_actors`,
 `room_move`, `room_duplicate`, `room_delete`, `room_install`, `seed_pick`,
 `seed_compare`, `index_build`, `areas`, `table_list`, `table_show`, `table_set`,
 `save_read`), seven resources (`cvr://format`, `cvr://areas`, `cvr://layout`,
