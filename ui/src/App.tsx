@@ -2140,7 +2140,9 @@ export function App() {
                   <div className="note" data-pak-load="unknown">
                     This build writes the pak with version 11 and the mount point{" "}
                     <span className="mono">../../../</span>, the same as CVR-Windows.pak, and every file in it is stored. The
-                    game is <strong>not yet known to load it</strong>: one game run with this pak in place is what tells us.
+                    game is <strong>not yet known to load it</strong>. The game's own tables are Oodle-compressed inside its
+                    own container, so a run waits on <span className="mono">oo2core_win64.dll</span> version 2.9.12 beside
+                    <span className="mono">cvr.dll</span>.
                   </div>
 
                   <div className="note">
@@ -2186,7 +2188,7 @@ export function App() {
                         {pakInstall.unchanged ? " · nothing was written" : " · read back the same"}
                       </div>
                       <div className="note" data-pak-load="unknown">
-                        Not yet known to load: one game run with this pak tells us.
+                        Not yet known to load, and no run is asked for until the game's own table can be read.
                       </div>
                     </div>
                   )}

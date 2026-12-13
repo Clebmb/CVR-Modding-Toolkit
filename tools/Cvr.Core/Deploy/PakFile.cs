@@ -7,7 +7,14 @@ using System.Text;
 public sealed record PakSource(string Path, byte[] Bytes);
 
 /// <summary>One file as a pak holds it, with where its data starts in the pak.</summary>
-public sealed record PakEntry(string Path, long Offset, long PayloadOffset, long Bytes, string Sha256);
+public sealed record PakEntry(string Path, long Offset, long PayloadOffset, long Bytes, string Sha256)
+{
+    /// <summary>The codec the file is stored with, or empty when it is stored as it is.</summary>
+    public string Codec { get; init; } = string.Empty;
+
+    /// <summary>True when the file is encrypted.</summary>
+    public bool Encrypted { get; init; }
+}
 
 /// <summary>What one pak holds, as it was written or as it was read back.</summary>
 public sealed record PakReport(
@@ -210,6 +217,13 @@ public static class PakFile
         long indexSize = reader.ReadInt64();
         byte[] indexHash = reader.ReadBytes(20);
         byte[] methods = reader.ReadBytes(MethodSlots * MethodSlotBytes);
+        var codecs = new List<string>();
+
+        for (int slot = 0; slot < MethodSlots; slot++)
+        {
+            string name = Encoding.ASCII.GetString(methods, slot * MethodSlotBytes, MethodSlotBytes).TrimEnd('\0');
+            codecs.Add(name);
+        }
 
         if (version != Version)
         {
@@ -304,21 +318,45 @@ public static class PakFile
                 using var records = new BinaryReader(new MemoryStream(encoded, writable: false));
                 records.BaseStream.Position = location;
                 uint flags = records.ReadUInt32();
-                long offset = (flags & (1u << 31)) != 0 ? records.ReadUInt32() : records.ReadInt64();
-                long size = (flags & (1u << 30)) != 0 ? records.ReadUInt32() : records.ReadInt64();
                 int method = (int)((flags >> 23) & 0x3f);
+                int blocks = (int)((flags >> 6) & 0xffff);
+                bool isEncrypted = (flags & (1u << 22)) != 0;
 
-                if (method != 0)
+                if ((flags & 0x3f) == 0x3f)
                 {
-                    throw new InvalidDataException($"{Path.GetFileName(full)} holds '{path2}' compressed with method {method}, and this build writes and reads stored files only.");
+                    records.ReadUInt32(); // the block size, written before the offset
                 }
 
-                if (offset < 0 || size < 0 || offset + LocalHeader + size > indexOffset)
+                long offset = (flags & (1u << 31)) != 0 ? records.ReadUInt32() : records.ReadInt64();
+                long uncompressed = (flags & (1u << 30)) != 0 ? records.ReadUInt32() : records.ReadInt64();
+                long size = method == 0
+                    ? uncompressed
+                    : (flags & (1u << 29)) != 0 ? records.ReadUInt32() : records.ReadInt64();
+
+                if (method != 0 && blocks > 0 && (blocks > 1 || isEncrypted))
+                {
+                    for (int block = 0; block < blocks; block++)
+                    {
+                        records.ReadUInt32();
+                    }
+                }
+
+                long header = LocalHeader + (method == 0 ? 0 : 4 + (16 * blocks));
+
+                if (offset < 0 || size < 0 || offset + header + size > indexOffset)
                 {
                     throw new InvalidDataException($"{Path.GetFileName(full)} points '{path2}' at {offset} of {size} bytes, which is not inside its data.");
                 }
 
-                entries.Add(new PakEntry(path2, offset, offset + LocalHeader, size, Hash(whole.AsSpan((int)(offset + LocalHeader), (int)size))));
+                string codec = method == 0
+                    ? string.Empty
+                    : method - 1 < codecs.Count && codecs[method - 1].Length > 0 ? codecs[method - 1] : $"method {method}";
+
+                entries.Add(new PakEntry(path2, offset, offset + header, size, Hash(whole.AsSpan((int)(offset + header), (int)size)))
+                {
+                    Codec = codec,
+                    Encrypted = isEncrypted,
+                });
             }
         }
 
@@ -330,42 +368,97 @@ public static class PakFile
         return new PakReport(full, mount, version, whole.Length, Hash(whole), entries);
     }
 
-    /// <summary>The bytes one entry holds, as the pak stores them.</summary>
+    /// <summary>
+    /// The bytes one entry holds, decoded when this build can decode them. A stored file
+    /// comes back as it is; a Zlib or Gzip file is decompressed block by block; any other
+    /// codec, Oodle among them, is refused with the codec's name in the sentence.
+    /// </summary>
     public static byte[] ReadEntry(string path, string entryPath, PakReport? report = null)
     {
         PakReport pak = report ?? Read(path);
         PakEntry entry = pak.Entries.FirstOrDefault(item => item.Path.Equals(entryPath, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no '{entryPath}'.");
 
-        byte[] whole = File.ReadAllBytes(pak.Path);
-        var payload = whole.AsSpan((int)entry.PayloadOffset, (int)entry.Bytes).ToArray();
-        var header = whole.AsSpan((int)entry.Offset, LocalHeader);
+        if (entry.Encrypted)
+        {
+            throw new InvalidDataException($"'{entry.Path}' is encrypted, and this build does not hold the key.");
+        }
 
-        using var reader = new BinaryReader(new MemoryStream(header.ToArray(), writable: false));
+        byte[] whole = File.ReadAllBytes(pak.Path);
+        using var reader = new BinaryReader(new MemoryStream(whole, (int)entry.Offset, whole.Length - (int)entry.Offset, writable: false));
 
         if (reader.ReadInt64() != 0)
         {
-            throw new InvalidDataException($"'{entryPath}' holds a local offset other than 0, and this build writes 0 there.");
+            throw new InvalidDataException($"'{entry.Path}' holds a local offset other than 0, and this build writes 0 there.");
         }
 
         long size = reader.ReadInt64();
         long uncompressed = reader.ReadInt64();
         int method = reader.ReadInt32();
         byte[] hash = reader.ReadBytes(20);
-        byte flags = reader.ReadByte();
+        long headerSize = LocalHeader;
+        var blocks = new List<(long Start, long End)>();
+
+        if (method != 0)
+        {
+            int count = reader.ReadInt32();
+
+            for (int block = 0; block < count; block++)
+            {
+                blocks.Add((reader.ReadInt64(), reader.ReadInt64()));
+            }
+
+            headerSize += 4 + (16 * count);
+        }
+
+        reader.ReadByte();
         reader.ReadUInt32();
 
-        if (size != entry.Bytes || uncompressed != entry.Bytes || method != 0 || flags != 0)
+        if (size != entry.Bytes || (method == 0) != (entry.Codec.Length == 0) || (method == 0 && uncompressed != size))
         {
-            throw new InvalidDataException($"'{entryPath}' holds a local header that does not agree with its index record.");
+            throw new InvalidDataException($"'{entry.Path}' holds a local header that does not agree with its index record.");
         }
+
+        byte[] payload = whole.AsSpan((int)(entry.Offset + headerSize), (int)size).ToArray();
 
         if (!SHA1.HashData(payload).AsSpan().SequenceEqual(hash))
         {
-            throw new InvalidDataException($"'{entryPath}' holds bytes whose sha1 does not match its local header.");
+            throw new InvalidDataException($"'{entry.Path}' holds bytes whose sha1 does not match its local header.");
         }
 
-        return payload;
+        if (method == 0)
+        {
+            return payload;
+        }
+
+        string codec = entry.Codec.ToLowerInvariant();
+
+        if (codec is not ("zlib" or "gzip"))
+        {
+            throw new InvalidDataException(
+                $"'{entry.Path}' is compressed with {entry.Codec}, and this build has no decoder for it. " +
+                "Put oo2core_win64.dll version 2.9.12 beside cvr.dll and it can be decoded.");
+        }
+
+        var output = new MemoryStream();
+
+        foreach ((long start, long end) in blocks.Count == 0 ? new List<(long, long)> { (headerSize, headerSize + size) } : blocks)
+        {
+            byte[] block = whole.AsSpan((int)start, (int)(end - start)).ToArray();
+
+            using Stream decoder = codec == "zlib"
+                ? new System.IO.Compression.ZLibStream(new MemoryStream(block), System.IO.Compression.CompressionMode.Decompress)
+                : new System.IO.Compression.GZipStream(new MemoryStream(block), System.IO.Compression.CompressionMode.Decompress);
+            decoder.CopyTo(output);
+        }
+
+        if (output.Length != uncompressed)
+        {
+            throw new InvalidDataException(
+                $"'{entry.Path}' decodes to {output.Length} bytes, and its header says {uncompressed}.");
+        }
+
+        return output.ToArray();
     }
 
     /// <summary>A path inside a pak: mount-relative, forward slashes, plain ASCII.</summary>

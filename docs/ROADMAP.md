@@ -1559,7 +1559,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 59 | Pack v2 | layout, table rows, strings and art, with hashes | a temp pack, read back with the file list compared | no | **Built** (writer and reader; no panel) |
 | 60 | Install to source | copy with `.bak`, then undo | a real 3-file pack on a temp project copy: 2 replaced, 1 added, every hash back after the undo | no | **Built** (no panel) |
 | 61 | Pak and utoc | `CVR-Windows.utoc` and `.ucas` | read: version 6, 13,844 entries, 32,786 blocks, directory index 508,709 bytes with 1,621 plain `.uasset` names | no | **Read, not written** (D needs the encoder and a container writer) |
-| 62 | Install into `C:\Games\CVR` | a real pak in `Content/Paks` (choice B), backup folder and restore | a version 11 pak with one edited table installed on his folder, the 5 packages unchanged | no | **Built in part**: the pak is in place; one game run will say whether it mounts |
+| 62 | Install into `C:\Games\CVR` | a real pak in `Content/Paks` (choice B), backup folder and restore | a version 11 pak with one edited table installed on a temp folder, read back, removed; the 5 packages unchanged | no | **Built in part**: the pak writer and install are proved; a mount needs the game's own cooked table, which is Oodle and waits on the DLL |
 | 63 | Validation rules | music id, enemy class, item row, chest flag, door logic, duplicate room, room size, requirement, string, texture size | 0 errors on the untouched install; fixtures fail | no | **Built** |
 | 64 | Install gate | dry-run every write, read back, list what stays unproven | same | no | **Built** |
 | 65 | MCP tools | one tool per panel, same core calls | tests mirror the CLI | no | **Built** (for the panels that exist) |
@@ -1921,13 +1921,20 @@ The five hashes before and after are the same: `49a8ed3a…` `.pak`, `6f74713e�
 | The file stayed | this one is **left in place** for the game run; the earlier one-file proof was taken away again |
 | The game's own | the five packages keep their exact bytes and their 29 Oct 14:39 dates |
 
-**The one thing left: one game run.** The pak is in place, and the game is **not yet known to load it**. One run decides it: pick a layout that holds a Skeleton, hit it, and see whether it takes far longer to die. A Skeleton that dies as fast as before says the pak did not mount, and the next step is C.
+**The run cannot happen yet, and the wrong asset was caught before it did.** The pak above held the source project's `DT_EnemyParameter.uasset`, and the game reads cooked packages, so a run would have blamed the pak for a package it cannot use. That pak was taken out of `C:\Games\CVR\CVR\Content\Paks` again, and the folder holds its 5 files. The game's own copy cannot stand in for it either:
+
+| Where the game keeps it | What was found |
+| --- | --- |
+| `CVR-Windows.pak` | **1,573 files, and none ends `.uasset`**: 351 are Oodle and 1,222 are stored, and they are engine resources (`res`, `png`, `svg`, `uplugin`, `ini`, `ttf`, `ufont`, `locres`) |
+| `CVR-Windows.utoc` and `.ucas` | the game's own content: **13,844** entries in **617,695,360** bytes, and the container's own method table names **Oodle**, the string sitting at offset **725,832** of the `.utoc` |
+
+So the cooked `DT_EnemyParameter.uasset` is Oodle-compressed inside the container. Its exact size is not readable yet: that number sits in the container's per-entry record, and phase 61 read only the header and the name table. Reading it, editing `MaxHealth`, and packing it wait on the same file as the art: `oo2core_win64.dll` version **2.9.12** beside `cvr.dll`. The run waits on that too.
 
 **A sentence for each refusal.** No pak: `there is no pak at '…', so nothing was installed.` A file that does not end in `.pak`: `'…' does not end in .pak, so the game will not mount it.` A file that is not a pak: `this file holds no pak magic number near its end, so it is not a pak this build reads.` A pak of another version: `… is pak version N; this build reads version 11.` A game folder with no pak folder: `… holds no Content/Paks folder, so a mod has nowhere to go.` A name that is already there with other bytes: `Content/Paks already holds '…', and its bytes are not this pak's, so it was not written over. Nothing was written.` A write that does not read back: `'…' was written with sha256 …, and not the … it holds, so it was removed. The folder holds what it held before.` A write that does not parse back: `'…' was written, and it does not read back with the N file(s) and the mount point it was made with, so it was removed.` A name this build did not write: `'…' does not start with ZZZ_toolkit_, so this build did not write it and will not touch it.` A name without the suffix: `'…' does not end in _P.pak, so it is not a patch pak this build put in Content/Paks.` A file that is not there: `'…' is not in Content/Paks, so there is nothing to remove.`
 
 **Panel.** The Mods panel holds a block, **Install into the game's Content/Paks**. It says where a mod goes, the file's name and why it sorts after the game's own, the version and the mount point the build writes, that the game is **not yet known to load it**, and that **Remove** takes away the one file and nothing else. After a write it shows the path, the version, the mount point, every entry with its offset, the size, the hash and the read back.
 
-**Not ticked.** This row stays **built in part**. The toolkit writes the pak and proves its bytes, and only the game can prove it mounts. No roadmap item is ticked for the mount until his run answers.
+**Not ticked.** This row stays **built in part**. The toolkit writes the pak and proves its bytes, and only the game can prove it mounts. No roadmap item is ticked for the mount, and no run is asked for until the game's own cooked table can be read.
 
 **Test.** `PakFileTests` (3): a pak reads back with its version, its mount point and its entries, and its payloads compare byte for byte; one flipped byte in an entry is caught by its own SHA-1; a path outside the mount point, a drive letter and two files of one name are refused. `PakInstallTests` (6): a pak goes in as one file and reads back the same; a file of the game's own under the name is refused, with nothing written; the same pak twice writes nothing the second time; undo removes the one file and the folder holds exactly what it held; three names this build did not write are refused before anything is deleted; a file that is not a pak is refused with nothing installed.
 
@@ -1935,7 +1942,7 @@ The five hashes before and after are the same: `49a8ed3a…` `.pak`, `6f74713e�
 
 **Test.** `GameBackupTests` (7) on a temp game folder: a saved file is put back and its neighbour is not touched, a file already the same says `same`, and five refusals. `GameFolderProofTests` (1, runs only when `CVR_PROOF_GAMES=1`): the one-file proof above on `C:\Games\CVR`.
 
-**Not built.** Whether the game mounts this pak: one run answers it, and until then nothing here claims a mod runs in the game. The `.utoc` and `.ucas` reader of phase 61 is not built either, and neither are choices C and D. C and D stay in `BLOCKED.md` as they are: not chosen, here if B fails.
+**Not built.** Whether the game mounts this pak, because the game's own cooked table cannot be read yet; and the `.utoc` and `.ucas` reader of phase 61, which would give that table. Choices C and D are not built either, and stay in `BLOCKED.md` as they are: not chosen, here if B fails.
 
 ## Phase 60 — Install to source [BUILT]
 

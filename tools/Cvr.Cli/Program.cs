@@ -2548,10 +2548,119 @@ internal static class Program
         return args[0] switch
         {
             "build" => PaksBuildCommand(args[1..]),
+            "show" => PaksShowCommand(args[1..]),
             "install" => PaksInstallCommand(args[1..]),
             "undo" => PaksUndoCommand(args[1..]),
             _ => Unknown($"paks {args[0]}"),
         };
+    }
+
+    /// <summary>
+    /// Read any pak this build can read, list what it holds, and take one file out of it
+    /// when it is stored or compressed with a codec this build holds. A file the game
+    /// compressed with Oodle is refused with the codec's name.
+    /// </summary>
+    private static int PaksShowCommand(string[] args)
+    {
+        string? entry = null;
+        string? output = null;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--entry":
+                    if (!TryValue(args, ref index, "--entry", out entry)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return Unknown($"paks show {args[index]}");
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: paks show takes one pak.");
+            return Usage(2);
+        }
+
+        try
+        {
+            PakReport report = PakFile.Read(operands[0]);
+
+            if (!string.IsNullOrWhiteSpace(entry) && !string.IsNullOrWhiteSpace(output))
+            {
+                string wanted = PakFile.CheckPath(entry);
+                Cvr.Core.Deploy.PakEntry found = report.Entries.FirstOrDefault(item => item.Path.Equals(wanted, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidDataException($"{System.IO.Path.GetFileName(report.Path)} holds no '{wanted}'.");
+                byte[] bytes = PakFile.ReadEntry(report.Path, found.Path, report);
+                File.WriteAllBytes(output, bytes);
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(new
+                    {
+                        pak = report.Path,
+                        entry = found.Path,
+                        codec = found.Codec.Length == 0 ? "stored" : found.Codec,
+                        storedBytes = found.Bytes,
+                        bytes = bytes.Length,
+                        sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+                        outPath = System.IO.Path.GetFullPath(output),
+                    }, JsonOptions));
+                    return 0;
+                }
+
+                Console.WriteLine($"pak        : {report.Path}");
+                Console.WriteLine($"entry      : {found.Path}");
+                Console.WriteLine($"codec      : {(found.Codec.Length == 0 ? "stored" : found.Codec)}");
+                Console.WriteLine($"stored     : {found.Bytes} bytes at {found.Offset}");
+                Console.WriteLine($"bytes      : {bytes.Length}");
+                Console.WriteLine($"sha256     : {Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()}");
+                Console.WriteLine($"out        : {System.IO.Path.GetFullPath(output)}");
+                return 0;
+            }
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    path = report.Path,
+                    version = report.Version,
+                    mountPoint = report.MountPoint,
+                    bytes = report.Bytes,
+                    sha256 = report.Sha256,
+                    entries = report.Entries,
+                    summary = report.Summary(),
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(report.Summary());
+            Console.WriteLine($"version    : {report.Version}");
+            Console.WriteLine($"mount      : {report.MountPoint}");
+
+            foreach (Cvr.Core.Deploy.PakEntry item in report.Entries)
+            {
+                Console.WriteLine($"  {item.Path} at {item.Offset}, {item.Bytes} bytes, {(item.Codec.Length == 0 ? "stored" : item.Codec)}");
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
     }
 
     /// <summary>
@@ -4473,6 +4582,7 @@ internal static class Program
               {{ToolName}} mod list --game <folder> [--json]
               {{ToolName}} mod uninstall <name> --game <folder> [--json]
               {{ToolName}} paks build --file <local> --as <path/in/pak> [--file ... --as ...] --out <file.pak> [--json]
+              {{ToolName}} paks show <file.pak> [--entry <path/in/pak> --out <file>] [--json]
               {{ToolName}} paks install <file.pak> --game <folder> [--json]
               {{ToolName}} paks undo <file name> --game <folder> [--json]
               {{ToolName}} hook list|test <mod-folder> [--json]
