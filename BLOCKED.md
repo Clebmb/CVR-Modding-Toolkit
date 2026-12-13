@@ -123,11 +123,11 @@ the file was read back.
   toolkit's own edits folder, with a `.bak` first.
 ## Part two, 13 December 2026
 
-**15 of 39 new phases are built**: 29 (room sheet), 30 (layers), 31 (starts
+**16 of 39 new phases are built**: 29 (room sheet), 30 (layers), 31 (starts
 and door links), 34 (enemy sheet), 35 (placement palette), 36 (spawner rules),
-46 (music sheet), 38 (item sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules),
+46 (music sheet), 47 (sound assignment), 38 (item sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules),
 55 (save reader), 63 (validation rules), 64 (install gate) and 65 (MCP tools for
-the panels that exist). The other 24 are planned in `docs/ROADMAP.md` and are not
+the panels that exist). The other 23 are planned in `docs/ROADMAP.md` and are not
 claimed here.
 
 | Phase | What it is | State | The number that proves it |
@@ -138,6 +138,7 @@ claimed here.
 | 35 | Placement palette | built, 2 things marked | 3 placeholders in `DAC_000` (`Skeleton`, `Valkyrie`, `Skeleton`), 73 enemy names; a copy gets `Ghoul` at (100, 0, 200) with the other three unchanged |
 | 36 | Spawner rules | built | 9 rows; `Zombie` 500/5 and `MedusaHead` 300/400/8; `SpawnRadius` 500 → 600 in a copy, the game keeps 500; `SPAWNER_ENEMY_UNKNOWN` passes on all nine |
 | 46 | Music sheet | built, 1 thing marked | 69 rows, 225 writable values; `BGM_DarkChapel` wave `DOS_DarkChapel`, loop 745472 to 4640001; `LoopStart` + 1024 in a copy with the game unchanged |
+| 47 | Sound assignment | built, 2 things marked | 119 rooms and 69 tracks; `DAC_000` `BGM_DarkChapel` → `BGM_LostVillage` in a copy, 119 rows and the game unchanged; 65 tracks unused, 8 rooms with no track |
 | 34 | Enemy sheet | built, 1 thing marked | 73 rows, 1,027 writable values; `Skeleton` holds 18, `MaxHealth` 500 |
 | 38 | Item sheets | built | 9 sheets; 745 catalogue rows and 944 kind rows with 0 missing; `LeatherWhip.AttackValue` 22 → 30 in a copy, 153 rows and every other value equal; `strong` refused |
 | 39 | Drop grid | built | 13/11/6 rows; a check names `Potion.DropRatio` 27 → 30 and keeps nothing; 3 enemy rows have no ratio and show no cell value |
@@ -148,14 +149,14 @@ claimed here.
 | 64 | Install gate | built, 2 things marked | a pending save flag write proved by a temp copy; a bad `MusicId` blocks with 1 error naming `DT_RoomParameter.uasset`, `DAC_000`, `MusicId`; a missing layout leaves the write unproven |
 | 65 | MCP tools | built, 1 thing marked | 25 tools, each matched to its CLI route; `table_set` with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file |
 
-**420 tests pass, 0 fail** (349 core, 59 HTTP, 12 MCP). **33 things are marked**
+**424 tests pass, 0 fail** (353 core, 59 HTTP, 12 MCP). **35 things are marked**
 rather than claimed. The page has a **Game data** tab, and these shots show it:
 `docs/shots/11-game-data-rooms.png`, `12-game-data-enemies.png`,
 `13-game-data-saves.png`, `14-game-data-save-items.png`,
 `15-game-data-save-system.png`, `17-game-data-gate.png`,
 `18-game-data-gate-blocked.png`, `19-items-weapons.png` and
 `20-drops-grid.png`, `21-chests.png`, `22-containers.png` and
-`23-layers.png`, `24-starts.png`, `25-placements.png`, `26-spawners.png` and `27-music.png`.
+`23-layers.png`, `24-starts.png`, `25-placements.png`, `26-spawners.png`, `27-music.png` and `28-sound.png`.
 
 ### The marks (13 to 26)
 

@@ -3,6 +3,8 @@ import type {
   AppState,
   ChestsResult,
   LayersResult,
+  SoundResult,
+  SoundWriteResult,
   PlacementsResult,
   PlacementWriteResult,
   StartsResult,
@@ -116,6 +118,9 @@ export const api = {
   tableSet: (key: string, row: string, field: string, value: string, dryRun: boolean) =>
     call<TableWriteResult>("/api/table/set", { key, row, field, value, dryRun }),
   gate: () => call<GateResult>("/api/gate"),
+  sound: () => call<SoundResult>("/api/sound"),
+  soundSet: (room: string, track: string, dryRun: boolean) =>
+    call<SoundWriteResult>("/api/sound/set", { room, track, dryRun }),
   placements: (room?: string) => call<PlacementsResult>(`/api/placements${room ? `?room=${encodeURIComponent(room)}` : ""}`),
   placementAdd: (room: string, actor: string, spawn: string, weight: number, x: number, y: number, z: number, dryRun: boolean) =>
     call<PlacementWriteResult>("/api/placement/add", { room, actor, spawn, weight, x, y, z, dryRun }),

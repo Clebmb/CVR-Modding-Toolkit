@@ -2773,3 +2773,31 @@ input[type="number"] {
   display: flex;
   gap: 6px;
 }
+
+.sound__rooms {
+  display: grid;
+  gap: 2px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.sound__room {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sound__room:hover,
+.sound__room.is-active {
+  background: var(--line-soft);
+}

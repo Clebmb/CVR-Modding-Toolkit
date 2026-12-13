@@ -1544,7 +1544,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter` | real `DoubleJump` and `ThreeStones` rows | no | Plan |
 | 45 | Logic editor | `DT_LogicParameter` rows (`DAC_000_0_0_Left`, `DAC_000_Item`) | real row after a read | no | Plan, unread |
 | 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
-| 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | Plan |
+| 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | **Built** |
 | 48 | Track replacement | Ogg and PCM inside `DOS_DarkChapel.uasset` (13.3 MB) | proof on a copy; else marked | optional | Plan, unproven |
 | 49 | Art browser | Texture2D decode to a PNG cache | real `TEX_EnemySpawn`; needs oo2core 2.9.12 | no | Plan, blocked |
 | 50 | Sprite replace | same-size PNG into a texture | proof on a copy | optional | Plan, blocked |
@@ -1577,6 +1577,20 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 **Test.** `TableTests` reads the real row and writes `RoomWidth` 2 → 3 into a copy. The copy reads back 3, the 119 row names are unchanged, the game's own file still reads 2, and every other value compares equal. The page shot `docs/shots/11-game-data-rooms.png` shows the same write and its note.
 
 **Read only.** `RoomType` is an enum, and `DoorList` is an array: this build reads both and writes neither. A row that does not hold a value cannot have one added.
+
+## Phase 47 — Sound assignment [BUILT]
+
+**What a person does.** Opens **Game data → Sound**, picks a room and a track, and sets the track the room plays. The room's `MusicId` is written with the table engine in a copy of `DT_RoomParameter`, and the copy is read back. **Check only** deletes the copy. A search box and a list of every room with its track sit under the form.
+
+**What the real tables hold, measured 13 December 2026.** 119 room rows and 69 tracks. `DAC_000` plays `BGM_DarkChapel`; the whole DAC area plays the same track. 65 tracks are played by no room, and 8 room rows hold no `MusicId` at all; both counts are shown, and neither is called an error.
+
+**The engine learns one small read.** `GameTables.ReadFile` reads a written table copy by its path, so a copy outside a game folder can be read back. `Read` calls it, so there is still one reader.
+
+**The gate learns no rule, and the unproven list does not move.** A name a room does not hold is already an error through `MUSIC_MISSING`, which reads the same two tables. An unused track is not an error: the game holds tracks for scenes and for later areas, so a rule there would report 65 false problems. The assignment writes the same field the existing rule checks, so the check covers it.
+
+**Test.** `SoundTests`: the real tables give 119 rooms and 69 tracks, `DAC_000` on `BGM_DarkChapel`, and the track's use list names the room; `DAC_000` set to `BGM_LostVillage` in a copy reads that track, `DAC_001` keeps `BGM_DarkChapel`, 119 rows stay, and the game's own row still reads `BGM_DarkChapel`; a dry run keeps no file; `BGM_NoSuchTrack` and the room `NO_000` are refused with a sentence that names each. Shot: `docs/shots/28-sound.png`.
+
+**Not built.** A track cannot be played (no audio decoder), a room row cannot be added, and no other sound reference is assigned: the world's sound actors are not in a table this build reads.
 
 ## Phase 46 — Music sheet [BUILT]
 

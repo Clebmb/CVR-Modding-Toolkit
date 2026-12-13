@@ -307,6 +307,15 @@ try {
   await page.locator('[data-set-field="LoopStart"]').click();
   await page.locator('[data-table-written]').waitFor({ timeout: 30_000 });
   await shot("27-music.png");
+
+  // Phase 47: which track each room plays. A room checked on a copy of the room table.
+  await page.locator('[data-game-view="sound"]').click();
+  await page.locator('[data-sound-room]').selectOption("DAC_000");
+  await page.locator('[data-sound-track]').selectOption("BGM_LostVillage");
+  await page.locator('[data-sound-set]').click();
+  await page.locator('[data-sound-written="DAC_000"]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-sound-written]').scrollIntoViewIfNeeded();
+  await shot("28-sound.png");
   await page.locator('[data-table-dry]').uncheck();
 
   /* ---------- a temp game copy: Mods with Undo ---------- */

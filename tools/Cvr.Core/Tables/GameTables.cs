@@ -158,9 +158,12 @@ public static class GameTables
     }
 
     /// <summary>Read one table: every row, every value, and which values this build may write.</summary>
-    public static GameTableReport Read(string gameFolder, string key)
+    public static GameTableReport Read(string gameFolder, string key) =>
+        ReadFile(PathOf(gameFolder, key), key);
+
+    /// <summary>Read one table file by its path, for a copy that is not in a game folder.</summary>
+    public static GameTableReport ReadFile(string path, string key)
     {
-        string path = PathOf(gameFolder, key);
         var watch = System.Diagnostics.Stopwatch.StartNew();
 
         UAsset asset = Load(path);

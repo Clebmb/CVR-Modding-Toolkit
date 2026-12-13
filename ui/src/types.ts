@@ -134,6 +134,27 @@ export type DropsResult = {
   milliseconds: number;
 };
 
+export type RoomTrack = { room: string; music: string };
+export type TrackUse = { track: string; rooms: string[] };
+
+export type SoundResult = {
+  roomTable: string;
+  musicTable: string;
+  rooms: RoomTrack[];
+  tracks: string[];
+  uses: TrackUse[];
+  note: string;
+};
+
+export type SoundWriteResult = {
+  room: string;
+  track: string;
+  output: string;
+  dryRun: boolean;
+  proved: boolean;
+  summary: string;
+};
+
 export type Placement = {
   actor: string;
   spawn: string;
