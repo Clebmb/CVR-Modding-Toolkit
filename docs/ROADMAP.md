@@ -1557,8 +1557,8 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 57 | Seed test run | seed, scratch install, matching save | real maps plus a copy | no | Plan |
 | 58 | Seed diff | two seeds side by side | fixtures and real | no | Plan |
 | 59 | Pack v2 | layout, table rows, strings and art, with hashes | a temp pack, read back with the file list compared | no | **Built** (writer and reader; no panel) |
-| 60 | Install to source | copy with `.bak`, then undo | temp project copy | no | Plan |
-| 61 | Pak and utoc | `CVR-Windows.utoc` and `.ucas` | read first, proof on a copy | no | Plan, unread |
+| 60 | Install to source | copy with `.bak`, then undo | a real 3-file pack on a temp project copy: 2 replaced, 1 added, every hash back after the undo | no | **Built** (no panel) |
+| 61 | Pak and utoc | `CVR-Windows.utoc` and `.ucas` | read: version 6, 13,844 entries, 32,786 blocks, directory index 508,709 bytes with 1,621 plain `.uasset` names | no | **Read, not written** (D needs the encoder and a container writer) |
 | 62 | Install into `C:\Games\CVR` | backup folder and restore | one file in the installed game, put back with the 5 packages unchanged | no | **Built in part**: backup and restore; the install step waits on the loader choice |
 | 63 | Validation rules | music id, enemy class, item row, chest flag, door logic, duplicate room, room size, requirement, string, texture size | 0 errors on the untouched install; fixtures fail | no | **Built** |
 | 64 | Install gate | dry-run every write, read back, list what stays unproven | same | no | **Built** |
@@ -1835,6 +1835,40 @@ So the line already written for phase 33 holds both of them, and it went into th
 
 **Not built.** No byte of any music package is written, and no preview exists.
 
+## Phase 61 — The game's own container [READ, NOT WRITTEN]
+
+**What was read.** `C:\Games\CVR\CVR\Content\Paks` holds five packages. Two carry the game's data, and this is what their headers say.
+
+| Field | `CVR-Windows.utoc` | `global.utoc` |
+| --- | --- | --- |
+| Bytes | 1,691,425 | 611 |
+| Magic | `-==--==--==--==-` | `-==--==--==--==-` |
+| Version | 6 | 6 |
+| Header size | 144 | 144 |
+| Entries | **13,844** | 1 |
+| Compressed block entries | **32,786**, each **12** bytes | 34 |
+| Compression methods | 1, name length 32 | 0, name length 32 |
+| Block size | **65,536** | 65,536 |
+| Directory index | **508,709** bytes, at offset 1,182,716 | 0 |
+| Partitions | 1 | 1 |
+| Container id | `0a038ab56cbe99fc` | zeros |
+| Signature hash | 20 zero bytes | 20 zero bytes |
+| Two fields at 84 and 88 | read as 6,922 and -1, meaning not confirmed here | 0 and -1 |
+
+**The file list is readable.** The directory index is **not compressed and not encrypted**: it starts with plain text, `SP_Soma_Fist_Air_2.uasset`, `DOS_STRM_V1_SOMA_007B_.uasset`, `FB_Soma_Rapier.uasset`, `MI_FlameMine.uasset`. It holds **1,621** names ending `.uasset` and **2,614** readable runs, including `.ubulk` names such as `DOS_PLY_BITE.ubulk`. That is why an encrypted container is ruled out for this file: an encrypted index would not read as names.
+
+**What this does not give.** The name table holds file names, not folders: it holds no `/Game/` string, and the folder tree sits in the entry array, which this build has not parsed. The data itself is compressed: `CVR-Windows.ucas` is **617,695,360** bytes in 32,786 blocks of at most 65,536, and the method name is not stored as text this build can read.
+
+**What a D install would require, with numbers.**
+1. A writer for the container: **13,844** entries, **32,786** block entries of 12 bytes, and the **508,709**-byte directory index, all rebuilt so the game reads the new files.
+2. The same block compression the game uses, which needs the encoder: no block may be written in another format, or the game will not read it.
+3. A backup of the game's own five files before any write: **628,160,673** bytes, which the backup of phase 62 can hold.
+4. The container id and the signature: the id is `0a038ab56cbe99fc` and the signature is 20 zero bytes. A rewritten container keeps both, or the game may refuse it.
+
+So D is not a copy: it is a rebuild of two files, 628 MB beside them, and it waits on the encoder. Nothing was written.
+
+**Test.** None: a read is all this phase can do without a writer, and no byte of these files was changed. The numbers above were read from the two headers and the directory index.
+
 ## Phase 62 — Install into the installed game [BUILT IN PART]
 
 **The backup and the restore are built, and were proved on the installed game with one file.**
@@ -1866,6 +1900,26 @@ A, B and C need only the copy the toolkit already makes and the backup above. D 
 **Test.** `GameBackupTests` (7) on a temp game folder: a saved file is put back and its neighbour is not touched, a file already the same says `same`, and five refusals. `GameFolderProofTests` (1, runs only when `CVR_PROOF_GAMES=1`): the one-file proof above on `C:\Games\CVR`.
 
 **Not built.** The install into the installed game, the `.utoc` and `.ucas` reader of phase 61, and stages A to D. No panel.
+
+## Phase 60 — Install to source [BUILT]
+
+**What it does.** Takes a pack v2 and writes its files into a source project folder. A file the pack replaces gets a copy beside it as `<name>.bak` first. Every write is read back at once, and the bytes and the hash must be the ones the pack holds, or the install stops with a sentence. The install writes a journal, `install.json`, which names each file, what happened to it, its hash before and its hash after.
+
+**Proof on a temp copy, with a real pack.** A temp project holds three files, and a pack holds three files: two that replace one each, and one that is new.
+
+| Step | The number |
+| --- | --- |
+| Install | 3 files: **2 replaced**, **1 added**, **3 read back the same** |
+| Backups | `Maps/MAP_000.cvr.bak` and `Content/DataTable/DT_RoomParameter.uasset.bak`, each holding the old bytes |
+| A file no mod touches | `Maps/MAP_001.cvr` keeps its hash through the install |
+| Undo | **2 restored**, **1 removed**, **0 could not be undone** |
+| After the undo | every file has the hash it had before the install, both `.bak` files are gone, and `install.json` is gone |
+
+**Undo has one sentence per failure.** A `.bak` that is gone: *"'…' was replaced by the install, and its .bak is gone, so the old bytes cannot be put back."* An added file that is gone: *"'…' was added by the install, and it is no longer there, so there is nothing to remove."* A `.bak` whose bytes changed: *"'…' has a .bak whose hash is …, and the journal says …, so it was not put back."* A write that does not read back: *"'…' was put back, and it reads back with a hash the journal does not name."* No journal at all: *"there is no install.json at '…', so there is no install to undo."* A path outside the folder: *"'…' is outside '…', so it was not written."*
+
+**Not built.** No panel, and no install into the installed game: that is phase 62, and it waits on the loader choice. This install runs on a project folder only.
+
+**Test.** `SourceInstallTests` (6): the install, the backups and the undo with every hash equal; a `.bak` gone; an added file gone; a `.bak` whose bytes changed; an undo with no journal; a pack that names a path outside the project.
 
 ## Phase 59 — Pack v2 [BUILT]
 
