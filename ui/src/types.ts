@@ -6,6 +6,26 @@ export type Finding = {
   message: string;
 };
 
+export type FlagPair = {
+  name: string;
+  inSave: boolean;
+  assets: string[];
+  note: string;
+};
+
+export type FlagResult = {
+  savePath: string;
+  saveBytes: number;
+  saveFlags: number;
+  eventAssets: number;
+  logicRows: number;
+  logicFlagFields: number;
+  pairs: FlagPair[];
+  sum: string;
+  notes: string[];
+  milliseconds: number;
+};
+
 export type TextShow = {
   package: string;
   asset: string;

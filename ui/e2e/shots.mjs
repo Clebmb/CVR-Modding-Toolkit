@@ -367,6 +367,10 @@ try {
   await page.locator('[data-text-shows-list]').waitFor({ timeout: 60_000 });
   await shot("35-text-shows.png");
 
+  await page.locator('[data-game-view="flags"]').click();
+  await page.locator('[data-flag="STR_000_Intro"]').waitFor({ timeout: 60_000 });
+  await shot("36-flags.png");
+
   await page.locator('[data-game-view="collision"]').click();
   await page.locator('[data-table-dry]').uncheck();
 

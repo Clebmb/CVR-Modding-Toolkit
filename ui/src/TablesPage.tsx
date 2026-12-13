@@ -10,6 +10,7 @@ import { PatrolPanel } from "./PatrolPanel";
 import { DropPoolPanel } from "./DropPoolPanel";
 import { FlipbooksPanel } from "./FlipbooksPanel";
 import { TextShowsPanel } from "./TextShowsPanel";
+import { FlagsPanel } from "./FlagsPanel";
 import { StartsPanel } from "./StartsPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
@@ -28,7 +29,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol" | "dropPool" | "flipbooks" | "textShows">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol" | "dropPool" | "flipbooks" | "textShows" | "flags">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -155,6 +156,12 @@ export function TablesPage({ onNotice }: Props) {
                 The tile collision of one room: which cells carry a collision shape, the tile sets behind them, and the thickness that
                 scales them. The thickness is written in a copy of the foreground package and read back.
               </>
+            ) : view === "flags" ? (
+              <>
+                One row per event flag: what the save says, and the room event assets that name it. A flag in the save with no asset, and an
+                asset whose flag the save never set, are marked. The logic table is read too, and says why it pairs with no flag. Nothing is
+                written here.
+              </>
             ) : view === "textShows" ? (
               <>
                 Where one text shows: type a key and the view lists the widget packages that name it, with the string table beside it. The
@@ -272,6 +279,15 @@ export function TablesPage({ onNotice }: Props) {
               data-game-view="collision"
             >
               Collision
+            </button>
+            <button
+              className={`game-view${view === "flags" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "flags"}
+              onClick={() => setView("flags")}
+              data-game-view="flags"
+            >
+              Flags
             </button>
             <button
               className={`game-view${view === "textShows" ? " is-active" : ""}`}
@@ -393,6 +409,7 @@ export function TablesPage({ onNotice }: Props) {
       {view === "dropPool" && <DropPoolPanel onNotice={onNotice} />}
       {view === "flipbooks" && <FlipbooksPanel onNotice={onNotice} />}
       {view === "textShows" && <TextShowsPanel onNotice={onNotice} />}
+      {view === "flags" && <FlagsPanel onNotice={onNotice} />}
 
       {view === "tables" && (
         <>

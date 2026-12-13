@@ -1540,7 +1540,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 40 | Enemy to item link | `DT_EnemyDropParameter`, `BP_Enemy` | real pool, 114 ratio units in 10 items | no | **Built** (read only) |
 | 41 | Chest sheet | `.umap` `BP_ItemChest`: `EventFlag` into its logic row, `MimicChance`, sprite | real `DAC_000` chest | no | **Built** (`MimicChance` marked) |
 | 42 | Container rules | candle and crate drop groups | real tables | no | **Built** |
-| 43 | Flag browser | save `EventFlags` plus room logic rows | `Data0.sav` | no | Plan |
+| 43 | Flag browser | save `EventFlags`, `Object/RoomEvent`, `DT_LogicParameter` | 3 flags in `Data0.sav`, paired with 5 event assets | no | **Built** (read only; pairs, no write) |
 | 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter` | real `DoubleJump` and `ThreeStones` rows | no | Plan |
 | 45 | Logic editor | `DT_LogicParameter` rows (`DAC_000_0_0_Left`, `DAC_000_Item`) | real row after a read | no | Plan, unread; owns the array entries a door link needs (phase 31 shows the link and writes none) |
 | 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
@@ -1689,6 +1689,44 @@ The payload is a 13-byte header of zeros, the table id, the key count, then that
 **Test.** `PlacementTests`: the real room reads its three placeholders and the palette holds `Skeleton` and `Ghoul`; `Ghoul` with weight 3 at (100, 0, 200) is placed in a copy, the copy reads four placeholders with the new one spawning `Ghoul` at that place, the other three keep their spawn, weight and place, and the game's room still reads three; a dry run keeps no file and no temporary copy; `NoSuchEnemy` is refused with "no row named" and a chest is refused with "not an enemy placeholder". Shot: `docs/shots/25-placements.png`.
 
 **Not built.** A room with no placeholder cannot get its first one here; the panel says so. A placeholder cannot be deleted or turned, and its sprite scale is shown read only.
+
+## Phase 43 — Flag browser [BUILT, READ ONLY]
+
+**What was opened first, and what it holds.**
+
+| Opened | Holds |
+| --- | --- |
+| `Saved/SaveGames/Data0.sav` (101,292 bytes) | `EventFlags` is a set of names with **3** values: `STR_000_Intro`, `FIRST_GAME_START`, `END_000_Item_2` |
+| `DT_LogicParameter` (229 rows) | one field, `Target`; a row is a room or a door, such as `STR_000_Start` → `map`, `DAC_000_0_0_Left` → `map`, `STR_000_1_0_Right` → none |
+| `Object/RoomEvent` (5 packages) | an event asset is `BP_<flag>.uasset`, so its name is the flag: `BP_STR_000_Intro`, `BP_END_002_Dracula`, `BP_DraculaStone`, `BP_DraculaThreeStones`, `BP_DraculaWineglass` |
+
+**So the logic table pairs with no flag.** No row of `DT_LogicParameter` holds a flag field: 0 of 229. A row names a room and a target, which is a door, not a flag. The row says this with the number, rather than putting two columns side by side and letting the reader believe a pairing.
+
+**The pairing is the save against the room events.** One card per flag, in one of four states.
+
+| Flag | The save | The assets | State |
+| --- | --- | --- | --- |
+| `STR_000_Intro` | holds it | `BP_STR_000_Intro`, `GM_Main` | paired |
+| `FIRST_GAME_START` | holds it | none | in the save, no asset names it |
+| `END_000_Item_2` | holds it | none | in the save, no asset names it |
+| `END_002_Dracula` | does not hold it | `BP_END_002_Dracula` | an asset names it, the save never set it |
+| `DraculaStone`, `DraculaThreeStones`, `DraculaWineglass` | does not hold it | their own `BP_` asset | an asset names it, the save never set it |
+
+The panel says this in one line above the cards: "The save holds 3 flag(s); 5 event asset(s) name one; 2 flag(s) are in the save with no asset naming them, and 4 event flag(s) are named by an asset and not set in the save." An orphan card is marked with a line down its left side, and **Orphans only** hides the paired ones.
+
+**A whole name, not a piece of one.** The first run paired `DraculaStone` with `BP_DraculaThreeStones`, because one name is inside the other. The reader now needs the bytes before and after a name to be outside `A-Za-z0-9_`, and a test holds that: `DraculaStone` pairs with `BP_DraculaStone` and with nothing else.
+
+**Read only, and nothing changes.** This view reads the save, the event packages and the table, and writes nothing; the panel says so in its blurb.
+
+**A file that does not fit is refused with a sentence.** No save gives `there is no save at '…', so the flags were not read. A save of this game is Saved/SaveGames/Data0.sav.`; a save with no `EventFlags` gives `'Data0.sav' holds no EventFlags property, so there is no flag to pair`; a save that cannot be read names the reason.
+
+**The gate learns no rule, and the row says why.** "A flag in the save with no asset naming it" is not a fault: a chest or the game's own code can set a flag, and his save holds two such flags that are on the normal path. A rule on that would warn on a good save. The chest rule of phase 42 already checks the flags that a chest sets, and it stays.
+
+**Not tested.** A flag whose name the game builds at run time would look absent; nothing in this save shows such a name. Only `EventFlags` is read: a bool property such as `FirstTimeFlag` is not a flag of this list. Only the `Object/RoomEvent` and `System/GameMode` folders are searched for a name, so an asset elsewhere that names a flag is not paired.
+
+**Test.** `FlagPairTests` (7): the save holds 3 flags and is 101,292 bytes; `STR_000_Intro` pairs with `BP_STR_000_Intro` and `GM_Main`; `FIRST_GAME_START` is in the save with no asset; `END_002_Dracula` is named by an asset and not in the save; `DraculaStone` pairs only with its own asset; the logic table is 229 rows with 0 flag fields; a game with no save is refused with a sentence. `FlagApiTests` (2): the route pairs the real save with the real assets, and a game with no save is a typed error. Shot: `docs/shots/36-flags.png`.
+
+**Not built.** No flag can be set, cleared or added here, and no event asset is changed.
 
 ## Phase 54 — Where text shows [BUILT, READ ONLY]
 

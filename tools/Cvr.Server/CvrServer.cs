@@ -178,6 +178,8 @@ public static class CvrServer
         app.MapPost("/api/collision/set", (HttpContext context, CollisionSetRequest body, ServerSession s) =>
             Handle(context, () => s.CollisionSet(body.Room ?? string.Empty, body.Thickness, body.DryRun, body.Output)));
 
+        app.MapGet("/api/flags", (HttpContext context, string? save, ServerSession s) => Handle(context, () => s.Flags(save)));
+
         app.MapGet("/api/text-shows", (HttpContext context, string? key, ServerSession s) => Handle(context, () => s.WhereTextShows(key)));
 
         app.MapGet("/api/flipbooks", (HttpContext context, string? name, ServerSession s) => Handle(context, () => s.FlipbookList(name)));

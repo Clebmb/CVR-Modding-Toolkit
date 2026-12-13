@@ -9,6 +9,7 @@ import type {
   DropPoolResult,
   FlipbookResult,
   TextShowsResult,
+  FlagResult,
   CollisionWriteResult,
   StringsResult,
   StringWriteResult,
@@ -129,6 +130,7 @@ export const api = {
   sound: () => call<SoundResult>("/api/sound"),
   soundSet: (room: string, track: string, dryRun: boolean) =>
     call<SoundWriteResult>("/api/sound/set", { room, track, dryRun }),
+  flags: () => call<FlagResult>("/api/flags"),
   textShows: (key: string) => call<TextShowsResult>(`/api/text-shows?key=${encodeURIComponent(key)}`),
   flipbooks: (name?: string) => call<FlipbookResult>(`/api/flipbooks${name ? `?name=${encodeURIComponent(name)}` : ""}`),
   dropPool: () => call<DropPoolResult>("/api/drop-pool"),
