@@ -4,14 +4,25 @@
 
 **Read this first: the wall, and the two ways past it.** The shipped game loads **cooked packages only**. A cooked package is made by the Unreal editor with the game's own Oodle encoder, and that encoder is not on this machine. So no new class, no new mesh, no new blueprint and no new cooked texture can reach the running game by this toolkit alone.
 
-There are two ways past the wall, and **both cost something**:
+There were two ways past the wall. **He answered, and both are out. Settled.**
 
-| Way past | What it costs | Who decides |
+| Way past | Cost | His answer, settled |
 | --- | --- | --- |
-| **The cook** — he installs **Unreal Engine 5.4** and cooks the changed source project; the toolkit prepares the files and packs the result | a **large install** on his machine: the editor is tens of gigabytes, and it must be 5.4 to match the game. There is **no `Epic Games` folder in `C:\Program Files`** and no `UE_5.4` on this machine, so nothing can be cooked here today | **his**, and undecided |
-| **The loader** — the game gains a mod folder it mounts and a registry that accepts new asset paths | a **stranger's decision**: the game's author must add it, and ship a build with it | **his**, and undecided |
+| **The cook** — install **Unreal Engine 5.4** and cook the changed source project | a **large install** on his machine: tens of gigabytes, and it must be 5.4 to match the game. There is **no `Epic Games` folder in `C:\Program Files`** and no `UE_5.4` on this machine | **He will not install UE.** Out |
+| **The loader** — the game gains a mod folder it mounts, and a registry that accepts new asset paths | **the game author's decision**, and a build with it, because it is a change to the game | **He is not the game's author.** Out |
 
-**The choice is his and it is not made yet.** It does not hold up the no-cook track: phases 68, 69, 73, 74 and 78 to 81 are built and proved without either. Phases 75, 76 and 77 wait behind it, and are held.
+**So the wall stands, and this is what follows from it:**
+
+| What | Can it land in the game now? |
+| --- | --- |
+| A room's place on the castle map (`Maps/*.cvr`) | **Yes.** It is the one content file the shipped game reads loose, and it needs no cook |
+| A new **class**: character, enemy, weapon, ability, item class, room event | **No.** A class is a cooked asset, and there is no editor and no author change |
+| A new **row** in a table (item, enemy, weapon, ability stats) | **No.** The tables live inside the containers as cooked packages |
+| A room's **interior**: platforms, ledges, tiles, enemies placed in a room | **No.** A room is a cooked `.umap` |
+| New **art**, and new **music** | **No.** Cooked, and the music needs the game's own codec |
+| Text, words and UI pictures the game stores as files (`locres`, `png`, `svg`, `ini`, `ttf`) | **Likely, unproven.** A pak that mounts after the game's own can override a stored file; one game run settles it |
+
+Phases 70 to 80 below are therefore **held, not built**: each one writes a file that the game cannot read without a cook. Phase 69 is built, because it is the one that lands.
 
 Every phase below says which side of the wall it sits on: **A** (works today without a cook), or **B** (needs a cook, or a change in the game).
 
@@ -163,12 +174,12 @@ Every phase below is built **once, in `Cvr.Core`**, and given **two faces in the
 
 ## 8. Part three, in build order: phases 68 to 81
 
-Each row: what it builds, what proves it, and whether it needs him. **A** = works without a cook; **B** = needs a cook or a loader.
+Each row: what it builds, what proves it, and whether it needs him. **A** = works without a cook; **B** = needs a cook or a loader. **68 and 69 are built. 70 to 80 are held**, because under his settled answer nothing they write can land in the game.
 
 | Phase | What it builds | Proof | Needs him | Buttons ⇄ tools |
 | --- | --- | --- | --- | --- |
 | **68** | **Built.** Castle map reader and writer: the `.cvr` format above, both maps, flag preserved. `cvr layout set <file.cvr> --room … --x … --z … --out …` moves one room in the file the game reads | `MAP_000.cvr` writes back **2040 bytes, identical, sha256 `8d5edc7a…`**; `MAP_001.cvr` writes back **2128 bytes, identical, sha256 `6e0efc06…`**; a move of `DAC_000` from (−10, 2) to (5, 5) changes **5 bytes from offset 31** and nothing else, and the copy reads back with the room at (5, 5). A name that is missing, empty, non-ASCII, over 255, or held twice is refused, and a written file that would not read back is not written | no | **Castle map** / **Move room** / **Write map copy** ⇄ `layout set` (tool `map_room_move` comes with 69's page) |
-| **69** | Castle map page: the 112 rooms on their grid, per area colour, transitions named, zoom to fit | the page shows `DAC_000` at (−10, 2) and `MAP_001`'s at (14, 3), with the same 112 names | no | **Castle layout** / **Switch layout** ⇄ `map_layout_show`, `map_layout_pick` |
+| **69** | **Built.** Castle map page and the map editor on it: both layouts, zoom to fit, move, add, pair, duplicate, remove, save-room, undo, redo, write a copy, and **install into `Maps` with a backup**. New in this phase: `layout_install` (tool and command), the confirm gate and the prior file kept as `.cvr.bak` | install `MAP_000.cvr` (2,040 bytes, 118 rooms) into a folder with no map: written, no backup. Install `MAP_001.cvr` (2,128 bytes, 122 rooms) over it: 2,128 bytes written and the 2,040-byte file kept as `MAP_000.cvr.bak` with its sha256. Without confirm: refused, nothing written | no | **Install to game** ⇄ `layout_install`; the rest of the page keeps its existing pairs |
 | **70** | Room grid editor: draw and erase cells on FG, BG1, BG2 of a **source** room, choose tile set and tile | write `DAC_000_BG1` with 3 cells changed, read back, prove all other bytes equal | no | **Room grid** / **Paint tile** / **Erase tile** / **Save room copy** ⇄ `room_grid_read`, `room_tile_paint`, `room_tile_erase`, `room_grid_write` |
 | **71** | Platform and ledge tools: a platform writes `TS_Collision` cells; a ledge paints the FG collision layer; a slope is refused with a sentence | paint a 6-cell platform, read the body setup back and count the boxes (+6), prove the 321 → 327 change | no | **Platform** / **Ledge** / **Collision check** ⇄ `room_platform_add`, `room_ledge_paint`, `room_collision_check` |
 | **72** | Placeable palette: clone a real actor from a room as a template (enemy placeholder, chest, candle, save station, moving platform, player start) and place it | place a Skeleton placeholder at (1024, 0, 448), read the room back: 17 actors, new actor's fields equal the template's | no | **Place object** / **Place enemy** / **Clone from room** ⇄ `room_actor_place`, `room_enemy_place`, `room_actor_clone` |
@@ -198,7 +209,7 @@ Each row: what it builds, what proves it, and whether it needs him. **A** = work
 | 48 | not built: the music codec |
 | 62 | built in part: the pak is written; the mount needs one run |
 | **+14** | part three, phases 68 to 81: **4 reach the game without a cook** (68, 69, 73, 74), **10 need a cook, a run, or research** |
-| **+1 built** | phase **68** is built, pushed and tested: 609 tests pass, 0 fail |
+| **+2 built** | phases **68** and **69** are built, pushed and tested: 612 tests pass, 0 fail |
 | **53** | the total after part three |
 
 Of the 14, **11 need nothing from him**; **2 need one cook and one game run** (75, 76); **1 waits on his decision** (the cook against the loader, at the top of this document).
@@ -223,11 +234,34 @@ Of the 14, **11 need nothing from him**; **2 need one cook and one game run** (7
 
 ---
 
-## 11. The one decision
+## 11. Phase 69, built: what the page can do, and what it cannot
 
-**Does the custom content path go through the Unreal editor's cook, or through a change in the game?**
+**What the page does, with the file the game reads.** It draws the castle from `Maps/*.cvr`: 118 records in `MAP_000` and 122 in `MAP_001`, each room on its cell, its area colour, its save flag, its transitions named. Zoom in and out, and fit the whole map. It opens either layout, moves a room to another cell, adds a room, pairs a room with its doors, duplicates one, removes one, marks a save room, undoes and redoes, writes a `.cvr` copy, and installs into the game's `Maps` folder.
 
-- **Cook path**: he installs **Unreal Engine 5.4** (a large install; there is **no `Epic Games` folder on this machine** today), cooks the changed source project, and the toolkit packs the cooked output. No game change, and everything on the brief's list becomes possible, including new classes and new art.
-- **Loader path**: the game gains a mod loader — a mod folder it mounts, and a registry that accepts new asset paths. It needs **the game author's agreement**, and a build with it.
+**Install, measured.** Into a folder with `Maps` and no map: `MAP_000.cvr` written at 2,040 bytes with 118 rooms, no backup. Then `MAP_001.cvr` over the same name: 2,128 bytes written with 122 rooms, and the 2,040-byte file kept as `MAP_000.cvr.bak` with its sha256 and size in the answer. Without `confirm true`, the tool refuses and writes nothing, and the CLI refuses when `--game` is missing.
 
-**Both are his call, and neither is made.** The no-cook track does not wait: 68 is built, and 69, 73, 74 and 78 to 81 continue. 75 to 77 are held.
+**Does it land in the game?** Yes, for the part it owns. `Maps/*.cvr` is one of the three loose files the shipped game reads, so a layout installed here is read on the next run, with no cook. This is the only custom-layout change that needs nothing from anyone.
+
+**What it cannot do, and why:**
+
+| He asked for | State |
+| --- | --- |
+| move a room | **done**, and it lands |
+| resize a room | **not possible here**: room width and height live in `DT_RoomParameter`, a cooked table, and the `.cvr` holds only the cell |
+| draw platforms and ledges | **not possible here**: they are tile cells and the 321 boxes of a room's `.umap`, a cooked package |
+| place enemies and props | **not possible in the shipped game**: an actor lives in a room's cooked `.umap`; the toolkit can place one in the source project, and it cannot be cooked |
+| add and remove rooms | **remove, yes** (the record goes); **add, only as a room that already exists**, because a new room needs a cooked `.umap` to open |
+| see the whole castle | **done**, with zoom and fit |
+| install with a backup | **done**, with the prior file kept and hashed |
+
+**Test.** `LayoutInstallTests` (3): a call without confirm names the file and the backup and writes nothing; a call with no game folder says what it needs; an install writes 2,040 bytes with no backup and a second install writes 2,128 and keeps the first as `.bak`. The parity test now holds **26 tools**, each mapped to one command, with `layout_install` ⇄ `layout install`.
+
+---
+
+## 12. The decision, answered
+
+**His answer: no Unreal Engine install, and he is not the game's author. Both tracks are out. Settled.**
+
+So the wall in section 1 stands for every phase that needs a cooked asset, and `BLOCKED.md` now carries it as a limit: a new character, enemy, weapon, ability or item class needs a cooked asset, and with no editor and no author change there is no path. **The one step that would lift it is a mod folder in the game, and that is the author's call**, not his and not this toolkit's.
+
+The no-cook track does not wait on it: 68 and 69 are built and land. The next useful thing is the one place a shipped-game file can still be overridden — the stored files in the game's own pak.

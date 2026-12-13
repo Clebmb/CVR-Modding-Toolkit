@@ -4,6 +4,7 @@ using Cvr.Core.Authoring;
 using Cvr.Core.Content;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
+using Cvr.Core.Install;
 using Cvr.Core.Model;
 using Cvr.Core.Validation;
 using ModelContextProtocol;
@@ -110,6 +111,69 @@ public static class LayoutTools
         ValidationReport report = Validate(project);
 
         return WriteLayout(project, report, target, force);
+    }
+
+    [McpServerTool(Name = "layout_install", ReadOnly = false, Idempotent = false)]
+    [Description("Install a layout into the game's Maps folder, the file the game reads. It keeps the file it replaces as a backup, writes only with confirm true, and records the write in the audit log. This is the one write that lands in the running game without a cook.")]
+    public static string LayoutInstall(
+        [Description("The .json project or .cvr layout to install.")] string path,
+        [Description("File name inside Maps, for example MAP_000.cvr.")] string name,
+        [Description("The game folder that holds Maps. Default: CVR_GAME.")] string? game = null,
+        [Description("Install even when the validator finds errors. Default false.")] bool force = false,
+        [Description("Write into the game folder. False changes nothing and names the file it would write.")] bool confirm = false)
+    {
+        string? folder = game ?? Environment.GetEnvironmentVariable("CVR_GAME");
+
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            throw new McpException("layout_install needs a game folder: pass game, or set CVR_GAME to the folder that holds Maps.");
+        }
+
+        string root = Full(folder);
+        string maps = System.IO.Path.Combine(root, "Maps");
+
+        if (!confirm)
+        {
+            throw new McpException(
+                $"layout_install would write '{name}' into '{maps}' and keep the file it replaces as a backup, and nothing was written. Call it again with confirm true when the change is the one you want.");
+        }
+
+        Project project = ReadProject(path);
+        ValidationReport report = Validate(project);
+
+        if (report.HasErrors && !force)
+        {
+            throw new McpException($"the layout has {report.ErrorCount} error(s), so nothing was installed. Pass force true to install it anyway.");
+        }
+
+        byte[] bytes = CvrLayoutWriter.Write(ProjectConverter.ToLayout(project));
+
+        InstallReport install;
+
+        try
+        {
+            install = GameInstall.Install(root, bytes, name, project.RoomCount);
+        }
+        catch (IOException error)
+        {
+            throw new McpException($"the install did not complete: {error.Message}");
+        }
+
+        WriteGuard.Record("layout_install", install.Path, install.Bytes, install.Sha256);
+
+        return Text(new
+        {
+            game = install.GameFolder,
+            maps = install.MapsFolder,
+            fileName = install.FileName,
+            path = install.Path,
+            bytes = install.Bytes,
+            sha256 = install.Sha256,
+            rooms = install.Rooms,
+            unchanged = install.Unchanged,
+            summary = install.Summary(),
+            backup = install.Backup is null ? null : new { path = install.Backup.Path, sha256 = install.Backup.Sha256, bytes = install.Backup.Bytes },
+        });
     }
 
     [McpServerTool(Name = "layout_move", ReadOnly = false, Idempotent = false)]

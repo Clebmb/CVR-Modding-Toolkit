@@ -3373,6 +3373,7 @@ internal static class Program
             "save" => EditCommand(args[1..], "save"),
             "pair" => EditCommand(args[1..], "pair"),
             "set" => SetCommand(args[1..]),
+            "install" => InstallMapCommand(args[1..]),
             "new" => NewCommand(args[1..]),
             _ => UnknownLayout(args[0]),
         };
@@ -3822,6 +3823,101 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine($"{shipped} of {registry.Areas.Count} area codes are in the shipped game; {reserved} are reserved for areas it does not have yet.");
         return 0;
+    }
+
+    /// <summary>
+    /// Installs a layout file into a game folder's Maps folder, the place the game reads
+    /// when it runs. The file it replaces is kept as a backup, and the read-back is shown.
+    /// </summary>
+    private static int InstallMapCommand(string[] args)
+    {
+        string? game = null;
+        string? name = null;
+        bool force = false;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--name":
+                    if (!TryValue(args, ref index, "--name", out name)) return Usage(2);
+                    break;
+                case "--force":
+                    force = true;
+                    break;
+                default:
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout install takes one layout file, for example MAP_000.cvr.");
+            return Usage(2);
+        }
+
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: layout install needs --game <folder>, the folder that holds Maps.");
+            return Usage(2);
+        }
+
+        string input = operands[0];
+
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(input);
+            Layout layout = CvrLayoutReader.Read(bytes, input);
+            string fileName = string.IsNullOrWhiteSpace(name) ? System.IO.Path.GetFileName(input) : name;
+            InstallReport install = GameInstall.Install(game, bytes, fileName, layout.RoomCount);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(install, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"game       : {install.GameFolder}");
+            Console.WriteLine($"file       : {install.FileName}");
+            Console.WriteLine($"bytes      : {install.Bytes}");
+            Console.WriteLine($"rooms      : {install.Rooms}");
+            Console.WriteLine($"sha256     : {install.Sha256}");
+            Console.WriteLine($"unchanged  : {install.Unchanged}");
+            Console.WriteLine($"backup     : {(install.Backup is null ? "none, the file was not there" : $"{install.Backup.Path} ({install.Backup.Bytes} bytes, sha256 {install.Backup.Sha256})")}");
+            Console.WriteLine($"summary    : {install.Summary()}");
+
+            _ = force;
+            return 0;
+        }
+        catch (LayoutFormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (ArgumentException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such file: {input}");
+            return 1;
+        }
+        catch (IOException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: the install did not complete: {error.Message}");
+            return 1;
+        }
     }
 
     /// <summary>
@@ -5056,6 +5152,7 @@ internal static class Program
               {{ToolName}} layout info <file.cvr> [--json]
               {{ToolName}} layout write <file.cvr> --out <file.cvr> [--json]
               {{ToolName}} layout set <file.cvr> --room <name> --x <n> --z <n> --out <file.cvr> [--json]
+              {{ToolName}} layout install <file.cvr> --game <folder> [--name <file.cvr>] [--json]
               {{ToolName}} layout export <file.cvr> --out <project.json> [--json]
               {{ToolName}} layout import <project.json> --out <file.cvr> [--json] [--force]
               {{ToolName}} layout move <project.json> --room <name> --to <x>,<z> --out <project.json>
