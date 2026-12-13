@@ -7,6 +7,7 @@ import { SoundPanel } from "./SoundPanel";
 import { TextPanel } from "./TextPanel";
 import { CollisionPanel } from "./CollisionPanel";
 import { PatrolPanel } from "./PatrolPanel";
+import { DropPoolPanel } from "./DropPoolPanel";
 import { StartsPanel } from "./StartsPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
@@ -25,7 +26,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol" | "dropPool">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -152,6 +153,11 @@ export function TablesPage({ onNotice }: Props) {
                 The tile collision of one room: which cells carry a collision shape, the tile sets behind them, and the thickness that
                 scales them. The thickness is written in a copy of the foreground package and read back.
               </>
+            ) : view === "dropPool" ? (
+              <>
+                What an enemy drops: the pool of items, what each one weighs, and the two rates that decide whether a drop happens at all.
+                The ratio is a weight, so the column shows a share of the pool, not a chance. This view writes nothing.
+              </>
             ) : view === "patrol" ? (
               <>
                 The patrol tasks of the game&apos;s behaviour trees: which tree holds one, where the task hangs, and the numbers its own
@@ -256,6 +262,15 @@ export function TablesPage({ onNotice }: Props) {
               Collision
             </button>
             <button
+              className={`game-view${view === "dropPool" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "dropPool"}
+              onClick={() => setView("dropPool")}
+              data-game-view="dropPool"
+            >
+              Pool
+            </button>
+            <button
               className={`game-view${view === "patrol" ? " is-active" : ""}`}
               role="tab"
               aria-selected={view === "patrol"}
@@ -345,6 +360,7 @@ export function TablesPage({ onNotice }: Props) {
 
       {view === "collision" && <CollisionPanel onNotice={onNotice} dryRun={dryRun} />}
       {view === "patrol" && <PatrolPanel onNotice={onNotice} />}
+      {view === "dropPool" && <DropPoolPanel onNotice={onNotice} />}
 
       {view === "tables" && (
         <>

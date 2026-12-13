@@ -6,6 +6,29 @@ export type Finding = {
   message: string;
 };
 
+export type DropPoolItem = {
+  item: string;
+  ratio: string;
+  share: number;
+};
+
+export type DropPoolResult = {
+  table: string;
+  path: string;
+  rows: number;
+  withRatio: number;
+  total: number;
+  items: DropPoolItem[];
+  withoutRatio: string[];
+  baseItemDropRate: number;
+  goldenItemDropRate: number;
+  ratesNote: string;
+  candleGroups: number;
+  candleTotal: number;
+  notes: string[];
+  milliseconds: number;
+};
+
 export type PatrolValue = {
   name: string;
   value: string;

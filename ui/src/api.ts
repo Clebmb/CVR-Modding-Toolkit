@@ -6,6 +6,7 @@ import type {
   SoundResult,
   CollisionResult,
   PatrolResult,
+  DropPoolResult,
   CollisionWriteResult,
   StringsResult,
   StringWriteResult,
@@ -126,6 +127,7 @@ export const api = {
   sound: () => call<SoundResult>("/api/sound"),
   soundSet: (room: string, track: string, dryRun: boolean) =>
     call<SoundWriteResult>("/api/sound/set", { room, track, dryRun }),
+  dropPool: () => call<DropPoolResult>("/api/drop-pool"),
   patrol: () => call<PatrolResult>("/api/patrol"),
   collision: (room?: string) => call<CollisionResult>(`/api/collision${room ? `?room=${encodeURIComponent(room)}` : ""}`),
   collisionSet: (room: string, thickness: number, dryRun: boolean) =>

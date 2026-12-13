@@ -1537,7 +1537,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 37 | Patrol | `BT_*` trees and `BTT_*` tasks | real `BT_FleaMan`; view from the task blueprint | no | **Built** (read only) |
 | 38 | Item sheets | 8 item tables and `DT_ItemParameter` | real `Potion` and weapon rows | no | **Built** |
 | 39 | Drop grid | `DT_EnemyDrop`, `DT_CandleDrop`, `DT_CandleDropGroup` | real rows, 13/11/6 | no | **Built** (single values built in 23) |
-| 40 | Enemy to item link | not in any table read yet | read the enemy and rando Blueprints | no | Plan, unread |
+| 40 | Enemy to item link | `DT_EnemyDropParameter`, `BP_Enemy` | real pool, 114 ratio units in 10 items | no | **Built** (read only) |
 | 41 | Chest sheet | `.umap` `BP_ItemChest`: `EventFlag` into its logic row, `MimicChance`, sprite | real `DAC_000` chest | no | **Built** (`MimicChance` marked) |
 | 42 | Container rules | candle and crate drop groups | real tables | no | **Built** |
 | 43 | Flag browser | save `EventFlags` plus room logic rows | `Data0.sav` | no | Plan |
@@ -1689,6 +1689,45 @@ The payload is a 13-byte header of zeros, the table id, the key count, then that
 **Test.** `PlacementTests`: the real room reads its three placeholders and the palette holds `Skeleton` and `Ghoul`; `Ghoul` with weight 3 at (100, 0, 200) is placed in a copy, the copy reads four placeholders with the new one spawning `Ghoul` at that place, the other three keep their spawn, weight and place, and the game's room still reads three; a dry run keeps no file and no temporary copy; `NoSuchEnemy` is refused with "no row named" and a chest is refused with "not an enemy placeholder". Shot: `docs/shots/25-placements.png`.
 
 **Not built.** A room with no placeholder cannot get its first one here; the panel says so. A placeholder cannot be deleted or turned, and its sprite scale is shown read only.
+
+## Phase 40 — Enemy to item link [BUILT, READ ONLY]
+
+**What the link is.** `DT_EnemyDropParameter` is one pool of items, and `BP_Enemy` picks from it. No table names a single enemy beside that pool: `DT_EnemyParameter` has 73 rows and no drop field, so the pool belongs to the enemy class, not to one enemy row.
+
+**What the pool holds, measured 13 December 2026.** 13 rows; 10 hold a `DropRatio`, and they add to **114**.
+
+| Item | Ratio | Share of 114 |
+| --- | --- | --- |
+| Potion | 27 | 23.7% |
+| Tonic | 27 | 23.7% |
+| PotionBig | 9 | 7.9% |
+| TonicBig | 9 | 7.9% |
+| AntiVenom | 9 | 7.9% |
+| UncursePotion | 9 | 7.9% |
+| Stonebreaker | 9 | 7.9% |
+| StrengthRestore | 9 | 7.9% |
+| PotionSuper | 3 | 2.6% |
+| TonicSuper | 3 | 2.6% |
+
+Three rows hold no `DropRatio` and are not in the pool: `GreatElixir`, `MiracleCure`, `MedicineJar`.
+
+**What `DropRatio` weighs — the answer, and what stays unread.** It weighs one item against the others in this one pool. Potion holds 27 of 114 units, so its share is 23.7%. It is **not a percent**: the ten values add past 100, and the candle groups of the same game (`DT_CandleDropGroupParameter`, 6 rows) hold a ratio of 256 in all, one of them 200. The other half is the chance that a drop happens at all: `BP_Enemy` holds `BaseItemDropRate` **0.05** and `GoldenItemDropRate` **0.5**, both 0 to 1.
+
+The pick itself is bytecode. Its function `SpawnRandomDrop` keeps `TotalDropRatio`, `CurrentDropRate` and `RandomFloat`, and the package calls `Divide_DoubleDouble`, `Multiply_DoubleDouble`, `Greater_DoubleDouble` and `RandomFloat`. Its 8,176 bytes hold no `100.0` and no `1.0` constant, so nothing in the function normalises by a hundred. What this build cannot see is the comparison: **the panel shows a share, never a chance**, and the row marks it. A game run with a counted drop, or a disassembly of the function, is what would turn the share into a measured chance.
+
+**The rando Blueprint does not answer it.** `BP_RandoManager` (2,148,937 bytes, 32 function graphs) randomises the items of checks, and its bytes never name `DropRatio`; the word occurs only in `BP_Enemy`, the two drop tables, the candle blueprint and the two row structs. So the rando manager is not the place to look.
+
+**Read only, and nothing changes.** The pool is a table and the two rates are a blueprint default; this build writes neither here. A test reads the pool and the rates over HTTP from a temp copy of the real files, and the panel ends with "This view writes nothing."
+
+**A file that does not fit is refused with a sentence.** A game with no `DT_EnemyDropParameter` gives `there is no file at …, so the table was not read`; a table with no row gives `DT_EnemyDropParameter holds no row, so there is no drop pool to read`; a missing `BP_Enemy` gives `there is no file at …, so the two drop rates were not read`, and the pool is still shown.
+
+**The gate learns no rule, and the row says why.** A ratio of 0 or a negative one is the only failure that could be checked, and it would need the blueprint's own logic to say it is wrong. His pool answers 10 items and a total of 114, so the rule would be silent; the panel shows the same numbers and names the three rows that hold none.
+
+**Not tested.** The comparison is not read, so the share is arithmetic and not a measured frequency. Only `DropRatio` is used: a row that holds another field would not be seen, and this pool holds only that one. The candle pool is read for its ratio alone.
+
+**Test.** `DropPoolTests` (5): 13 rows, 10 with a ratio, total 114, Potion 27 and 23.7%, the three rows with none, `BaseItemDropRate` 0.05 and `GoldenItemDropRate` 0.5, 256 across the candle groups, and a game with no pool refused with a sentence. `DropPoolApiTests` (2): the route reads the pool and the rates from real files, and an empty game keeps the read honest. Shot: `docs/shots/33-drop-pool.png`.
+
+**Not built.** No ratio, no rate and no item of the pool can be changed here. A ratio would be a table write, which phase 39 already does, and the enemy's rate is a blueprint default, which this build does not write.
 
 ## Phase 37 — Patrol [BUILT, READ ONLY]
 

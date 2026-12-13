@@ -353,6 +353,10 @@ try {
   await page.locator('[data-patrol-panel]').scrollIntoViewIfNeeded();
   await shot("32-patrol.png");
 
+  await page.locator('[data-game-view="dropPool"]').click();
+  await page.locator('[data-drop-pool-item="Potion"]').waitFor({ timeout: 60_000 });
+  await shot("33-drop-pool.png");
+
   await page.locator('[data-game-view="collision"]').click();
   await page.locator('[data-table-dry]').uncheck();
 
