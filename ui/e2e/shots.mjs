@@ -379,6 +379,10 @@ try {
   await page.locator('[data-item-card="Potion"]').waitFor({ timeout: 60_000 });
   await shot("38-items.png");
 
+  await page.locator('[data-game-view="save"]').click();
+  await page.locator('[data-save-panel]').waitFor({ timeout: 60_000 });
+  await shot("39-save.png");
+
   await page.locator('[data-game-view="collision"]').click();
   await page.locator('[data-table-dry]').uncheck();
 

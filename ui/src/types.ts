@@ -1175,3 +1175,24 @@ export type SaveFileReport = {
   roundTrips: boolean;
   readOnly: string;
 };
+
+export type SaveEditState = {
+  source: string;
+  output: string;
+  bytes: number;
+  deaths?: string;
+  flags: string[];
+  items: string[];
+  progression: string[];
+  rows: string[];
+  note: string;
+};
+
+export type SaveEditResult = {
+  sum: string;
+  bytesBefore: number;
+  bytesAfter: number;
+  sha256After: string;
+  changes: { property: string; before: string; after: string }[];
+  output: string;
+};

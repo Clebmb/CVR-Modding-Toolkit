@@ -1553,7 +1553,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | **Built** |
 | 54 | Where text shows | `UW_*` widgets, `DT_RichTextStyle`, `DT_RichTextImage` | `MenuText_Save` in two widgets | no | **Built** (read only) |
 | 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | [BUILT] tag: name, complete type name (name, count, inner types), size, flag byte (0x01 index, 0x02 GUID, 0x10 true), optional index, optional GUID, value; save 3, packages 522/1012, engine 5.4.4, 76 custom versions; both files round-trip |
-| 56 | Save editor | items, flags, counts, upgrades | copies of `Data0.sav`: same hash; `DeathCount` 5 → 7; a flag, an item and a progression entry written, read back and undone to the same bytes | no | **Part built**: the writes are proved; the panel is next |
+| 56 | Save editor | items, flags, counts, upgrades | copies of `Data0.sav`: same hash; `DeathCount` 5 → 7; a flag, an item and a progression entry written, read back and undone to the same bytes | no | **Part built**: the writes are proved; the panel is written and builds, and its picture is not taken yet |
 | 57 | Seed test run | seed, scratch install, matching save | real maps plus a copy | no | Plan |
 | 58 | Seed diff | two seeds side by side | fixtures and real | no | Plan |
 | 59 | Pack v2 | layout, table rows, strings and art, with hashes | a temp pack, read back with the file list compared | no | **Built** (writer and reader; no panel) |

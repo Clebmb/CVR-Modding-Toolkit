@@ -1,4 +1,6 @@
 import type {
+  SaveEditState,
+  SaveEditResult,
   ActorPropertyReport,
   AppState,
   ChestsResult,
@@ -133,6 +135,9 @@ export const api = {
   soundSet: (room: string, track: string, dryRun: boolean) =>
     call<SoundWriteResult>("/api/sound/set", { room, track, dryRun }),
   flags: () => call<FlagResult>("/api/flags"),
+  saveEdit: () => call<SaveEditState>("/api/save-edit"),
+  saveEditWrite: (body: { what: string; name?: string; on?: boolean; deaths?: number }) =>
+    call<SaveEditResult>("/api/save-edit", body),
   progression: () => call<ProgressionResult>("/api/progression"),
   item: (name: string) => call<ItemResult>(`/api/item?name=${encodeURIComponent(name)}`),
   textShows: (key: string) => call<TextShowsResult>(`/api/text-shows?key=${encodeURIComponent(key)}`),

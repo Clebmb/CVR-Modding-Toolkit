@@ -3043,3 +3043,37 @@ input[type="number"] {
   text-transform: uppercase;
   color: var(--muted, #8a93a6);
 }
+
+/* Save panel: a copy is named, and a long path wraps inside the panel. */
+.save-panel { display: flex; flex-direction: column; gap: 14px; }
+.save-copy { margin: 0; line-height: 1.5; }
+.save-path {
+  display: inline;
+  font-family: inherit;
+  font-size: 0.95em;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.save-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.save-block {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.save-block h4 { margin: 0; font-size: 0.95rem; }
+.save-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.save-field input, .save-field select { width: 100%; min-width: 0; }
+.save-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.save-matches { display: flex; flex-wrap: wrap; gap: 4px; max-height: 96px; overflow: auto; }
+.save-match { padding: 2px 8px; font-size: 0.85rem; }
+.save-more { font-size: 0.8rem; opacity: 0.7; }
+.save-problem { margin: 0; color: #ff9d9d; font-size: 0.88rem; }
+.save-result { margin: 0; font-size: 0.9rem; opacity: 0.9; }
+.save-held { margin: 0; font-size: 0.82rem; }
