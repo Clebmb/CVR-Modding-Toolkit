@@ -244,6 +244,8 @@ public class GameValidationTests
         }
         facts.Rows.Add(Row("DT_LogicParameter", "DAC_000_0_0_Left", ("Target", "map")));
         facts.Rows.Add(Row("DT_RequirementParameter", "Height", ("Requirement", "array")));
+        facts.Rows.Add(Row("DT_CandleDropParameter", "HeartSmall", ("EffectValue", "0.05")));
+        facts.Rows.Add(Row("DT_CandleDropGroupParameter", "Heart", ("CommonDrop", "HeartSmall"), ("RareDrop", "HeartSmall"), ("DropRatio", "200")));
 
         facts.Packages.Add("BP_Zombie");
         facts.Assets.Add(new AssetReference("DT_EnemyParameter", "Zombie", "SpawnClass", "/Game/Character/Enemy/Zombie/BP_Zombie.BP_Zombie_C"));

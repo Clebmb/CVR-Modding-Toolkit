@@ -18,6 +18,8 @@ public static class GameValidator
     private const string ItemTable = "DT_ItemParameter";
     private const string LogicTable = "DT_LogicParameter";
     private const string RequirementTable = "DT_RequirementParameter";
+    private const string CandleGroupTable = "DT_CandleDropGroupParameter";
+    private const string CandleTable = "DT_CandleDropParameter";
 
     /// <summary>The eight item kind tables, each keyed by the catalogue row of the same name.</summary>
     private static readonly string[] ItemKindTables =
@@ -42,6 +44,7 @@ public static class GameValidator
         CheckEnemyClasses(facts, findings);
         CheckItems(facts, findings);
         CheckItemKinds(facts, findings);
+        CheckContainers(facts, findings);
         CheckChestFlags(facts, findings);
         CheckChestActors(facts, findings);
         CheckRoomSizes(facts, findings);
@@ -238,6 +241,46 @@ public static class GameValidator
 
             findings.Add(Unproven(FindingCodes.ChestFlagNoLogic, flag.File, flag.Flag, "EventFlag",
                 $"{flag.File} event flag {flag.Flag} has no row in {LogicTable}.uasset. The game's own chest flags have no logic row either, so this build cannot tell whether one is needed."));
+        }
+    }
+
+    /// <summary>A container group names a common and a rare drop, and both are rows of the candle table.</summary>
+    private static void CheckContainers(GameFacts facts, List<Finding> findings)
+    {
+        GameRow[] groups = facts.Table(CandleGroupTable).ToArray();
+
+        if (groups.Length == 0)
+        {
+            findings.Add(Unproven(FindingCodes.ContainerDropMissing, CandleGroupTable + ".uasset", string.Empty, "CommonDrop",
+                $"{CandleGroupTable}.uasset was not read, so a container group could not be checked."));
+            return;
+        }
+
+        var drops = facts.Table(CandleTable).Select(row => row.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (drops.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.ContainerDropMissing, CandleTable + ".uasset", string.Empty, string.Empty,
+                $"{CandleTable}.uasset was not read, so the {groups.Length} container group(s) could not be checked."));
+            return;
+        }
+
+        foreach (GameRow group in groups)
+        {
+            foreach (string field in new[] { "CommonDrop", "RareDrop" })
+            {
+                string name = group[field];
+
+                if (name.Length == 0 || drops.Contains(name)) continue;
+
+                findings.Add(new Finding(FindingCodes.ContainerDropMissing, FindingLevel.Error, group.Name, null,
+                    $"{CandleGroupTable}.uasset row {group.Name} field {field} names {name}, but {CandleTable}.uasset has no row named {name}.")
+                {
+                    File = CandleGroupTable + ".uasset",
+                    Row = group.Name,
+                    Field = field,
+                });
+            }
         }
     }
 

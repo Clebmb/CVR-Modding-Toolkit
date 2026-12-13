@@ -123,10 +123,10 @@ the file was read back.
   toolkit's own edits folder, with a `.bak` first.
 ## Part two, 13 December 2026
 
-**9 of 39 new phases are built**: 29 (room sheet), 34 (enemy sheet), 38 (item
-sheets), 39 (drop grid), 41 (chest sheet), 55 (save reader), 63 (validation
-rules), 64 (install gate) and 65 (MCP tools for the panels that exist). The other
-30 are planned in `docs/ROADMAP.md` and are not claimed here.
+**10 of 39 new phases are built**: 29 (room sheet), 34 (enemy sheet), 38 (item
+sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules), 55 (save reader),
+63 (validation rules), 64 (install gate) and 65 (MCP tools for the panels that
+exist). The other 29 are planned in `docs/ROADMAP.md` and are not claimed here.
 
 | Phase | What it is | State | The number that proves it |
 | --- | --- | --- | --- |
@@ -135,18 +135,19 @@ rules), 64 (install gate) and 65 (MCP tools for the panels that exist). The othe
 | 38 | Item sheets | built | 9 sheets; 745 catalogue rows and 944 kind rows with 0 missing; `LeatherWhip.AttackValue` 22 → 30 in a copy, 153 rows and every other value equal; `strong` refused |
 | 39 | Drop grid | built | 13/11/6 rows; a check names `Potion.DropRatio` 27 → 30 and keeps nothing; 3 enemy rows have no ratio and show no cell value |
 | 41 | Chest sheet | built, 1 thing marked | `DAC_000` chest `BP_ItemChest_C_1`: flag `DAC_000_Item_0`, facing left true; flag → `DAC_000_Item_9` in a copy, the room unchanged; `MimicChance` is a shape this build does not read |
+| 42 | Container rules | built | 6 groups, 11 candle rows, 0 missing; `StrUp.DropRatio` 14 → 16 in a copy with six rows and every other value equal; a `NoSuchHeart` fixture fails the gate |
 | 55 | Save reader | built, 3 things marked | `Data0.sav` 101,292 bytes and `System.sav` 1,787 bytes read with no Unreal, both give their own bytes back; 28 and 1 properties; 745 item entries and 6 flags in `Data0` |
 | 63 | Validation rules | built, 4 things marked | untouched install: 0 errors, 5 unproven, 0 warnings; 15 rule fixtures, one per rule; a texture 100x128 and a 3x3 room on a 2x2 sheet fail |
 | 64 | Install gate | built, 2 things marked | a pending save flag write proved by a temp copy; a bad `MusicId` blocks with 1 error naming `DT_RoomParameter.uasset`, `DAC_000`, `MusicId`; a missing layout leaves the write unproven |
 | 65 | MCP tools | built, 1 thing marked | 25 tools, each matched to its CLI route; `table_set` with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file |
 
-**394 tests pass, 0 fail** (323 core, 59 HTTP, 12 MCP). **26 things are marked**
+**399 tests pass, 0 fail** (328 core, 59 HTTP, 12 MCP). **26 things are marked**
 rather than claimed. The page has a **Game data** tab, and these shots show it:
 `docs/shots/11-game-data-rooms.png`, `12-game-data-enemies.png`,
 `13-game-data-saves.png`, `14-game-data-save-items.png`,
 `15-game-data-save-system.png`, `17-game-data-gate.png`,
 `18-game-data-gate-blocked.png`, `19-items-weapons.png` and
-`20-drops-grid.png` and `21-chests.png`.
+`20-drops-grid.png`, `21-chests.png` and `22-containers.png`.
 
 ### The marks (13 to 26)
 

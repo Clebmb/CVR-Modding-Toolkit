@@ -123,6 +123,15 @@ public static class Sheets
                 new TableGroup("Kind", new[] { "SpawnClass", "IsRandom", "IsBoss", "IsAerial" }),
                 new TableGroup("Resistance", new[] { "Stamina", "Tolerances", "Immunities" }),
             }),
+        new TableSheet(
+            "DT_CandleDropGroupParameter",
+            "Containers",
+            "One row per container group: the common drop, the rare drop and the weight between them. A candle or a crate names one of these groups, and each drop must be a row of the candle table.",
+            new[]
+            {
+                new TableGroup("Its drops", new[] { "CommonDrop", "RareDrop" }),
+                new TableGroup("Weight", new[] { "DropRatio" }),
+            }),
     };
 
     /// <summary>The sheet for one table key, or null when the table has no sheet.</summary>

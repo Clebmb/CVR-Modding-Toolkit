@@ -1539,7 +1539,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 39 | Drop grid | `DT_EnemyDrop`, `DT_CandleDrop`, `DT_CandleDropGroup` | real rows, 13/11/6 | no | **Built** (single values built in 23) |
 | 40 | Enemy to item link | not in any table read yet | read the enemy and rando Blueprints | no | Plan, unread |
 | 41 | Chest sheet | `.umap` `BP_ItemChest`: `EventFlag` into its logic row, `MimicChance`, sprite | real `DAC_000` chest | no | **Built** (`MimicChance` marked) |
-| 42 | Container rules | candle and crate drop groups | real tables | no | Plan |
+| 42 | Container rules | candle and crate drop groups | real tables | no | **Built** |
 | 43 | Flag browser | save `EventFlags` plus room logic rows | `Data0.sav` | no | Plan |
 | 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter` | real `DoubleJump` and `ThreeStones` rows | no | Plan |
 | 45 | Logic editor | `DT_LogicParameter` rows (`DAC_000_0_0_Left`, `DAC_000_Item`) | real row after a read | no | Plan, unread |
@@ -1618,6 +1618,16 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 
 **Test.** `ChestTests`: the real chest reads its flag and sprite and says the mimic chance is unread; `EventFlag` `DAC_000_Item_0` → `DAC_000_Item_9` is written to a copy, the copy reads back the new flag, the room still reads the old one, and every other property is compared by the room editor; a dry run keeps no file; `MimicChance` is refused with a sentence that names it; a fixture chest with no flag fails the rule with `DAC_000.umap` and the actor, and a fixture with no chest read is unproven. Shot: `docs/shots/21-chests.png`.
 
+## Phase 42 — Container rules [BUILT]
+
+**What a person does.** Opens **Game data → Tables → Containers** and changes a group: its common drop, its rare drop or the weight between them. The sheet is the table engine with a new sheet, so it has the same cards, Set and **Check only** as rooms and items. The **Drops** grid still holds the candle table itself.
+
+**What the table holds.** Six groups: `Heart` (200), `StrUp`, `IntUp`, `ConUp`, `MndUp` (14 each) and `OneUp`. Each names a `CommonDrop` and a `RareDrop`; `OneUp` names `OneUp` twice and holds no weight. The candle table holds 11 rows, and every name a group uses is one of them today.
+
+**The gate learns one rule.** `CONTAINER_DROP_MISSING`: a group's `CommonDrop` or `RareDrop` that is not a row of `DT_CandleDropParameter` is an error, with the group file, the group row and the field in the message. On his install it finds nothing, so the unproven list stays at six: none of the six depended on the group or candle table, and nothing here could resolve one. A group table or candle table the loader could not read says so as unproven rather than passing.
+
+**Test.** `ContainerTests`: the sheet lists `CommonDrop` and `RareDrop`; the real `StrUp` weight 14 → 16 is written to a copy, the copy reads back 16 with six rows and the same other values, and the game's own table still reads 14; `often` is refused with its own name and "nothing was written"; the real groups raise no `CONTAINER_DROP_MISSING`; a fixture whose `RareDrop` is `NoSuchHeart` fails with the file, the row and the field. Shot: `docs/shots/22-containers.png`.
+
 ## Phase 55 — Save reader [BUILT]
 
 **What a person does.** Opens **Game data**, picks **Saves**, and reads either save without Unreal: the class and engine, the flags as one searchable list with a count, the item lists with their counts, and the counts and names such as `FirstTimeFlag` and `DeathCount`. The panel says **Read only** in two places, and there is no button that writes.
@@ -1645,7 +1655,7 @@ A zero byte sits between the save class and the first property in both files; it
 
 **What a person does.** Runs `cvr gate --game <folder>`, opens **Game data → Gate**, or asks an MCP client. The gate reads the game's own tables, the save, the open layout and any texture folder, runs every rule, and says for each finding the file, the row and the field.
 
-**The rules.** `MUSIC_MISSING` (a room's `MusicId` has no `DT_MusicParameter` row), `ENEMY_CLASS_UNKNOWN` (a `SpawnClass` package is not in `Content`), `ITEM_ROW_MISSING` (an enemy drop or a save item list names no `DT_ItemParameter` row), `ITEM_KIND_ROW_MISSING` (phase 38: a kind table row has no catalogue row), `CHEST_FLAG_NO_LOGIC` (a save `_Item` flag has no `DT_LogicParameter` row), `CHEST_FLAG_EMPTY` (phase 41: a chest with no flag; unproven while the gate opens no room package), `DOOR_NOWHERE` (the layout rules already catch this and the gate carries it), `ROOM_NAME_DUPLICATE`, `ROOM_SIZE_MISMATCH` (the sheet's width and height against the layout's, with the sheet default 1x1), `REQUIREMENT_DANGLING`, `STRING_KEY_MISSING`, `TEXTURE_NOT_POWER_OF_TWO`.
+**The rules.** `MUSIC_MISSING` (a room's `MusicId` has no `DT_MusicParameter` row), `ENEMY_CLASS_UNKNOWN` (a `SpawnClass` package is not in `Content`), `ITEM_ROW_MISSING` (an enemy drop or a save item list names no `DT_ItemParameter` row), `ITEM_KIND_ROW_MISSING` (phase 38: a kind table row has no catalogue row), `CONTAINER_DROP_MISSING` (phase 42: a container group names a drop the candle table does not hold), `CHEST_FLAG_NO_LOGIC` (a save `_Item` flag has no `DT_LogicParameter` row), `CHEST_FLAG_EMPTY` (phase 41: a chest with no flag; unproven while the gate opens no room package), `DOOR_NOWHERE` (the layout rules already catch this and the gate carries it), `ROOM_NAME_DUPLICATE`, `ROOM_SIZE_MISMATCH` (the sheet's width and height against the layout's, with the sheet default 1x1), `REQUIREMENT_DANGLING`, `STRING_KEY_MISSING`, `TEXTURE_NOT_POWER_OF_TWO`.
 
 **"I cannot tell" is a level of its own.** `FindingLevel.Unproven` is neither a pass nor a warning. It means the value behind the rule was not read, so the rule never counts it as clean. On the untouched install four rules say so:
 

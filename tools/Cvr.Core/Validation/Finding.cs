@@ -52,6 +52,9 @@ public static class FindingCodes
 
     /// <summary>A chest actor with no event flag (phase 41).</summary>
     public const string ChestFlagEmpty = "CHEST_FLAG_EMPTY";
+
+    /// <summary>A container group names a drop that is not in the candle table (phase 42).</summary>
+    public const string ContainerDropMissing = "CONTAINER_DROP_MISSING";
 }
 
 /// <summary>One thing the validator found.</summary>

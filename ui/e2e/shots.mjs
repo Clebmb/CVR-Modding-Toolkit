@@ -250,6 +250,13 @@ try {
   await page.locator('[data-chests-panel] [data-chest="BP_ItemChest_C_1"]').waitFor();
   await shot("21-chests.png");
 
+  // Phase 42: the container groups. A group, its two drops and the weight between.
+  await page.locator('[data-game-view="tables"]').click();
+  await page.locator('[data-sheet="Containers"]').click();
+  await page.locator('[data-table-row="StrUp"]').click();
+  await page.locator('[data-table-field="CommonDrop"]').waitFor();
+  await shot("22-containers.png");
+
   /* ---------- a temp game copy: Mods with Undo ---------- */
 
   const stateB = join(root, "state-b");
