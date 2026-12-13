@@ -3372,6 +3372,7 @@ internal static class Program
             "remove" => EditCommand(args[1..], "remove"),
             "save" => EditCommand(args[1..], "save"),
             "pair" => EditCommand(args[1..], "pair"),
+            "set" => SetCommand(args[1..]),
             "new" => NewCommand(args[1..]),
             _ => UnknownLayout(args[0]),
         };
@@ -3821,6 +3822,171 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine($"{shipped} of {registry.Areas.Count} area codes are in the shipped game; {reserved} are reserved for areas it does not have yet.");
         return 0;
+    }
+
+    /// <summary>
+    /// Moves one room in a run layout file and writes a copy: the file the game reads,
+    /// edited in place, with every other byte proved equal and the copy read back.
+    /// </summary>
+    private static int SetCommand(string[] args)
+    {
+        string? room = null;
+        string? output = null;
+        int? x = null;
+        int? z = null;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--x":
+                    if (!TryValue(args, ref index, "--x", out string? xText)
+                        || !int.TryParse(xText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int xValue)) return Usage(2);
+                    x = xValue;
+                    break;
+                case "--z":
+                    if (!TryValue(args, ref index, "--z", out string? zText)
+                        || !int.TryParse(zText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int zValue)) return Usage(2);
+                    z = zValue;
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                default:
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: layout set takes one layout file, for example MAP_000.cvr.");
+            return Usage(2);
+        }
+
+        if (string.IsNullOrWhiteSpace(room) || x is null || z is null || string.IsNullOrWhiteSpace(output))
+        {
+            Console.Error.WriteLine($"{ToolName}: layout set needs --room, --x, --z and --out.");
+            return Usage(2);
+        }
+
+        string input = operands[0];
+
+        if (string.Equals(Path.GetFullPath(input), Path.GetFullPath(output), StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine($"{ToolName}: layout set writes a copy, so --out must be another path than {input}.");
+            return 1;
+        }
+
+        try
+        {
+            byte[] before = File.ReadAllBytes(input);
+            Layout layout = CvrLayoutReader.Read(before, input);
+            Room? original = layout.Rooms.FirstOrDefault(candidate => string.Equals(candidate.Name, room, StringComparison.Ordinal));
+            Layout moved = CvrLayoutWriter.Move(layout, room, x.Value, z.Value);
+            byte[] after = CvrLayoutWriter.Write(moved);
+
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
+            File.WriteAllBytes(output, after);
+
+            Layout back = CvrLayoutReader.Read(File.ReadAllBytes(output), output);
+            Room? placed = back.Rooms.FirstOrDefault(candidate => string.Equals(candidate.Name, room, StringComparison.Ordinal));
+
+            bool sameLength = before.Length == after.Length;
+            int changed = 0;
+            int firstChanged = -1;
+
+            for (int index = 0; index < Math.Min(before.Length, after.Length); index++)
+            {
+                if (before[index] != after[index])
+                {
+                    changed++;
+                    if (firstChanged < 0) firstChanged = index;
+                }
+            }
+
+            bool othersSame = back.RoomCount == layout.RoomCount && back.Rooms
+                .Where(candidate => !string.Equals(candidate.Name, room, StringComparison.Ordinal))
+                .Select(candidate => (candidate.Name, candidate.X, candidate.Z, candidate.SaveRoom))
+                .SequenceEqual(layout.Rooms
+                    .Where(candidate => !string.Equals(candidate.Name, room, StringComparison.Ordinal))
+                    .Select(candidate => (candidate.Name, candidate.X, candidate.Z, candidate.SaveRoom)));
+
+            bool readsBack = placed is not null && placed.X == x.Value && placed.Z == z.Value;
+
+            string hashIn = Convert.ToHexString(SHA256.HashData(before)).ToLowerInvariant();
+            string hashOut = Convert.ToHexString(SHA256.HashData(after)).ToLowerInvariant();
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    file = Path.GetFullPath(input),
+                    out_ = Path.GetFullPath(output),
+                    room,
+                    from = original is null ? null : new { x = original.X, z = original.Z },
+                    to = new { x = x.Value, z = z.Value },
+                    rooms = back.RoomCount,
+                    bytesBefore = before.Length,
+                    bytesAfter = after.Length,
+                    sameLength,
+                    changed,
+                    firstChanged,
+                    othersSame,
+                    readsBack,
+                    sha256In = hashIn,
+                    sha256Out = hashOut,
+                }, JsonOptions));
+
+                return sameLength && othersSame && readsBack ? 0 : 1;
+            }
+
+            Console.WriteLine($"file       : {Path.GetFullPath(input)}");
+            Console.WriteLine($"room       : {room} ({original?.X}, {original?.Z}) -> ({x}, {z})");
+            Console.WriteLine($"rooms      : {back.RoomCount}");
+            Console.WriteLine($"bytes      : {before.Length} -> {after.Length}{(sameLength ? " (same length)" : string.Empty)}");
+            Console.WriteLine($"changed    : {changed} bytes, first at {firstChanged}");
+            Console.WriteLine($"others same: {othersSame}");
+            Console.WriteLine($"reads back : {(readsBack ? $"{room} at ({placed!.X}, {placed.Z})" : "no")}");
+            Console.WriteLine($"out        : {Path.GetFullPath(output)}");
+            Console.WriteLine($"sha256 in  : {hashIn}");
+            Console.WriteLine($"sha256 out : {hashOut}");
+
+            return sameLength && othersSame && readsBack ? 0 : 1;
+        }
+        catch (LayoutFormatException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (LayoutWriteException error)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+        catch (FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such file: {input}");
+            return 1;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: no such folder: {input}");
+            return 1;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{ToolName}: cannot read {input}: access denied");
+            return 1;
+        }
     }
 
     private static int EditCommand(string[] args, string edit)
@@ -4889,6 +5055,7 @@ internal static class Program
               {{ToolName}} areas [--json]
               {{ToolName}} layout info <file.cvr> [--json]
               {{ToolName}} layout write <file.cvr> --out <file.cvr> [--json]
+              {{ToolName}} layout set <file.cvr> --room <name> --x <n> --z <n> --out <file.cvr> [--json]
               {{ToolName}} layout export <file.cvr> --out <project.json> [--json]
               {{ToolName}} layout import <project.json> --out <file.cvr> [--json] [--force]
               {{ToolName}} layout move <project.json> --room <name> --to <x>,<z> --out <project.json>

@@ -1,6 +1,6 @@
 # What is blocked, and what to do
 
-**Short version.** **34 of the 39 phases are built.** One is built in part, and two are built in part on the art. **Two limits stand**, and neither is a task you can finish: the compressed pixels cannot be read, and the game's music has its own encoder. **The art limit shrank** on 13 December 2026: the source project keeps 27 textures whose PNG cuts out whole, and the room art is still not among them. **One thing waits on you**: a game run, when you want the pak proved.
+**Short version.** **34 of the 39 phases are built.** One is built in part, and two are built in part on the art. **Two limits stand**, and neither is a task you can finish: the compressed pixels cannot be read, and the game's music has its own encoder. **The art limit shrank** on 13 December 2026: the source project keeps 27 textures whose PNG cuts out whole, and the room art is still not among them. **One thing waits on you**: a game run, when you want the pak proved. **One decision waits on you too**: custom content needs either Unreal Engine 5.4 installed here (there is no `Epic Games` folder today) or a mod folder added by the game's author. See `docs/ROADMAP-PART-3.md`.
 
 ---
 
@@ -72,7 +72,8 @@ Clebmb chose **B**, and it is built: a real pak in `CVR\Content\Paks` beside `CV
 | 33 | stopped by item 1: 0 of 112 rooms, because all 11 tile sheets keep no PNG |
 | 48 | waits on item 2 |
 | 66, 67 | built: rooms, tables and saves as resources with a third prompt; one write gate with an edit folder, a confirm and an audit log |
-| **599 tests** | pass, 0 fail: 499 core, 84 server, 16 MCP |
+| 68 | built (part three): the castle map file takes a room move and writes a copy that reads back; his two real maps write back byte for byte (2,040 and 2,128 bytes) |
+| **609 tests** | pass, 0 fail: 509 core, 84 server, 16 MCP |
 | **39 shots** | of the page, in `docs/shots/` |
 | **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |
 

@@ -70,6 +70,7 @@ cvr layout info "C:/Games/CVR/CVR/Maps/MAP_000.cvr"
 cvr layout write "C:/Games/CVR/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.cvr"
 cvr layout export "C:/Games/CVR/CVR/Maps/MAP_000.cvr" --out "C:/work/MAP_000.json"
 cvr layout import "C:/work/MAP_000.json" --out "C:/work/MAP_000.cvr"
+cvr layout set "C:/Games/CVR/CVR/Maps/MAP_000.cvr" --room DAC_000 --x 5 --z 5 --out "C:/work/MAP_000.cvr"
 cvr layout move "C:/work/MAP_000.json" --room STR_000 --to 0,40 --out "C:/work/MAP_000.json"
 cvr layout add "C:/work/MAP_000.json" --area DAC --at 40,40 --out "C:/work/MAP_000.json"
 cvr room actors --game "C:/Games/CVR/CVR" --room DAC_000
