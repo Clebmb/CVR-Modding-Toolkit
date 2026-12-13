@@ -316,6 +316,17 @@ try {
   await page.locator('[data-sound-written="DAC_000"]').waitFor({ timeout: 30_000 });
   await page.locator('[data-sound-written]').scrollIntoViewIfNeeded();
   await shot("28-sound.png");
+
+  // Phase 52: the string tables. One long text checked on a copy of the table.
+  await page.locator('[data-game-view="text"]').click();
+  await page.locator('[data-text-table]').selectOption("ST_ScenarioText");
+  await page.locator('[data-text-key="IntroText_0"]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-text-key="IntroText_0"]').click();
+  await page.locator('[data-text-value]').fill("You wake in a cold chapel, and the door above is shut.\nThe text runs past one line, so the panel wraps it instead of cutting it.");;
+  await page.locator('[data-text-set]').click();
+  await page.locator('[data-text-written="IntroText_0"]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-text-written]').scrollIntoViewIfNeeded();
+  await shot("29-text.png");
   await page.locator('[data-table-dry]').uncheck();
 
   /* ---------- a temp game copy: Mods with Undo ---------- */

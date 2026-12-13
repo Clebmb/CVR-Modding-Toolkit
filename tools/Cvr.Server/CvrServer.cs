@@ -173,6 +173,11 @@ public static class CvrServer
         app.MapPost("/api/sound/set", (HttpContext context, SoundSetRequest body, ServerSession s) =>
             Handle(context, () => s.SoundSet(body.Room ?? string.Empty, body.Track ?? string.Empty, body.DryRun, body.Output)));
 
+        app.MapGet("/api/strings", (HttpContext context, string? table, ServerSession s) => Handle(context, () => s.Strings(table)));
+
+        app.MapPost("/api/strings/set", (HttpContext context, StringSetRequest body, ServerSession s) =>
+            Handle(context, () => s.StringsSet(body.Table, body.Key ?? string.Empty, body.Value ?? string.Empty, body.DryRun, body.Output)));
+
         app.MapGet("/api/placements", (HttpContext context, string? room, ServerSession s) => Handle(context, () => s.Placements(room)));
 
         app.MapPost("/api/placement/add", (HttpContext context, PlacementAddRequest body, ServerSession s) =>
@@ -536,6 +541,8 @@ public static class CvrServer
     public sealed record StartAddRequest(string? Room, string? Actor, double X, double Y, double Z, bool DryRun = false, string? Output = null);
 
     public sealed record SoundSetRequest(string? Room, string? Track, bool DryRun = false, string? Output = null);
+
+    public sealed record StringSetRequest(string? Table, string? Key, string? Value, bool DryRun = false, string? Output = null);
 
     public sealed record PlacementAddRequest(string? Room, string? Actor, string? Spawn, int Weight, double X, double Y, double Z, bool DryRun = false, string? Output = null);
 

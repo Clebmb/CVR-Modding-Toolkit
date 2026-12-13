@@ -2801,3 +2801,57 @@ input[type="number"] {
 .sound__room.is-active {
   background: var(--line-soft);
 }
+
+.text__rows {
+  display: grid;
+  gap: 2px;
+  max-height: 300px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.text__row {
+  display: grid;
+  grid-template-columns: minmax(160px, 260px) 1fr;
+  gap: 12px;
+  padding: 6px 8px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.text__row:hover,
+.text__row.is-active {
+  background: var(--line-soft);
+}
+
+.text__row-key {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.text__row-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.text__edit {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  color: inherit;
+  background: var(--line-soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}

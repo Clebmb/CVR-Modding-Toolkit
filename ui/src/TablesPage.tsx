@@ -4,6 +4,7 @@ import { ChestsPanel } from "./ChestsPanel";
 import { LayersPanel } from "./LayersPanel";
 import { PlacementsPanel } from "./PlacementsPanel";
 import { SoundPanel } from "./SoundPanel";
+import { TextPanel } from "./TextPanel";
 import { StartsPanel } from "./StartsPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
@@ -22,7 +23,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -144,6 +145,10 @@ export function TablesPage({ onNotice }: Props) {
               <>
                 The drop tables as a grid. A row is an item or a pickup effect, a column is a value, and a set writes a copy and reads it back.
               </>
+            ) : view === "text" ? (
+              <>
+                The three string tables: every key with the text it holds, in file order. One key is set in a copy of the table and read back.
+              </>
             ) : view === "sound" ? (
               <>
                 Which track each room plays. The track is the room&apos;s MusicId, set with the same table engine, in a copy that is read back.
@@ -230,6 +235,15 @@ export function TablesPage({ onNotice }: Props) {
               Sound
             </button>
             <button
+              className={`game-view${view === "text" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "text"}
+              onClick={() => setView("text")}
+              data-game-view="text"
+            >
+              Text
+            </button>
+            <button
               className={`game-view${view === "placements" ? " is-active" : ""}`}
               role="tab"
               aria-selected={view === "placements"}
@@ -267,7 +281,7 @@ export function TablesPage({ onNotice }: Props) {
             </button>
           </div>
 
-          {(view === "tables" || view === "drops" || view === "chests" || view === "layers" || view === "starts" || view === "placements" || view === "sound") && (
+          {(view === "tables" || view === "drops" || view === "chests" || view === "layers" || view === "starts" || view === "placements" || view === "sound" || view === "text") && (
             <>
               <label className="switch" title="Run every check and write nothing">
                 <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} data-table-dry="true" />
@@ -296,6 +310,8 @@ export function TablesPage({ onNotice }: Props) {
       {view === "placements" && <PlacementsPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "sound" && <SoundPanel onNotice={onNotice} dryRun={dryRun} />}
+
+      {view === "text" && <TextPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "tables" && (
         <>

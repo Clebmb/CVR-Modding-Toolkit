@@ -349,6 +349,26 @@ public static class GameFactsLoader
 
         }
 
+        // The string tables are read now, so a key a table names can be told. Nothing
+        // this build reads names a string key yet, so the reason stays unproven, but
+        // the reason is now the references, not the reader.
+        var knownKeys = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (string name in Strings.StringTables.Names)
+        {
+            try
+            {
+                foreach (Strings.StringEntry entry in Strings.StringTables.Read(gameFolder, name).Entries)
+                {
+                    knownKeys.Add(entry.Key);
+                }
+            }
+            catch (Strings.StringTableException)
+            {
+                // A table that is not readable leaves its keys unknown.
+            }
+        }
+
         var assets = new List<AssetReference>();
 
         try
@@ -373,7 +393,7 @@ public static class GameFactsLoader
             textures,
             Array.Empty<RequirementReference>(),
             Array.Empty<StringKeyReference>(),
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            knownKeys,
             rooms ?? Array.Empty<RoomSize>(),
             assets,
             chests)

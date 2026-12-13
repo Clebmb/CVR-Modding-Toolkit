@@ -4,6 +4,8 @@ import type {
   ChestsResult,
   LayersResult,
   SoundResult,
+  StringsResult,
+  StringWriteResult,
   SoundWriteResult,
   PlacementsResult,
   PlacementWriteResult,
@@ -121,6 +123,9 @@ export const api = {
   sound: () => call<SoundResult>("/api/sound"),
   soundSet: (room: string, track: string, dryRun: boolean) =>
     call<SoundWriteResult>("/api/sound/set", { room, track, dryRun }),
+  strings: (table?: string) => call<StringsResult>(`/api/strings${table ? `?table=${encodeURIComponent(table)}` : ""}`),
+  stringsSet: (table: string, key: string, value: string, dryRun: boolean) =>
+    call<StringWriteResult>("/api/strings/set", { table, key, value, dryRun }),
   placements: (room?: string) => call<PlacementsResult>(`/api/placements${room ? `?room=${encodeURIComponent(room)}` : ""}`),
   placementAdd: (room: string, actor: string, spawn: string, weight: number, x: number, y: number, z: number, dryRun: boolean) =>
     call<PlacementWriteResult>("/api/placement/add", { room, actor, spawn, weight, x, y, z, dryRun }),

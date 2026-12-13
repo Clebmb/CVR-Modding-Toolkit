@@ -1549,8 +1549,8 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 49 | Art browser | Texture2D decode to a PNG cache | real `TEX_EnemySpawn`; needs oo2core 2.9.12 | no | Plan, blocked |
 | 50 | Sprite replace | same-size PNG into a texture | proof on a copy | optional | Plan, blocked |
 | 51 | Flipbooks | PaperZD assets | editor plugin only | yes | Plan, optional |
-| 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | Plan |
-| 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | Plan, unproven |
+| 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | **Built** |
+| 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | Plan, unproven; its own reader is the phase |
 | 54 | Where text shows | rich-text tables and UI references | preview panel | no | Plan |
 | 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | [BUILT] tag: name, complete type name (name, count, inner types), size, flag byte (0x01 index, 0x02 GUID, 0x10 true), optional index, optional GUID, value; save 3, packages 522/1012, engine 5.4.4, 76 custom versions; both files round-trip |
 | 56 | Save editor | items, flags, counts, upgrades | a real save copy | no | Plan |
@@ -1577,6 +1577,30 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 **Test.** `TableTests` reads the real row and writes `RoomWidth` 2 → 3 into a copy. The copy reads back 3, the 119 row names are unchanged, the game's own file still reads 2, and every other value compares equal. The page shot `docs/shots/11-game-data-rooms.png` shows the same write and its note.
 
 **Read only.** `RoomType` is an enum, and `DoorList` is an array: this build reads both and writes neither. A row that does not hold a value cannot have one added.
+
+## Phase 52 — String editor [BUILT]
+
+**What a person does.** Opens **Game data → Text**, picks one of the three string tables, types part of a key or its text, and picks a key. The text sits in one box to edit, and a longer text wraps in the box and in the list, so nothing is cut. **Set text** writes the value in a copy of the table and reads the copy back; **Check only** deletes the copy.
+
+**What the real files hold, measured 13 December 2026.** The asset library returns each string table as raw bytes, so this build reads and writes that payload itself:
+
+| Table | Bytes | Table id | Keys | First key |
+| --- | --- | --- | --- | --- |
+| ST_GameText | 223,905 | GameText | 1,307 | ItemName_QuickSlide |
+| ST_SystemText | 19,507 | SystemText | 103 | MenuText_Save |
+| ST_ScenarioText | 1,843 | ST_ScenarioText | 2 | IntroText_0 |
+
+The payload is a 13-byte header of zeros, the table id, the key count, then that many key and value pairs, then 4 bytes of zeros. Every byte is read, so nothing is skipped; the page says so. The keys come out in the order the file keeps them.
+
+**Read then write with no change gives the input bytes.** The writer rebuilds the payload and the library writes the package. For all three tables the rebuilt file has the same SHA-256 as the input, so the rebuild is exact and a value's length may change freely. That test comes before the panel, as asked.
+
+**A file that does not fit is refused with a sentence.** A file cut inside the payload gives `'short.uasset' is not a package this build can open: …`; a key count that runs past the end gives `ST_ScenarioText holds a length of 99 at byte … which runs past the file; its size does not match. Nothing was read.`; a payload header that is not the 13 zero bytes gives `starts with a header this build does not read (…); its version does not match.` A key the table does not hold gives `ST_SystemText has no key named 'NoSuchKey', so nothing was written. A key cannot be added by this build.`
+
+**The gate learns no new rule, and the unproven list does not move.** The gate reads the three tables now, so `STRING_KEY_MISSING` holds 1,412 real keys. It stays unproven for one reason only: no table this build reads names a string key. Rooms name a music track and chests name a save flag, and both are checked by their own rules. Nothing else in his game asks for a string key, so there is nothing to catch yet; when a table that names one is read, the same rule answers without a change.
+
+**Test.** `StringTableTests` (7): the three real tables read with 1,307, 103 and 2 keys, the ids above, the first keys above, and nothing skipped; a copy written with each table's own first value has the same SHA-256 as the file; `MenuText_Save` set to `Continue` reads back, the other 102 keys are unchanged, and his own file still reads `Save`; a long two-line text writes and reads back with its line break; a dry run keeps no file; a cut file, a count that runs past the end and a wrong header are refused with a sentence. `TextApiTests` (3): `/api/strings` gives 103 keys in file order, a long text checks in a copy and writes nothing, and a missing key is a typed 400. The gate fixture: a key a table names and the tables do not hold is an error, a held key gives none, and with no reader it stays unproven. Shot: `docs/shots/29-text.png`.
+
+**Not built.** A key cannot be added or removed, only its text changed. A text with a character above 127 is written as UTF-16, which no real value in these tables needs yet. Phase 53, the locres file, is its own turn.
 
 ## Phase 47 — Sound assignment [BUILT]
 

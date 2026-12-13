@@ -505,8 +505,11 @@ public static class GameValidator
     {
         if (facts.StringKeys.Count == 0)
         {
-            findings.Add(Unproven(FindingCodes.StringKeyMissing, string.Empty, string.Empty, string.Empty,
-                "no string table reader is built yet, so a missing string key cannot be told."));
+            string text = facts.KnownStringKeys.Count == 0
+                ? "no string table was read, so a missing string key cannot be told."
+                : $"the string tables hold {facts.KnownStringKeys.Count} key(s), but no table this build reads names one, so no key was checked.";
+
+            findings.Add(Unproven(FindingCodes.StringKeyMissing, string.Empty, string.Empty, string.Empty, text));
             return;
         }
 
@@ -522,7 +525,7 @@ public static class GameValidator
             if (facts.KnownStringKeys.Contains(key.Key)) continue;
 
             findings.Add(new Finding(FindingCodes.StringKeyMissing, FindingLevel.Error, string.Empty, null,
-                $"{key.File} asks for the string key {key.Key}, which the string table does not hold.")
+                $"{key.File} asks for the string key {key.Key}, which the string tables do not hold.")
             {
                 File = key.File,
                 Field = key.Key,

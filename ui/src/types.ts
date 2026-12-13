@@ -6,6 +6,36 @@ export type Finding = {
   message: string;
 };
 
+export type StringEntry = {
+  key: string;
+  value: string;
+};
+
+export type StringsResult = {
+  name: string;
+  path: string;
+  bytes: number;
+  tableId: string;
+  tables: string[];
+  entries: StringEntry[];
+  skipped: string[];
+  milliseconds: number;
+  note: string;
+};
+
+export type StringWriteResult = {
+  name: string;
+  key: string;
+  value: string;
+  output: string;
+  dryRun: boolean;
+  proved: boolean;
+  bytesBefore: number;
+  bytesAfter: number;
+  sha256: string;
+  summary: string;
+};
+
 export type Room = {
   name: string;
   area: string;
