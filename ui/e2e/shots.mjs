@@ -187,6 +187,7 @@ try {
   // a copy, and the enemy sheet on a real enemy.
   await page.locator('[data-tab="tables"]').click();
   await page.locator("[data-tables-page]").waitFor();
+  await page.locator('[data-game-view="tables"]').click();
   await page.locator('[data-table-row="DAC_000"]').click();
   await page.locator('[data-table-field="RoomWidth"]').waitFor();
   await page.locator('[data-table-field="RoomWidth"] input').fill("3");
@@ -198,6 +199,23 @@ try {
   await page.locator('[data-table-row="Skeleton"]').click();
   await page.locator('[data-table-field="MaxHealth"]').waitFor();
   await shot("12-game-data-enemies.png");
+
+  // The save reader: Data0 as read, with the read-only note, the flag list and its
+  // count, then the item lists further down the same panel.
+  await page.locator('[data-game-view="saves"]').click();
+  await page.locator('[data-save="Data0.sav"]').waitFor();
+  await page.locator('[data-save-section="flags"]').waitFor();
+  await shot("13-game-data-saves.png");
+
+  await page.locator('[data-save-section="items"]').scrollIntoViewIfNeeded();
+  await shot("14-game-data-save-items.png");
+
+  await page.locator('[data-save-section="counts"]').scrollIntoViewIfNeeded();
+  await shot("16-game-data-save-counts.png");
+
+  await page.locator('[data-save="System.sav"]').click();
+  await page.locator('[data-save-flag="HiddenWalls"]').waitFor();
+  await shot("15-game-data-save-system.png");
 
   /* ---------- a temp game copy: Mods with Undo ---------- */
 

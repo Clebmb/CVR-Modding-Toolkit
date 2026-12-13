@@ -624,3 +624,62 @@ export type TableWriteResult = {
   summary: string;
   report: GameTableReport;
 };
+
+/// <summary>One value inside a save's array, set or map.</summary>
+export type SaveEntry = {
+  key: string;
+  value: string;
+};
+
+/// <summary>One property of a save, with the value this build read from it.</summary>
+export type SaveProperty = {
+  name: string;
+  type: string;
+  size: number;
+  detail: string;
+  value: string;
+  understood: boolean;
+  entries: SaveEntry[];
+  offset: number;
+};
+
+/// <summary>A save card in the rail: header facts and counts.</summary>
+export type SaveSummary = {
+  name: string;
+  path: string;
+  bytes: number;
+  saveClass: string | null;
+  engine: string | null;
+  properties: number;
+  notRead: number;
+  roundTrips: boolean;
+  message: string | null;
+};
+
+/// <summary>The saves folder and every .sav file in it.</summary>
+export type SavesResult = {
+  game: string;
+  folder: string;
+  count: number;
+  files: SaveSummary[];
+  note: string;
+  summary: string;
+};
+
+/// <summary>One save, every property it holds, and the read-only sentence.</summary>
+export type SaveFileReport = {
+  name: string;
+  path: string;
+  bytes: number;
+  saveClass: string;
+  engine: string;
+  branch: string;
+  packages: string;
+  saveVersion: number;
+  customVersions: number;
+  terminator: string;
+  properties: SaveProperty[];
+  notRead: { name: string; type: string; size: number }[];
+  roundTrips: boolean;
+  readOnly: string;
+};

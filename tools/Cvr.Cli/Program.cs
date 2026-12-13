@@ -8,6 +8,7 @@ using Cvr.Core.Content;
 using Cvr.Core.Drops;
 using Cvr.Core.Editor;
 using Cvr.Core.Seeding;
+using Cvr.Core.Saves;
 using Cvr.Core.Tables;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
@@ -54,6 +55,7 @@ internal static class Program
             "content" => ContentCommand(args[1..]),
             "drop" => DropCommand(args[1..]),
             "table" => TableCommand(args[1..]),
+            "save" => SaveCommand(args[1..]),
             "editor" => EditorCommand(args[1..]),
             _ => Unknown(args[0]),
         };
@@ -588,6 +590,115 @@ internal static class Program
             return 0;
         }
         catch (Exception error) when (error is RoomEditException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// A save file, read without Unreal: its header, its properties, and whether
+    /// reading then writing gives the file's own bytes. Nothing is written.
+    /// </summary>
+    private static int SaveCommand(string[] args)
+    {
+        if (args.Length == 0 || args[0] != "info")
+        {
+            Console.Error.WriteLine($"{ToolName}: save needs a word: info.");
+            return Usage(2);
+        }
+
+        string? file = null;
+        bool json = false;
+        bool trace = false;
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--file":
+                    if (!TryValue(args, ref index, "--file", out file)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                case "--trace":
+                    trace = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown save info option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(file))
+        {
+            Console.Error.WriteLine($"{ToolName}: save info needs --file <Data0.sav>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            SaveFile save = Gvas.Read(file!, trace ? message => Console.Error.WriteLine(message) : null);
+            byte[] again = Gvas.Write(save);
+            bool same = again.AsSpan().SequenceEqual(File.ReadAllBytes(file!));
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    save.Path,
+                    save.Bytes,
+                    Header = new
+                    {
+                        save.Header.SaveVersion,
+                        save.Header.PackageUe4,
+                        save.Header.PackageUe5,
+                        save.Header.Engine,
+                        save.Header.EngineBuild,
+                        save.Header.Branch,
+                        save.Header.CustomVersionFormat,
+                        CustomVersions = save.Header.CustomVersions.Count,
+                        save.Header.ClassName,
+                    },
+                    save.Terminator,
+                    Properties = save.Properties.Select(property => new
+                    {
+                        property.Name,
+                        property.Type,
+                        property.Size,
+                        property.Detail,
+                        property.Value,
+                        property.Understood,
+                        property.Entries,
+                        property.Offset,
+                    }),
+                    NotRead = save.NotRead.Select(property => new { property.Name, property.Type, property.Size }).ToArray(),
+                    RoundTrips = same,
+                }, JsonOptions));
+
+                return 0;
+            }
+
+            Console.WriteLine($"file       : {Path.GetFullPath(save.Path)}");
+            Console.WriteLine($"bytes      : {save.Bytes}");
+            Console.WriteLine($"save class : {save.Header.ClassName}");
+            Console.WriteLine($"engine     : {save.Header.Engine} ({save.Header.Branch})");
+            Console.WriteLine($"versions   : save {save.Header.SaveVersion}, packages {save.Header.PackageUe4}/{save.Header.PackageUe5}, custom format {save.Header.CustomVersionFormat}, {save.Header.CustomVersions.Count} custom version(s)");
+            Console.WriteLine($"properties : {save.Properties.Count}, {save.NotRead.Count} not read");
+            Console.WriteLine();
+
+            foreach (SaveProperty property in save.Properties)
+            {
+                string mark = property.Understood ? "     " : "skip ";
+                Console.WriteLine($"{mark}{property.Name,-24} {property.Type,-20} {property.Size,8}  {property.Value}");
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"round trip : reading then writing gives the file's own bytes: {same}");
+            return 0;
+        }
+        catch (SaveFormatException error)
         {
             Console.Error.WriteLine($"{ToolName}: {error.Message}");
             return 1;
@@ -3936,6 +4047,7 @@ internal static class Program
               {{ToolName}} table list --game <folder> [--json]
               {{ToolName}} table show --game <folder> --table <key> [--row <name>] [--json]
               {{ToolName}} table set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset> [--dry-run]
+              {{ToolName}} save info --file <Data0.sav> [--json]
               {{ToolName}} seed <text> --game <folder> [--json]
               {{ToolName}} seed save <text> --game <folder> --save <Data0.sav> [--json]
               {{ToolName}} install <file.cvr> --game <folder> [--as <name>] [--maps <folder>] [--dry-run] [--json]
@@ -3980,6 +4092,7 @@ internal static class Program
               table list     every DataTable in the game folder, and which have a sheet
               table show     one table, or one row of it, with plain names and the sheet groups
               table set      set one value of one table row, read it back, and compare every other value
+              save info      read a save file: header, properties, and a byte round trip
               seed           the layout a seed picks from Maps, and the index of the one draw
               seed save      compare what a save names with what the seed picks
               install        put a layout in the game's Maps folder, keeping what was there

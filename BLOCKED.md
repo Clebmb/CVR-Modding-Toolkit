@@ -123,20 +123,22 @@ the file was read back.
   toolkit's own edits folder, with a `.bak` first.
 ## Part two, 13 December 2026
 
-**2 of 39 new phases are built**: 29 (room sheet) and 34 (enemy sheet), both on the
-shared table engine. The other 37 are planned in `docs/ROADMAP.md` and are not
-claimed here.
+**3 of 39 new phases are built**: 29 (room sheet), 34 (enemy sheet) and 55 (save
+reader). The other 36 are planned in `docs/ROADMAP.md` and are not claimed here.
 
 | Phase | What it is | State | The number that proves it |
 | --- | --- | --- | --- |
 | 29 | Room sheet | built, 3 things marked | 119 rows; `DAC_000` holds 5 values; `RoomWidth` 2 → 3 in a copy, every other value unchanged |
 | 34 | Enemy sheet | built, 1 thing marked | 73 rows, 1,027 writable values; `Skeleton` holds 18, `MaxHealth` 500 |
+| 55 | Save reader | built, 3 things marked | `Data0.sav` 101,292 bytes and `System.sav` 1,787 bytes read with no Unreal, both give their own bytes back; 28 and 1 properties; 745 item entries and 6 flags in `Data0` |
 
-**355 tests pass, 0 fail** (285 core, 59 HTTP, 11 MCP). **18 things are marked**
-rather than claimed. The page has a **Game data** tab, and two new shots show it:
-`docs/shots/11-game-data-rooms.png` and `12-game-data-enemies.png`.
+**362 tests pass, 0 fail** (292 core, 59 HTTP, 11 MCP). **21 things are marked**
+rather than claimed. The page has a **Game data** tab, and these shots show it:
+`docs/shots/11-game-data-rooms.png`, `12-game-data-enemies.png`,
+`13-game-data-saves.png`, `14-game-data-save-items.png` and
+`15-game-data-save-system.png`.
 
-### The six new marks (13 to 18)
+### The nine new marks (13 to 21)
 
 13. **A value a row does not hold cannot be added.** A room row holds only the
     values it sets: `DAC_000` has no `RoomType`, and `Transition` has no
@@ -150,8 +152,17 @@ rather than claimed. The page has a **Game data** tab, and two new shots show it
     That needs a development build and your mouse.
 17. **A row cannot be added or deleted.** Only a value of a row that is already
     there can change.
-18. **The other 37 phases are planned, not built.** Layers, starts, collision,
-    art, items, chests, flags, audio, text, saves, packing, validation and the MCP
-    tools are named in the roadmap with a test each.
+18. **The other 36 phases are planned, not built.** Layers, starts, collision,
+    art, items, chests, flags, audio, text, save writing, packing, validation and
+    the MCP tools are named in the roadmap with a test each.
+19. **Nothing writes a save.** Phase 55 reads and says so in the panel; the reader
+    can write the bytes back, the page has no button for it, and no save file is
+    opened for writing, so there is no `.bak` to make. That waits on phase 56.
+20. **`RandomRooms` and `PlayTime` are not read.** `RandomRooms` is a map of
+    `SDynamicRoomParameter` and `PlayTime` is a `Timespan`; both are kept byte for
+    byte, listed as not read, and the round trip covers them. No value is guessed.
+21. **These two saves hold no `HiddenWalls` property.** The name appears as one of
+    the four `GuideUnlocks` entries in `System.sav`; the flags list shows it there,
+    and the panel says the property itself is absent.
 
 `C:\Games\CVR` was not written to. Every write went to a temp folder.

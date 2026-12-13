@@ -30,6 +30,8 @@ import type {
   SeedSaveResult,
   RoomArtResult,
   RoomCheckResult,
+  SaveFileReport,
+  SavesResult,
   WriteResult,
 } from "./types";
 
@@ -104,6 +106,8 @@ export const api = {
   table: (key: string) => call<GameTableReport>(`/api/table?key=${encodeURIComponent(key)}`),
   tableSet: (key: string, row: string, field: string, value: string, dryRun: boolean) =>
     call<TableWriteResult>("/api/table/set", { key, row, field, value, dryRun }),
+  saves: () => call<SavesResult>("/api/saves"),
+  saveFile: (name: string) => call<SaveFileReport>(`/api/save-file?name=${encodeURIComponent(name)}`),
   roomProperty: (room: string, actor: string, owner: string, name: string, part: string, value: string) =>
     call<RoomEditResult>("/api/room/property", { room, actor, owner, name, part, value }),
   install: (name: string, force: boolean) => call<InstallResult>("/api/install", { name, force }),

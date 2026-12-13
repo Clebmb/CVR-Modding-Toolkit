@@ -1552,7 +1552,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | Plan |
 | 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | Plan, unproven |
 | 54 | Where text shows | rich-text tables and UI references | preview panel | no | Plan |
-| 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | Plan |
+| 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | [BUILT] tag: name, complete type name (name, count, inner types), size, flag byte (0x01 index, 0x02 GUID, 0x10 true), optional index, optional GUID, value; save 3, packages 522/1012, engine 5.4.4, 76 custom versions; both files round-trip |
 | 56 | Save editor | items, flags, counts, upgrades | a real save copy | no | Plan |
 | 57 | Seed test run | seed, scratch install, matching save | real maps plus a copy | no | Plan |
 | 58 | Seed diff | two seeds side by side | fixtures and real | no | Plan |
@@ -1588,6 +1588,29 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 
 **Not built yet.** A new row cannot be added, a value cannot be deleted, and a table copy cannot be installed in the game. The panel says all three.
 
+## Phase 55 — Save reader [BUILT]
+
+**What a person does.** Opens **Game data**, picks **Saves**, and reads either save without Unreal: the class and engine, the flags as one searchable list with a count, the item lists with their counts, and the counts and names such as `FirstTimeFlag` and `DeathCount`. The panel says **Read only** in two places, and there is no button that writes.
+
+**Files.** `Saved/SaveGames/Data0.sav` (101,292 bytes, `BP_GameSave_C`, 28 properties) and `System.sav` (1,787 bytes, `BP_SystemSave_C`, 1 property). No file is opened for writing, so there is no `.bak` to make.
+
+**Versions read.** Save version 3, package versions 522 (UE4) and 1012 (UE5, where the complete type name arrived), engine 5.4.4 on branch `++UE5+Release-5.4`, custom version format 3 with 76 entries, save classes `/Game/System/Save/BP_GameSave.BP_GameSave_C` and `/Game/System/Save/BP_SystemSave.BP_SystemSave_C`. A file with another save version, another custom version format or a package below 1012 is refused with a sentence that names the number and the offset.
+
+**The tag layout found.** Each property is:
+
+| Field | How it is written |
+| --- | --- |
+| Name | FString; `None` ends the list |
+| Type | complete type name: FString, int32 count, then that many nested type names, such as `SetProperty(NameProperty)` or `ArrayProperty(StructProperty(SInventoryParameter(/Game/System/Struct/Global/SInventoryParameter)))` |
+| Size | int32, the bytes of the value only; a boolean writes 0 |
+| Flags | uint8: `0x01` an array index follows, `0x02` a 16-byte property GUID follows, `0x10` a boolean is true |
+| Index, GUID | int32 and 16 bytes, each only when its flag is set |
+| Value | `Size` bytes: an array is a count then values, a set is a removed count, a count then values, a map is a removed count, a count then key and value pairs, and one element of a struct array is a tag list of its own that ends with `None` |
+
+A zero byte sits between the save class and the first property in both files; it is kept and written back, not skipped. Reading then writing both files gives their own bytes.
+
+**Not built yet.** Nothing writes a save (phase 56). `RandomRooms` (a map of `SDynamicRoomParameter`) and `PlayTime` (a `Timespan`) are kept byte for byte and listed as not read; no value is guessed. These two files hold no `HiddenWalls` property of their own: the name appears as one of the four `GuideUnlocks` entries in `System.sav`, and the panel says so.
+
 ## What the plan does not know
 
 - Whether `DT_RoomParameter` is read at runtime, or only by the map pipeline. Read `CVR_Instance` and `BP_RoomManager`, then test one row in a development build.
@@ -1595,7 +1618,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 - What `DropRatio` weighs against: read `BP_RandoManager`.
 - Whether patrol data exists at all: read the enemy Blueprints.
 - The collision shape of a room: read room exports.
-- The GVAS tag layout: write the reader and compare `System.sav`.
+- Whether a save that is written by the toolkit, without the engine, is accepted by the game: needs phase 56 and a copy of a save.
 - Whether the game reads StringTables or `.locres`: read `DefaultGame.ini` and the UI assets.
 - The sound package layout: read `DOS_DarkChapel.uasset` with UAssetAPI, try extraction on a copy.
 - Texture compression: blocked without `oo2core_win64.dll` 2.9.12.

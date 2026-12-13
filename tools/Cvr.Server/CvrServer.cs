@@ -161,6 +161,11 @@ public static class CvrServer
         app.MapPost("/api/table/set", (HttpContext context, TableSetRequest body, ServerSession s) =>
             Handle(context, () => s.TableSet(body.Key, body.Row, body.Field, body.Value, body.DryRun, body.Output)));
 
+        app.MapGet("/api/saves", (HttpContext context, ServerSession s) => Handle(context, () => s.Saves()));
+
+        app.MapGet("/api/save-file", (HttpContext context, ServerSession s) =>
+            Handle(context, () => s.SaveFileReport(context.Request.Query["name"])));
+
         app.MapPost("/api/drop", (HttpContext context, DropRequest body, ServerSession s) =>
             Handle(context, () => s.DropSet(body.Table ?? string.Empty, body.Row ?? string.Empty, body.Field ?? string.Empty, body.Value ?? string.Empty, body.Output)));
 

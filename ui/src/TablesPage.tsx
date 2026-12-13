@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import { SavesPanel } from "./SavesPanel";
 import type { GameTableField, GameTableReport, GameTableRow, TableWriteResult, TablesResult } from "./types";
 
 type Notice = { kind: "ok" | "error"; text: string };
@@ -14,6 +15,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
+  const [view, setView] = useState<"saves" | "tables">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -127,22 +129,59 @@ export function TablesPage({ onNotice }: Props) {
         <div>
           <h2>Game data</h2>
           <p className="content-page__blurb">
-            Every table under <span className="mono">Content/DataTable</span>, with a sheet for rooms and one for enemies. Pick a row,
-            change a value, and the toolkit writes a copy and reads it back.
+            {view === "saves" ? (
+              <>
+                Your own save files, read without Unreal: flags, item lists, counts and names. This view is read only and writes nothing.
+              </>
+            ) : (
+              <>
+                Every table under <span className="mono">Content/DataTable</span>, with a sheet for rooms and one for enemies. Pick a row,
+                change a value, and the toolkit writes a copy and reads it back.
+              </>
+            )}
           </p>
         </div>
 
         <div className="shelf-row__actions">
-          <label className="switch" title="Run every check and write nothing">
-            <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} data-table-dry="true" />
-            <span>Check only</span>
-          </label>
-          <button className="btn btn--ghost btn--sm" onClick={() => void loadCatalog()} disabled={busy}>
-            Read again
-          </button>
+          <div className="game-views" role="tablist" aria-label="Game data views">
+            <button
+              className={`game-view${view === "saves" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "saves"}
+              onClick={() => setView("saves")}
+              data-game-view="saves"
+            >
+              Saves
+            </button>
+            <button
+              className={`game-view${view === "tables" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "tables"}
+              onClick={() => setView("tables")}
+              data-game-view="tables"
+            >
+              Tables
+            </button>
+          </div>
+
+          {view === "tables" && (
+            <>
+              <label className="switch" title="Run every check and write nothing">
+                <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} data-table-dry="true" />
+                <span>Check only</span>
+              </label>
+              <button className="btn btn--ghost btn--sm" onClick={() => void loadCatalog()} disabled={busy}>
+                Read again
+              </button>
+            </>
+          )}
         </div>
       </header>
 
+      {view === "saves" && <SavesPanel />}
+
+      {view === "tables" && (
+        <>
       {error && (
         <div className="note note--error" data-tables-error="true">
           {error}
@@ -336,6 +375,8 @@ export function TablesPage({ onNotice }: Props) {
             {report && !row && <div className="note">Pick a row in the middle column.</div>}
           </div>
         </div>
+      )}
+        </>
       )}
     </section>
   );
