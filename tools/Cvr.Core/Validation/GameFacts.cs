@@ -1,0 +1,284 @@
+using Cvr.Core.Drops;
+using Cvr.Core.Saves;
+using Cvr.Core.Tables;
+
+namespace Cvr.Core.Validation;
+
+/// <summary>One row of one of the game's tables, as the rule reads it.</summary>
+public sealed record GameRow(string Table, string Name, IReadOnlyDictionary<string, string> Fields)
+{
+    /// <summary>One value, or empty when the row does not set it.</summary>
+    public string this[string field] => Fields.TryGetValue(field, out string? value) ? value : string.Empty;
+}
+
+/// <summary>One item a drop table names, and where it was named.</summary>
+public sealed record DropReference(string Table, string Row, string Item);
+
+/// <summary>One item a save holds, and the list it is in.</summary>
+public sealed record SaveItemReference(string File, string List, string Item);
+
+/// <summary>One flag a save says is set.</summary>
+public sealed record ChestFlagReference(string File, string Flag);
+
+/// <summary>A PNG that a mod or a texture pack adds, with the size its header states.</summary>
+public sealed record TextureFact(string File, int Width, int Height);
+
+/// <summary>One place a requirement name is used, and the row that uses it.</summary>
+public sealed record RequirementReference(string File, string Row, string Field, string Requirement);
+
+/// <summary>One string key a table or an asset asks for.</summary>
+public sealed record StringKeyReference(string File, string Key);
+
+/// <summary>A room as a layout has it: the name, and the size the room sheet should agree with.</summary>
+public sealed record RoomSize(string Name, int Width, int Height);
+
+/// <summary>The package path of one asset value of one row.</summary>
+public sealed record AssetReference(string Table, string Row, string Field, string Path);
+
+/// <summary>
+/// What the phase 63 rules read. A rule sees only this, so a test can hand it a
+/// small set of rows and ask one rule a question without a game folder. Anything a
+/// loader did not read stays empty, and the rule that needs it says it cannot tell
+/// instead of passing.
+/// </summary>
+public sealed class GameFacts
+{
+    public GameFacts(
+        string source,
+        IReadOnlyList<GameRow> rows,
+        IReadOnlySet<string> packages,
+        IReadOnlyList<DropReference> drops,
+        IReadOnlyList<SaveItemReference> saveItems,
+        IReadOnlyList<ChestFlagReference> chestFlags,
+        IReadOnlyList<TextureFact> textures,
+        IReadOnlyList<RequirementReference> requirements,
+        IReadOnlyList<StringKeyReference> stringKeys,
+        IReadOnlySet<string> knownStringKeys,
+        IReadOnlyList<RoomSize> rooms,
+        IReadOnlyList<AssetReference> assets)
+    {
+        Source = source;
+        Rows = rows;
+        Packages = packages;
+        Drops = drops;
+        SaveItems = saveItems;
+        ChestFlags = chestFlags;
+        Textures = textures;
+        Requirements = requirements;
+        StringKeys = stringKeys;
+        KnownStringKeys = knownStringKeys;
+        Rooms = rooms;
+        Assets = assets;
+    }
+
+    /// <summary>The game folder, or the name of a fixture.</summary>
+    public string Source { get; }
+
+    /// <summary>Every row of every table the rules read.</summary>
+    public IReadOnlyList<GameRow> Rows { get; }
+
+    /// <summary>Every package name under the game's Content folder, without its extension.</summary>
+    public IReadOnlySet<string> Packages { get; }
+
+    /// <summary>The items the drop tables name.</summary>
+    public IReadOnlyList<DropReference> Drops { get; }
+
+    /// <summary>The items the save holds.</summary>
+    public IReadOnlyList<SaveItemReference> SaveItems { get; }
+
+    /// <summary>The flags the save says are set.</summary>
+    public IReadOnlyList<ChestFlagReference> ChestFlags { get; }
+
+    /// <summary>The PNGs a mod or a texture pack adds.</summary>
+    public IReadOnlyList<TextureFact> Textures { get; }
+
+    /// <summary>Places a requirement name is used.</summary>
+    public IReadOnlyList<RequirementReference> Requirements { get; }
+
+    /// <summary>String keys an asset asks for.</summary>
+    public IReadOnlyList<StringKeyReference> StringKeys { get; }
+
+    /// <summary>The string keys this build can find, empty while no reader exists.</summary>
+    public IReadOnlySet<string> KnownStringKeys { get; }
+
+    /// <summary>Rooms of the layout under the gate, when one was named.</summary>
+    public IReadOnlyList<RoomSize> Rooms { get; }
+
+    /// <summary>The package path of an asset value, such as an enemy class.</summary>
+    public IReadOnlyList<AssetReference> Assets { get; }
+
+    /// <summary>A facts set with nothing read, for a test that asks one rule a question.</summary>
+    public static GameFacts Empty(string source) => new(
+        source,
+        Array.Empty<GameRow>(),
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        Array.Empty<DropReference>(),
+        Array.Empty<SaveItemReference>(),
+        Array.Empty<ChestFlagReference>(),
+        Array.Empty<TextureFact>(),
+        Array.Empty<RequirementReference>(),
+        Array.Empty<StringKeyReference>(),
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        Array.Empty<RoomSize>(),
+        Array.Empty<AssetReference>());
+
+    /// <summary>Every row of one table, in the order the table holds them.</summary>
+    public IEnumerable<GameRow> Table(string table) =>
+        Rows.Where(row => string.Equals(row.Table, table, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>
+/// Reads the facts from a game folder, a save and a folder of PNGs. Every read is
+/// one this build already has; a shape it cannot read is left empty, so the rule
+/// that needs it says it cannot tell.
+/// </summary>
+public static class GameFactsLoader
+{
+    /// <summary>The tables the rules read.</summary>
+    public static readonly IReadOnlyList<string> Tables = new[]
+    {
+        "DT_RoomParameter",
+        "DT_EnemyParameter",
+        "DT_MusicParameter",
+        "DT_LogicParameter",
+        "DT_ItemParameter",
+        "DT_RequirementParameter",
+    };
+
+    /// <summary>Read the facts for one game folder, and optionally one layout's rooms, one save and one PNG folder.</summary>
+    public static GameFacts Load(
+        string gameFolder,
+        IReadOnlyList<RoomSize>? rooms = null,
+        string? saveFile = null,
+        string? textureFolder = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(gameFolder);
+
+        var rows = new List<GameRow>();
+
+        foreach (string table in Tables)
+        {
+            try
+            {
+                GameTableReport report = GameTables.Read(gameFolder, table);
+
+                foreach (GameTableRow row in report.Rows)
+                {
+                    rows.Add(new GameRow(
+                        table,
+                        row.Name,
+                        row.Fields.ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase)));
+                }
+            }
+            catch (TableException)
+            {
+                // A table that is not there is a fact the rule can see: the table is
+                // empty, and every name it should hold is unproven, not clean.
+            }
+        }
+
+        var packages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string content = System.IO.Path.Combine(gameFolder, "Content");
+
+        if (Directory.Exists(content))
+        {
+            foreach (string file in Directory.EnumerateFiles(content, "*.uasset", SearchOption.AllDirectories))
+            {
+                packages.Add(System.IO.Path.GetFileNameWithoutExtension(file));
+            }
+        }
+
+        var drops = new List<DropReference>();
+
+        // Only the enemy drop table names items. A candle drop names a pickup
+        // effect, and the game has no item row for those, so it is not checked
+        // against the item table.
+        try
+        {
+            DropTableReport enemy = DropTables.Read(gameFolder, "enemy");
+
+            foreach (DropRow row in enemy.Rows)
+            {
+                drops.Add(new DropReference(enemy.Table, row.Name, row.Name));
+            }
+        }
+        catch (DropException)
+        {
+            // No drop table is a missing fact, not a clean one.
+        }
+
+        var saveItems = new List<SaveItemReference>();
+        var chestFlags = new List<ChestFlagReference>();
+
+        if (!string.IsNullOrWhiteSpace(saveFile) && File.Exists(saveFile))
+        {
+            SaveFile save = Gvas.Read(saveFile);
+            string name = System.IO.Path.GetFileName(saveFile);
+
+            foreach (SaveProperty property in save.Properties)
+            {
+                // Only an array of item structures holds items. A set of room names
+                // or flags is not an item list, and must not be checked as one.
+                bool items = property.Type.StartsWith("ArrayProperty(StructProperty", StringComparison.Ordinal);
+
+                foreach (SaveEntry entry in items ? property.Entries : Array.Empty<SaveEntry>())
+                {
+                    string item = entry.Value.Split(',')[0].Trim();
+
+                    if (item.Length > 0) saveItems.Add(new SaveItemReference(name, property.Name, item));
+                }
+
+                if (string.Equals(property.Name, "EventFlags", StringComparison.Ordinal))
+                {
+                    foreach (SaveEntry entry in property.Entries)
+                    {
+                        if (entry.Value.Contains("_Item", StringComparison.OrdinalIgnoreCase))
+                        {
+                            chestFlags.Add(new ChestFlagReference(name, entry.Value));
+                        }
+                    }
+                }
+            }
+        }
+
+        var textures = new List<TextureFact>();
+
+        if (!string.IsNullOrWhiteSpace(textureFolder) && Directory.Exists(textureFolder))
+        {
+            foreach (string file in Directory.EnumerateFiles(textureFolder, "*.png", SearchOption.AllDirectories))
+            {
+                Cvr.Core.Art.PngImage? png = Cvr.Core.Art.PngSource.Find(file);
+
+                if (png is not null) textures.Add(new TextureFact(file, png.Width, png.Height));
+            }
+        }
+
+        var assets = new List<AssetReference>();
+
+        try
+        {
+            foreach ((string row, string assetPath) in GameTables.AssetPaths(gameFolder, "DT_EnemyParameter", "SpawnClass"))
+            {
+                assets.Add(new AssetReference("DT_EnemyParameter", row, "SpawnClass", assetPath));
+            }
+        }
+        catch (TableException)
+        {
+            // A table that is not there leaves its assets unproven.
+        }
+
+        return new GameFacts(
+            gameFolder,
+            rows,
+            packages,
+            drops,
+            saveItems,
+            chestFlags,
+            textures,
+            Array.Empty<RequirementReference>(),
+            Array.Empty<StringKeyReference>(),
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            rooms ?? Array.Empty<RoomSize>(),
+            assets);
+    }
+}

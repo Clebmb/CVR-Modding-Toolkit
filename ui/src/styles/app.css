@@ -2356,3 +2356,240 @@ input[type="number"] {
 .save-roundtrip {
   color: var(--text-faint);
 }
+
+/* Game data: the install gate. It blocks, or lists what it could not prove. ---- */
+
+.gate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: calc(100vh - 196px);
+  min-height: 460px;
+  padding: var(--space-3);
+  overflow-y: auto;
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-4) transparent;
+}
+
+.gate__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.gate__head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.gate__head .sheet-head__note {
+  margin: 3px 0 0;
+  max-width: 720px;
+  color: var(--text-faint);
+  font-size: 10.5px;
+}
+
+.gate__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gate__verdict.is-open {
+  border-color: rgba(127, 195, 154, 0.45);
+  color: #bfe6cd;
+}
+
+.gate__verdict.is-blocked {
+  border-color: rgba(226, 112, 122, 0.5);
+  color: #f0b6bb;
+}
+
+.gate__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gate__stat {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  background: var(--ink-2);
+  border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--line);
+  border-radius: 6px;
+}
+
+.gate__stat.is-error {
+  border-left-color: #e2707a;
+}
+
+.gate__stat.is-unproven {
+  border-left-color: #d8b25a;
+}
+
+.gate__stat.is-ok {
+  border-left-color: rgba(127, 195, 154, 0.55);
+}
+
+.gate__stat-value {
+  font-size: 18px;
+  line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gate__stat-label {
+  color: var(--text-faint);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.gate__note .mono {
+  margin-top: 2px;
+}
+
+.gate__section {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--ink-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.gate__section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.gate__section-head h4 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.gate__hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 10.5px;
+}
+
+.gate-finding {
+  display: grid;
+  gap: 3px;
+  padding: 7px 9px;
+  background: var(--ink-1);
+  border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--line);
+  border-radius: 5px;
+}
+
+.gate-finding.is-error {
+  border-left-color: #e2707a;
+}
+
+.gate-finding.is-unproven {
+  border-left-color: #d8b25a;
+}
+
+.gate-finding__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gate-finding__code {
+  color: var(--text);
+  font-size: 10.5px;
+}
+
+.gate-finding__where {
+  color: var(--text-faint);
+  font-size: 10px;
+  word-break: break-word;
+}
+
+.gate-finding p {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.gate__tag {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text-faint);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.gate__tag.is-error {
+  border-color: rgba(226, 112, 122, 0.5);
+  color: #f0b6bb;
+}
+
+.gate__tag.is-unproven {
+  border-color: rgba(216, 178, 90, 0.5);
+  color: #e6cd93;
+}
+
+.gate__tag.is-proven {
+  border-color: rgba(127, 195, 154, 0.45);
+  color: #bfe6cd;
+}
+
+.gate-write {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 9px;
+  background: var(--ink-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  min-width: 0;
+}
+
+.gate-write__what {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.gate-write__note {
+  font-size: 10px;
+  color: var(--text-faint);
+}
+
+.gate-write__target {
+  max-width: 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gate__sentence {
+  padding: 5px 8px;
+  background: var(--ink-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  color: var(--text-dim);
+  font-size: 11px;
+}

@@ -1,0 +1,379 @@
+namespace Cvr.Core.Validation;
+
+/// <summary>
+/// The phase 63 rules: names that one part of the game uses must exist in the part
+/// that defines them. A rule reads only <see cref="GameFacts"/>, never a file, so a
+/// test can hand it a few rows and ask one question.
+/// </summary>
+/// <remarks>
+/// A rule that needs a value the loader did not read says <see cref="FindingLevel.Unproven"/>
+/// with the reason. That is not a pass: the gate lists it and never calls the game
+/// clean while it stands.
+/// </remarks>
+public static class GameValidator
+{
+    private const string RoomTable = "DT_RoomParameter";
+    private const string MusicTable = "DT_MusicParameter";
+    private const string EnemyTable = "DT_EnemyParameter";
+    private const string ItemTable = "DT_ItemParameter";
+    private const string LogicTable = "DT_LogicParameter";
+    private const string RequirementTable = "DT_RequirementParameter";
+
+    public static ValidationReport Validate(GameFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+
+        var findings = new List<Finding>();
+
+        CheckMusic(facts, findings);
+        CheckEnemyClasses(facts, findings);
+        CheckItems(facts, findings);
+        CheckChestFlags(facts, findings);
+        CheckRoomSizes(facts, findings);
+        CheckRequirements(facts, findings);
+        CheckStringKeys(facts, findings);
+        CheckTextures(facts, findings);
+
+        findings.Sort(Compare);
+        return new ValidationReport(findings);
+    }
+
+    /// <summary>Every room that plays music names a row of the music table.</summary>
+    private static void CheckMusic(GameFacts facts, List<Finding> findings)
+    {
+        IReadOnlyList<GameRow> rooms = facts.Table(RoomTable).ToArray();
+
+        if (rooms.Count == 0)
+        {
+            findings.Add(Unproven("NO_ROOM_TABLE", RoomTable + ".uasset", string.Empty, string.Empty,
+                $"{RoomTable}.uasset was not read, so a music id could not be checked."));
+            return;
+        }
+
+        var music = facts.Table(MusicTable).Select(row => row.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (music.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.MusicMissing, MusicTable + ".uasset", string.Empty, "MusicId",
+                $"{MusicTable}.uasset was not read, so the music id of {rooms.Count} room row(s) could not be checked."));
+            return;
+        }
+
+        foreach (GameRow room in rooms)
+        {
+            string id = room["MusicId"];
+
+            if (id.Length == 0 || string.Equals(id, "None", StringComparison.OrdinalIgnoreCase)) continue;
+            if (music.Contains(id)) continue;
+
+            findings.Add(new Finding(FindingCodes.MusicMissing, FindingLevel.Error, room.Name, null,
+                $"{RoomTable}.uasset row {room.Name} field MusicId names {id}, but {MusicTable}.uasset has no row named {id}.")
+            {
+                File = RoomTable + ".uasset",
+                Row = room.Name,
+                Field = "MusicId",
+            });
+        }
+    }
+
+    /// <summary>Every enemy row points at a class package that is in the game folder.</summary>
+    private static void CheckEnemyClasses(GameFacts facts, List<Finding> findings)
+    {
+        IReadOnlyList<GameRow> enemies = facts.Table(EnemyTable).ToArray();
+
+        if (enemies.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.EnemyClassUnknown, EnemyTable + ".uasset", string.Empty, "SpawnClass",
+                $"{EnemyTable}.uasset was not read, so an enemy class could not be checked."));
+            return;
+        }
+
+        var assets = facts.Assets
+            .Where(asset => string.Equals(asset.Table, EnemyTable, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(asset.Field, "SpawnClass", StringComparison.OrdinalIgnoreCase))
+            .GroupBy(asset => asset.Row, StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.First().Path, StringComparer.OrdinalIgnoreCase);
+
+        foreach (GameRow enemy in enemies)
+        {
+            if (!assets.TryGetValue(enemy.Name, out string? path) || path.Length == 0)
+            {
+                findings.Add(Unproven(FindingCodes.EnemyClassUnknown, EnemyTable + ".uasset", enemy.Name, "SpawnClass",
+                    $"{EnemyTable}.uasset row {enemy.Name} field SpawnClass holds no path this build can read, so the class is unproven."));
+                continue;
+            }
+
+            string package = PackageOf(path);
+
+            if (package.Length == 0 || facts.Packages.Contains(package)) continue;
+
+            findings.Add(new Finding(FindingCodes.EnemyClassUnknown, FindingLevel.Error, enemy.Name, null,
+                $"{EnemyTable}.uasset row {enemy.Name} field SpawnClass points at {path}, but the game folder has no package named {package}.")
+            {
+                File = EnemyTable + ".uasset",
+                Row = enemy.Name,
+                Field = "SpawnClass",
+            });
+        }
+    }
+
+    /// <summary>Every item the drop tables and the save name is a row of the item table.</summary>
+    private static void CheckItems(GameFacts facts, List<Finding> findings)
+    {
+        var items = facts.Table(ItemTable).Select(row => row.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (facts.Drops.Count + facts.SaveItems.Count == 0) return;
+
+        if (items.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.ItemRowMissing, ItemTable + ".uasset", string.Empty, string.Empty,
+                $"{ItemTable}.uasset was not read, so {facts.Drops.Count + facts.SaveItems.Count} item name(s) could not be checked."));
+            return;
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (DropReference drop in facts.Drops)
+        {
+            if (items.Contains(drop.Item) || !seen.Add($"drop:{drop.Item}")) continue;
+
+            findings.Add(new Finding(FindingCodes.ItemRowMissing, FindingLevel.Error, string.Empty, null,
+                $"{drop.Table}.uasset row {drop.Row} names the item {drop.Item}, but {ItemTable}.uasset has no row named {drop.Item}.")
+            {
+                File = drop.Table + ".uasset",
+                Row = drop.Row,
+                Field = "Item",
+            });
+        }
+
+        foreach (SaveItemReference item in facts.SaveItems)
+        {
+            if (items.Contains(item.Item) || !seen.Add($"save:{item.Item}")) continue;
+
+            findings.Add(new Finding(FindingCodes.ItemRowMissing, FindingLevel.Error, string.Empty, null,
+                $"{item.File} list {item.List} holds the item {item.Item}, but {ItemTable}.uasset has no row named {item.Item}.")
+            {
+                File = item.File,
+                Row = item.List,
+                Field = "ItemName",
+            });
+        }
+    }
+
+    /// <summary>
+    /// A chest flag needs a logic row of its name to say what opening the chest does.
+    /// The game's own save holds a chest flag with no logic row, so a missing row is
+    /// reported as unproven, never as an error: this build cannot tell whether the
+    /// game needs one.
+    /// </summary>
+    private static void CheckChestFlags(GameFacts facts, List<Finding> findings)
+    {
+        if (facts.ChestFlags.Count == 0) return;
+
+        var logic = facts.Table(LogicTable).Select(row => row.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (logic.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.ChestFlagNoLogic, LogicTable + ".uasset", string.Empty, string.Empty,
+                $"{LogicTable}.uasset was not read, so the chest flag of {facts.ChestFlags.Count} chest(s) could not be checked."));
+            return;
+        }
+
+        foreach (ChestFlagReference flag in facts.ChestFlags)
+        {
+            if (logic.Contains(flag.Flag)) continue;
+
+            findings.Add(Unproven(FindingCodes.ChestFlagNoLogic, flag.File, flag.Flag, "EventFlag",
+                $"{flag.File} event flag {flag.Flag} has no row in {LogicTable}.uasset. The game's own chest flags have no logic row either, so this build cannot tell whether one is needed."));
+        }
+    }
+
+    /// <summary>The size on the map agrees with the size in the room sheet.</summary>
+    private static void CheckRoomSizes(GameFacts facts, List<Finding> findings)
+    {
+        if (facts.Rooms.Count == 0) return;
+
+        var rooms = facts.Table(RoomTable).GroupBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+
+        if (rooms.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.RoomSizeMismatch, RoomTable + ".uasset", string.Empty, "RoomWidth",
+                $"{RoomTable}.uasset was not read, so the size of {facts.Rooms.Count} room(s) could not be checked."));
+            return;
+        }
+
+        foreach (RoomSize room in facts.Rooms)
+        {
+            if (!rooms.TryGetValue(room.Name, out GameRow? row))
+            {
+                findings.Add(Unproven(FindingCodes.RoomSizeMismatch, RoomTable + ".uasset", room.Name, "RoomWidth",
+                    $"{RoomTable}.uasset has no row named {room.Name}, so its size {room.Width}x{room.Height} could not be checked."));
+                continue;
+            }
+
+            // A row holds only the values that differ from the sheet's default, and
+            // the default size is 1x1.
+            string width = row["RoomWidth"];
+            string height = row["RoomHeight"];
+
+            if (!TrySize(width, out int sheetWidth) || !TrySize(height, out int sheetHeight))
+            {
+                findings.Add(Unproven(FindingCodes.RoomSizeMismatch, RoomTable + ".uasset", room.Name, "RoomWidth",
+                    $"{RoomTable}.uasset row {room.Name} holds a RoomWidth or RoomHeight this build cannot read, so its size is unproven."));
+                continue;
+            }
+
+            if (sheetWidth == room.Width && sheetHeight == room.Height) continue;
+
+            findings.Add(new Finding(FindingCodes.RoomSizeMismatch, FindingLevel.Error, room.Name, null,
+                $"{RoomTable}.uasset row {room.Name} says {sheetWidth}x{sheetHeight}, but the layout places it as {room.Width}x{room.Height}.")
+            {
+                File = RoomTable + ".uasset",
+                Row = room.Name,
+                Field = "RoomWidth",
+            });
+        }
+    }
+
+    /// <summary>A requirement a row uses is a row of the requirement table.</summary>
+    private static void CheckRequirements(GameFacts facts, List<Finding> findings)
+    {
+        if (facts.Requirements.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.RequirementDangling, RequirementTable + ".uasset", string.Empty, "Requirement",
+                $"no field in the tables this build reads names a requirement, so a dangling requirement cannot be told."));
+            return;
+        }
+
+        var known = facts.Table(RequirementTable).Select(row => row.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (known.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.RequirementDangling, RequirementTable + ".uasset", string.Empty, "Requirement",
+                $"{RequirementTable}.uasset was not read, so {facts.Requirements.Count} requirement name(s) could not be checked."));
+            return;
+        }
+
+        foreach (RequirementReference reference in facts.Requirements)
+        {
+            if (known.Contains(reference.Requirement)) continue;
+
+            findings.Add(new Finding(FindingCodes.RequirementDangling, FindingLevel.Error, string.Empty, null,
+                $"{reference.File} row {reference.Row} field {reference.Field} names the requirement {reference.Requirement}, but {RequirementTable}.uasset has no such row.")
+            {
+                File = reference.File,
+                Row = reference.Row,
+                Field = reference.Field,
+            });
+        }
+    }
+
+    /// <summary>A string key an asset asks for is in the string table.</summary>
+    private static void CheckStringKeys(GameFacts facts, List<Finding> findings)
+    {
+        if (facts.StringKeys.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.StringKeyMissing, string.Empty, string.Empty, string.Empty,
+                "no string table reader is built yet, so a missing string key cannot be told."));
+            return;
+        }
+
+        if (facts.KnownStringKeys.Count == 0)
+        {
+            findings.Add(Unproven(FindingCodes.StringKeyMissing, string.Empty, string.Empty, string.Empty,
+                "no string key was found, so the key of a text asset could not be checked."));
+            return;
+        }
+
+        foreach (StringKeyReference key in facts.StringKeys)
+        {
+            if (facts.KnownStringKeys.Contains(key.Key)) continue;
+
+            findings.Add(new Finding(FindingCodes.StringKeyMissing, FindingLevel.Error, string.Empty, null,
+                $"{key.File} asks for the string key {key.Key}, which the string table does not hold.")
+            {
+                File = key.File,
+                Field = key.Key,
+            });
+        }
+    }
+
+    /// <summary>A texture the game expects in a power of two has two sides in powers of two.</summary>
+    private static void CheckTextures(GameFacts facts, List<Finding> findings)
+    {
+        foreach (TextureFact texture in facts.Textures)
+        {
+            if (texture.Width <= 0 || texture.Height <= 0)
+            {
+                findings.Add(Unproven(FindingCodes.TextureNotPowerOfTwo, texture.File, string.Empty, "Size",
+                    $"{texture.File} states no readable size, so its power of two sides could not be checked."));
+                continue;
+            }
+
+            if (PowerOfTwo(texture.Width) && PowerOfTwo(texture.Height)) continue;
+
+            findings.Add(new Finding(FindingCodes.TextureNotPowerOfTwo, FindingLevel.Error, string.Empty, null,
+                $"{texture.File} is {texture.Width}x{texture.Height}; the game expects a power of two on each side, such as 128x256.")
+            {
+                File = texture.File,
+                Field = "Size",
+            });
+        }
+    }
+
+    private static Finding Unproven(string code, string file, string row, string field, string message) =>
+        new(code, FindingLevel.Unproven, row, null, message)
+        {
+            File = file,
+            Row = row,
+            Field = field,
+        };
+
+    /// <summary>The package name of an asset path: <c>/Game/…/BP_X.BP_X_C</c> is <c>BP_X</c>.</summary>
+    public static string PackageOf(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return string.Empty;
+
+        int slash = path.LastIndexOf('/');
+        string tail = slash >= 0 ? path[(slash + 1)..] : path;
+        int dot = tail.IndexOf('.', StringComparison.Ordinal);
+        string name = dot > 0 ? tail[..dot] : tail;
+
+        return name.EndsWith("_C", StringComparison.Ordinal) ? name[..^2] : name;
+    }
+
+    private static bool PowerOfTwo(int value) => value > 0 && (value & (value - 1)) == 0;
+
+    /// <summary>The sheet's size: the value when the row sets it, otherwise the sheet default of 1.</summary>
+    private static bool TrySize(string text, out int size)
+    {
+        if (text.Length == 0)
+        {
+            size = 1;
+            return true;
+        }
+
+        return int.TryParse(text, out size);
+    }
+
+    private static int Compare(Finding left, Finding right)
+    {
+        int byLevel = Rank(left.Level).CompareTo(Rank(right.Level));
+        if (byLevel != 0) return byLevel;
+
+        int byFile = string.CompareOrdinal(left.File, right.File);
+        if (byFile != 0) return byFile;
+
+        int byRow = string.CompareOrdinal(left.Row, right.Row);
+        if (byRow != 0) return byRow;
+
+        int byCode = string.CompareOrdinal(left.Code, right.Code);
+        return byCode != 0 ? byCode : string.CompareOrdinal(left.Message, right.Message);
+    }
+
+    private static int Rank(FindingLevel level) => level switch
+    {
+        FindingLevel.Error => 0,
+        FindingLevel.Unproven => 1,
+        _ => 2,
+    };
+}

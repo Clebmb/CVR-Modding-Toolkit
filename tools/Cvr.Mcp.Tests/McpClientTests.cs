@@ -40,6 +40,10 @@ public sealed class McpClientTests : IAsyncLifetime
         ["seed_compare"] = "seed save",
         ["index_build"] = "index build",
         ["areas"] = "areas",
+        ["table_list"] = "table list",
+        ["table_show"] = "table show",
+        ["table_set"] = "table set",
+        ["save_read"] = "save info",
     };
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "cvr-mcp-" + Guid.NewGuid().ToString("n"));
@@ -101,7 +105,9 @@ public sealed class McpClientTests : IAsyncLifetime
         Assert.Equal(commands.Length, commands.Distinct(StringComparer.Ordinal).Count());
         Assert.Contains("layout diff", commands);
         Assert.Contains("layout duplicate", commands);
-        Assert.Equal(21, ToolCommands.Count);
+        Assert.Contains("table set", commands);
+        Assert.Contains("save info", commands);
+        Assert.Equal(25, ToolCommands.Count);
     }
 
     [Fact]
@@ -292,6 +298,58 @@ public sealed class McpClientTests : IAsyncLifetime
 
         Assert.Equal((62, 30), (met.X, met.Z));
         Assert.Equal((71, 30), (dac.X, dac.Z));
+    }
+
+    [Fact]
+    public async Task The_game_data_tools_read_a_table_and_a_save_and_a_set_is_a_dry_run()
+    {
+        string? game = Game();
+
+        if (game is null) return;
+
+        JsonElement catalog = await Call("table_list", new() { ["game"] = game });
+        Assert.True(catalog.GetProperty("count").GetInt32() > 10);
+        Assert.True(catalog.GetProperty("sheets").GetInt32() >= 2);
+
+        JsonElement room = await Call("table_show", new() { ["game"] = game, ["table"] = "DT_RoomParameter" });
+        Assert.True(room.GetProperty("rows").GetInt32() >= 100);
+        Assert.Contains("DAC_000", room.ToString(), StringComparison.Ordinal);
+
+        // A set with no dryRun asked for is a dry run: it checks and keeps nothing.
+        string copy = Path.Combine(_root, "room.uasset");
+        JsonElement set = await Call("table_set", new()
+        {
+            ["game"] = game,
+            ["table"] = "DT_RoomParameter",
+            ["row"] = "DAC_000",
+            ["field"] = "RoomWidth",
+            ["value"] = "3",
+            ["output"] = copy,
+        });
+
+        Assert.True(set.GetProperty("dryRun").GetBoolean());
+        Assert.False(set.GetProperty("written").GetBoolean());
+        Assert.False(File.Exists(copy));
+
+        string save = Path.Combine(game, "Saved", "SaveGames", "Data0.sav");
+
+        if (File.Exists(save))
+        {
+            JsonElement read = await Call("save_read", new() { ["file"] = save });
+            Assert.True(read.GetProperty("roundTrips").GetBoolean());
+            Assert.True(read.GetProperty("properties").GetArrayLength() > 0);
+            Assert.Contains("BP_GameSave_C", read.GetProperty("saveClass").GetString(), StringComparison.Ordinal);
+        }
+    }
+
+    private static string? Game()
+    {
+        foreach (string? folder in new string?[] { Environment.GetEnvironmentVariable("CVR_GAME"), @"C:\Users\User\Documents\CVR", @"C:\Games\CVR\CVR" })
+        {
+            if (!string.IsNullOrWhiteSpace(folder) && File.Exists(Path.Combine(folder, "Content", "DataTable", "DT_RoomParameter.uasset"))) return folder;
+        }
+
+        return null;
     }
 
     private async Task<JsonElement> Call(string tool, Dictionary<string, object?> arguments)

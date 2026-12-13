@@ -919,7 +919,7 @@ public sealed partial class ServerSession
     private static object Describe(Finding finding) => new
     {
         code = finding.Code,
-        level = finding.IsError ? "error" : "warning",
+        level = finding.LevelName,
         room = finding.RoomName,
         offset = finding.Offset,
         message = finding.Message,

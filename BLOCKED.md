@@ -123,22 +123,28 @@ the file was read back.
   toolkit's own edits folder, with a `.bak` first.
 ## Part two, 13 December 2026
 
-**3 of 39 new phases are built**: 29 (room sheet), 34 (enemy sheet) and 55 (save
-reader). The other 36 are planned in `docs/ROADMAP.md` and are not claimed here.
+**6 of 39 new phases are built**: 29 (room sheet), 34 (enemy sheet), 55 (save
+reader), 63 (validation rules), 64 (install gate) and 65 (MCP tools for the
+panels that exist). The other 33 are planned in `docs/ROADMAP.md` and are not
+claimed here.
 
 | Phase | What it is | State | The number that proves it |
 | --- | --- | --- | --- |
 | 29 | Room sheet | built, 3 things marked | 119 rows; `DAC_000` holds 5 values; `RoomWidth` 2 → 3 in a copy, every other value unchanged |
 | 34 | Enemy sheet | built, 1 thing marked | 73 rows, 1,027 writable values; `Skeleton` holds 18, `MaxHealth` 500 |
 | 55 | Save reader | built, 3 things marked | `Data0.sav` 101,292 bytes and `System.sav` 1,787 bytes read with no Unreal, both give their own bytes back; 28 and 1 properties; 745 item entries and 6 flags in `Data0` |
+| 63 | Validation rules | built, 4 things marked | untouched install: 0 errors, 5 unproven, 0 warnings; 15 rule fixtures, one per rule; a texture 100x128 and a 3x3 room on a 2x2 sheet fail |
+| 64 | Install gate | built, 2 things marked | a pending save flag write proved by a temp copy; a bad `MusicId` blocks with 1 error naming `DT_RoomParameter.uasset`, `DAC_000`, `MusicId`; a missing layout leaves the write unproven |
+| 65 | MCP tools | built, 1 thing marked | 25 tools, each matched to its CLI route; `table_set` with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file |
 
-**362 tests pass, 0 fail** (292 core, 59 HTTP, 11 MCP). **21 things are marked**
+**382 tests pass, 0 fail** (311 core, 59 HTTP, 12 MCP). **26 things are marked**
 rather than claimed. The page has a **Game data** tab, and these shots show it:
 `docs/shots/11-game-data-rooms.png`, `12-game-data-enemies.png`,
-`13-game-data-saves.png`, `14-game-data-save-items.png` and
-`15-game-data-save-system.png`.
+`13-game-data-saves.png`, `14-game-data-save-items.png`,
+`15-game-data-save-system.png`, `17-game-data-gate.png` and
+`18-game-data-gate-blocked.png`.
 
-### The nine new marks (13 to 21)
+### The marks (13 to 26)
 
 13. **A value a row does not hold cannot be added.** A room row holds only the
     values it sets: `DAC_000` has no `RoomType`, and `Transition` has no
@@ -161,8 +167,11 @@ rather than claimed. The page has a **Game data** tab, and these shots show it:
 20. **`RandomRooms` and `PlayTime` are not read.** `RandomRooms` is a map of
     `SDynamicRoomParameter` and `PlayTime` is a `Timespan`; both are kept byte for
     byte, listed as not read, and the round trip covers them. No value is guessed.
-21. **These two saves hold no `HiddenWalls` property.** The name appears as one of
-    the four `GuideUnlocks` entries in `System.sav`; the flags list shows it there,
-    and the panel says the property itself is absent.
+21. **These two saves hold no `HiddenWalls` property.** The name appears as one of the four `GuideUnlocks` entries in `System.sav`; the flags list shows it there, and the panel says the property itself is absent.
+22. **A chest flag's logic row is unproven.** `END_000_Item_2` is in the save, and `DAC_000_Item_0` is the only `_Item` flag name the plan pairs with a room, but neither has a `DT_LogicParameter` row. The rule says it cannot tell; it does not call the chest clean or broken.
+23. **String keys and requirements are unproven.** No string-table reader is built (phases 52 and 53), and no table this build reads names a requirement. Both rules list themselves as unproven on every run.
+24. **Two enemy classes are unproven.** `Death` and `Death2nd` hold no `SpawnClass` path this build can read, so the class rule says so instead of passing them.
+25. **The gate proves a temporary layout, not an install.** No install step exists yet (phases 60 and 62), so the gate says what would be written and proves the copy; it does not put anything in the game folder.
+26. **An MCP set keeps nothing unless asked.** `table_set` is a dry run by default; a kept copy needs `dryRun: false` and an `output` outside the table folder.
 
 `C:\Games\CVR` was not written to. Every write went to a temp folder.

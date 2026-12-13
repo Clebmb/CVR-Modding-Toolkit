@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import { GatePanel } from "./GatePanel";
 import { SavesPanel } from "./SavesPanel";
 import type { GameTableField, GameTableReport, GameTableRow, TableWriteResult, TablesResult } from "./types";
 
@@ -15,7 +16,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -133,6 +134,11 @@ export function TablesPage({ onNotice }: Props) {
               <>
                 Your own save files, read without Unreal: flags, item lists, counts and names. This view is read only and writes nothing.
               </>
+            ) : view === "gate" ? (
+              <>
+                The install gate: the game&apos;s own names checked against the tables that define them, the layout rules, and a dry run of
+                the pending write. Nothing installs while an error stands.
+              </>
             ) : (
               <>
                 Every table under <span className="mono">Content/DataTable</span>, with a sheet for rooms and one for enemies. Pick a row,
@@ -152,6 +158,15 @@ export function TablesPage({ onNotice }: Props) {
               data-game-view="saves"
             >
               Saves
+            </button>
+            <button
+              className={`game-view${view === "gate" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "gate"}
+              onClick={() => setView("gate")}
+              data-game-view="gate"
+            >
+              Gate
             </button>
             <button
               className={`game-view${view === "tables" ? " is-active" : ""}`}
@@ -179,6 +194,8 @@ export function TablesPage({ onNotice }: Props) {
       </header>
 
       {view === "saves" && <SavesPanel />}
+
+      {view === "gate" && <GatePanel />}
 
       {view === "tables" && (
         <>

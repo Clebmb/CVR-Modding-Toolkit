@@ -7,6 +7,7 @@ import type {
   TablesResult,
   TableWriteResult,
   DiffResult,
+  GateResult,
   GamesResult,
   ChangesResult,
   InstallResult,
@@ -106,6 +107,7 @@ export const api = {
   table: (key: string) => call<GameTableReport>(`/api/table?key=${encodeURIComponent(key)}`),
   tableSet: (key: string, row: string, field: string, value: string, dryRun: boolean) =>
     call<TableWriteResult>("/api/table/set", { key, row, field, value, dryRun }),
+  gate: () => call<GateResult>("/api/gate"),
   saves: () => call<SavesResult>("/api/saves"),
   saveFile: (name: string) => call<SaveFileReport>(`/api/save-file?name=${encodeURIComponent(name)}`),
   roomProperty: (room: string, actor: string, owner: string, name: string, part: string, value: string) =>

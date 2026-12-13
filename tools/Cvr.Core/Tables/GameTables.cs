@@ -289,6 +289,53 @@ public static class GameTables
         }
     }
 
+    /// <summary>
+    /// The asset path of one soft object value, for every row that sets it. A table
+    /// shows an asset as the word <c>asset</c> in the page; a rule needs the path the
+    /// row points at, so it can ask whether that package is in the game folder.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> AssetPaths(string gameFolder, string key, string field)
+    {
+        string path = PathOf(gameFolder, key);
+        UAsset asset = Load(path);
+        DataTableExport data = TableOf(asset, path);
+        var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (StructPropertyData row in RowsOf(data))
+        {
+            PropertyData? column = ColumnOf(row, field);
+
+            if (column is null) continue;
+
+            string value = AssetPath(column);
+
+            if (value.Length > 0) paths[row.Name.ToString()] = value;
+        }
+
+        return paths;
+    }
+
+    /// <summary>The package path of a soft object value, or empty when the value names none.</summary>
+    private static string AssetPath(PropertyData property)
+    {
+        foreach (string name in new[] { "AssetPathName", "Value" })
+        {
+            object? held = property.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)?.GetValue(property);
+            string text = (held?.ToString() ?? string.Empty).Trim();
+
+            // Some shapes print as a tuple: (/Game/…/BP_X, BP_X_C, ). Take the path.
+            if (text.StartsWith('('))
+            {
+                int comma = text.IndexOf(',', StringComparison.Ordinal);
+                if (comma > 1) text = text[1..comma].Trim();
+            }
+
+            if (text.Length > 0 && !string.Equals(text, "None", StringComparison.Ordinal)) return text;
+        }
+
+        return string.Empty;
+    }
+
     /// <summary>Refuse a write inside the game's own table folder; the copy belongs somewhere else.</summary>
     public static void RefuseGameWrite(string gameFolder, string output)
     {

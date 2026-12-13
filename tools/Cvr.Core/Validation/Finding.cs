@@ -8,6 +8,12 @@ public enum FindingLevel
 
     /// <summary>Odd, but the layout still loads.</summary>
     Warning,
+
+    /// <summary>
+    /// The rule could not tell: the data it needs is not read, or the value it
+    /// would check was skipped. This is not a pass, and it blocks a claim of clean.
+    /// </summary>
+    Unproven,
 }
 
 /// <summary>Stable finding codes. Scripts and tests match on these, not on message text.</summary>
@@ -30,6 +36,16 @@ public static class FindingCodes
     public const string RoomPackageMissing = "ROOM_PACKAGE_MISSING";
     public const string SaveRoomNotNormal = "SAVE_ROOM_NOT_NORMAL";
     public const string EmptyLayout = "EMPTY_LAYOUT";
+
+    // The game's own tables, saves and art: phase 63.
+    public const string MusicMissing = "MUSIC_MISSING";
+    public const string EnemyClassUnknown = "ENEMY_CLASS_UNKNOWN";
+    public const string ItemRowMissing = "ITEM_ROW_MISSING";
+    public const string ChestFlagNoLogic = "CHEST_FLAG_NO_LOGIC";
+    public const string RoomSizeMismatch = "ROOM_SIZE_MISMATCH";
+    public const string RequirementDangling = "REQUIREMENT_DANGLING";
+    public const string StringKeyMissing = "STRING_KEY_MISSING";
+    public const string TextureNotPowerOfTwo = "TEXTURE_NOT_POWER_OF_TWO";
 }
 
 /// <summary>One thing the validator found.</summary>
@@ -41,6 +57,25 @@ public static class FindingCodes
 public sealed record Finding(string Code, FindingLevel Level, string RoomName, int? Offset, string Message)
 {
     public bool IsError => Level == FindingLevel.Error;
+
+    public bool IsUnproven => Level == FindingLevel.Unproven;
+
+    /// <summary>The level as one word, for a page or a line of text.</summary>
+    public string LevelName => Level switch
+    {
+        FindingLevel.Error => "error",
+        FindingLevel.Unproven => "unproven",
+        _ => "warning",
+    };
+
+    /// <summary>The file the finding is about, when the rule read one.</summary>
+    public string File { get; init; } = string.Empty;
+
+    /// <summary>The row of the table the finding is about, when there is one.</summary>
+    public string Row { get; init; } = string.Empty;
+
+    /// <summary>The field of the row the finding is about, when there is one.</summary>
+    public string Field { get; init; } = string.Empty;
 
     /// <summary>Where the finding points, for people: <c>offset 1234</c> or nothing.</summary>
     public string Location => Offset is { } offset ? $"offset {offset}" : string.Empty;
@@ -58,7 +93,9 @@ public sealed class ValidationReport
 
     public int ErrorCount => Findings.Count(finding => finding.IsError);
 
-    public int WarningCount => Findings.Count - ErrorCount;
+    public int UnprovenCount => Findings.Count(finding => finding.IsUnproven);
+
+    public int WarningCount => Findings.Count - ErrorCount - UnprovenCount;
 
     /// <summary>Exit code 1 territory: the game would break.</summary>
     public bool HasErrors => ErrorCount > 0;

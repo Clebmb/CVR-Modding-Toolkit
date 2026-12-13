@@ -666,6 +666,41 @@ export type SavesResult = {
   summary: string;
 };
 
+/// <summary>One finding of the install gate.</summary>
+export type GateFinding = {
+  code: string;
+  level: "error" | "warning" | "unproven";
+  file: string;
+  row: string;
+  field: string;
+  room: string;
+  message: string;
+};
+
+/// <summary>One write the gate dry-ran and read back.</summary>
+export type GateWrite = {
+  kind: string;
+  target: string;
+  what: string;
+  proven: boolean;
+  note: string;
+};
+
+/// <summary>The gate's answer for the connected game folder.</summary>
+export type GateResult = {
+  game: string;
+  layout: string | null;
+  errors: number;
+  unproven: number;
+  warnings: number;
+  canInstall: boolean;
+  summary: string;
+  note: string;
+  findings: GateFinding[];
+  writes: GateWrite[];
+  staysUnproven: string[];
+};
+
 /// <summary>One save, every property it holds, and the read-only sentence.</summary>
 export type SaveFileReport = {
   name: string;

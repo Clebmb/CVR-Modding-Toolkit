@@ -1519,8 +1519,8 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | --- | --- | --- |
 | Table engine | Any DataTable read through the property writer; one value set in a copy; read back; every other value compared; dry run | **Built** (phase 29). `Cvr.Core/Tables` |
 | Package writer | Room, table and string copies, written and read back | Built for rooms and tables. Sound and string writers are not |
-| Reference check | Music id, enemy class, item row, flag and string key looked up before a write | Plan (phase 63) |
-| Edits folder and gate | Every copy lands in the toolkit's edits folder; install only after checks | Copies: built. Gate: plan (phase 64) |
+| Reference check | Music id, enemy class, item row, flag and string key looked up before a write | **Built** (phase 63). `Cvr.Core/Validation` |
+| Edits folder and gate | Every copy lands in the toolkit's edits folder; install only after checks | **Built** (phase 64). `InstallGate`, `cvr gate`, `/api/gate` |
 
 ## Phases 29 to 67
 
@@ -1560,9 +1560,9 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 60 | Install to source | copy with `.bak`, then undo | temp project copy | no | Plan |
 | 61 | Pak and utoc | `CVR-Windows.utoc` and `.ucas` | read first, proof on a copy | no | Plan, unread |
 | 62 | Install into `C:\Games\CVR` | backup folder and restore | temp build copy | no | Plan, waits on the loader |
-| 63 | Validation rules | music id, enemy class, item row, chest flag, door logic, duplicate room, room size, requirement, string, texture size | 0 errors on the untouched install; fixtures fail | no | Plan |
-| 64 | Install gate | dry-run every write, read back, list what stays unproven | same | no | Plan |
-| 65 | MCP tools | one tool per panel, same core calls | tests mirror the CLI | no | Plan |
+| 63 | Validation rules | music id, enemy class, item row, chest flag, door logic, duplicate room, room size, requirement, string, texture size | 0 errors on the untouched install; fixtures fail | no | **Built** |
+| 64 | Install gate | dry-run every write, read back, list what stays unproven | same | no | **Built** |
+| 65 | MCP tools | one tool per panel, same core calls | tests mirror the CLI | no | **Built** (for the panels that exist) |
 | 66 | Resources and prompts | rooms, tables and saves as resources | agent calls | no | Plan |
 | 67 | Write safety | edits folder only, explicit confirm, audit log | tests | no | Plan |
 
@@ -1611,6 +1611,41 @@ A zero byte sits between the save class and the first property in both files; it
 
 **Not built yet.** Nothing writes a save (phase 56). `RandomRooms` (a map of `SDynamicRoomParameter`) and `PlayTime` (a `Timespan`) are kept byte for byte and listed as not read; no value is guessed. These two files hold no `HiddenWalls` property of their own: the name appears as one of the four `GuideUnlocks` entries in `System.sav`, and the panel says so.
 
+## Phase 63 — Validation rules [BUILT]
+
+**What a person does.** Runs `cvr gate --game <folder>`, opens **Game data → Gate**, or asks an MCP client. The gate reads the game's own tables, the save, the open layout and any texture folder, runs every rule, and says for each finding the file, the row and the field.
+
+**The rules.** `MUSIC_MISSING` (a room's `MusicId` has no `DT_MusicParameter` row), `ENEMY_CLASS_UNKNOWN` (a `SpawnClass` package is not in `Content`), `ITEM_ROW_MISSING` (an enemy drop or a save item list names no `DT_ItemParameter` row), `CHEST_FLAG_NO_LOGIC` (a save `_Item` flag has no `DT_LogicParameter` row), `DOOR_NOWHERE` (the layout rules already catch this and the gate carries it), `ROOM_NAME_DUPLICATE`, `ROOM_SIZE_MISMATCH` (the sheet's width and height against the layout's, with the sheet default 1x1), `REQUIREMENT_DANGLING`, `STRING_KEY_MISSING`, `TEXTURE_NOT_POWER_OF_TWO`.
+
+**"I cannot tell" is a level of its own.** `FindingLevel.Unproven` is neither a pass nor a warning. It means the value behind the rule was not read, so the rule never counts it as clean. On the untouched install four rules say so:
+
+- `STRING_KEY_MISSING`: no string-table reader is built (phases 52 and 53).
+- `REQUIREMENT_DANGLING`: no table this build reads names a requirement.
+- `CHEST_FLAG_NO_LOGIC`: the save's `END_000_Item_2` has no logic row, and `DAC_000_Item_0` has no logic row either, so the plan's pairing of a chest flag to a row is unconfirmed.
+- `ENEMY_CLASS_UNKNOWN` for `Death` and `Death2nd`: their `SpawnClass` holds no path this build can read.
+
+The untouched install therefore reports **0 errors, 5 unproven, 0 warnings** and a verdict that does not call the result clean.
+
+**Test.** `GameValidationTests`: a clean facts set gives nothing; one fixture per rule fails that rule (and only that rule's message is checked, so a rule that silently passes is caught); a texture 100x128 and a room 3x3 against a 2x2 sheet are errors; a room the sheet leaves at 1x1 passes; the real folder has 0 errors and lists its unproven rules. Facts are built in memory, so no test needs a game folder; the real-folder test skips when there is none.
+
+## Phase 64 — Install gate [BUILT]
+
+**What a person does.** Runs the gate before an install. It dry-runs every pending write, reads the copy back, compares it with what was there, and lists what stayed unproven. Nothing installs while an error stands.
+
+**What it does with a write.** When the in-memory project differs from the layout on disk, the gate writes the project to a temporary `.cvr` (in `%TEMP%`, never in the game folder), reads it back, validates the copy with the layout rules, and reports **proven** or **unproven** with a sentence. A layout the gate cannot read leaves the write unproven and blocks, because nothing was proved. A `.bak` is not made for a temporary file, and nothing is left behind.
+
+**Test.** `GateTests`: the untouched install passes with 0 errors and no pending write; a fixture with one bad music row blocks with 1 error that names file, row and field; a pending save-flag write is proved by the temp copy; a layout path that does not exist leaves the write unproven and blocks. The suite runs in sequence, because two readers of the same package collide on the file lock.
+
+**Seen.** `docs/shots/17-game-data-gate.png` is the gate on the real folder: 0 errors, 5 unproven, 1/1 pending write proved, verdict **No error stands**. `docs/shots/18-game-data-gate-blocked.png` is the same gate on a copy whose `DT_RoomParameter` row `DAC_000` names `BGM_NoSuchTrack`: 1 error, verdict **Blocked**, and the message names the table, the row and the field.
+
+## Phase 65 — MCP tools [BUILT for the panels that exist]
+
+**What a person does.** Points an MCP client at `cvr mcp --stdio` (or the HTTP endpoint) and uses the same panels an agent can: `table_list`, `table_show`, `table_set` and `save_read`. The other panels have no tool yet, because they have no panel yet.
+
+**Same core, one route.** Each tool calls the same core the CLI route calls: `GameTables.Catalog`, `GameTables.Read`, `GameTables.Set`, `Gvas.Read`. A set is a **dry run by default**: it writes a temporary copy, reads it back, compares every other value, and keeps nothing. A kept copy needs `dryRun: false` and an `output` outside the game's table folder; the game's own table is never written. A save read writes nothing at all.
+
+**Test.** `McpClientTests` lists every tool against its CLI route (`table list`, `table show`, `table set`, `save info`) and fails on a missing or extra tool (25 now). A second test calls all four on the real game: the catalog counts, `DAC_000` in the room table, a set with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file, and the save read round-trips.
+
 ## What the plan does not know
 
 - Whether `DT_RoomParameter` is read at runtime, or only by the map pipeline. Read `CVR_Instance` and `BP_RoomManager`, then test one row in a development build.
@@ -1629,10 +1664,12 @@ A zero byte sits between the save class and the first property in both files; it
 
 The new page was looked at on 13 December 2026. A headless run took `docs/shots/11-game-data-rooms.png` and `12-game-data-enemies.png` with Playwright's own Chromium; your Edge was not opened, and the run reported no page errors. The shots showed the table rail and the sheet cut at the bottom edge, a word split in the row column, and a read-only value showing a C# type name. All three are fixed: the columns scroll inside the card, the meta line breaks between values, and a shape this build only reads now shows its kind.
 
+The gate was looked at on the same day: `17-game-data-gate.png` (the real folder, 0 errors, 5 unproven, verdict **No error stands**) and `18-game-data-gate-blocked.png` (a copy with a music id that does not exist, 1 error, verdict **Blocked**). Both name the file, the row and the field, and both keep the unproven list apart from the errors. One thing showed and was accepted: the gate takes a few seconds on the real folder, so the panel says it is reading rather than showing an empty result.
+
 ## First three builds, in this order
 
 1. **Table engine and phase 29.** One primitive opens room, enemy, item, music, spawner and logic rows. Built.
 2. **Save reader (55).** The riskiest unknown. Read-only first, then a copy. It unlocks flags and the seed test run.
-3. **Validation gate (63 and 64).** Every later write depends on it, so a mod that would break the game is caught before install.
+3. **Validation gate (63 and 64).** Every later write depends on it, so a mod that would break the game is caught before install. Built, with phase 65 on top.
 
 UE is needed for none of the first three.

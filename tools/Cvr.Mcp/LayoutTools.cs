@@ -62,7 +62,7 @@ public static class LayoutTools
             findings = report.Findings.Select(finding => new
             {
                 code = finding.Code,
-                level = finding.IsError ? "error" : "warning",
+                level = finding.LevelName,
                 room = finding.RoomName,
                 offset = finding.Offset,
                 message = finding.Message,
@@ -384,7 +384,7 @@ public static class LayoutTools
             saveRooms = project.SaveRoomCount,
             errors = report.ErrorCount,
             warnings = report.WarningCount,
-            findings = report.Findings.Select(finding => new { code = finding.Code, level = finding.IsError ? "error" : "warning", room = finding.RoomName, message = finding.Message }),
+            findings = report.Findings.Select(finding => new { code = finding.Code, level = finding.LevelName, room = finding.RoomName, message = finding.Message }),
         });
     }
 

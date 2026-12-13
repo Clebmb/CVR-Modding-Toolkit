@@ -56,6 +56,7 @@ internal static class Program
             "drop" => DropCommand(args[1..]),
             "table" => TableCommand(args[1..]),
             "save" => SaveCommand(args[1..]),
+            "gate" => GateCommand(args[1..]),
             "editor" => EditorCommand(args[1..]),
             _ => Unknown(args[0]),
         };
@@ -704,6 +705,155 @@ internal static class Program
             return 1;
         }
     }
+
+    /// <summary>
+    /// The install gate: every rule across the game's tables, the save and PNG art,
+    /// then a dry run of any pending layout write. Nothing is installed, and an
+    /// error stops an install.
+    /// </summary>
+    private static int GateCommand(string[] args)
+    {
+        string? game = null;
+        string? layout = null;
+        string? save = null;
+        string? textures = null;
+        string? project = null;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--layout":
+                    if (!TryValue(args, ref index, "--layout", out layout)) return Usage(2);
+                    break;
+                case "--project":
+                    if (!TryValue(args, ref index, "--project", out project)) return Usage(2);
+                    break;
+                case "--save":
+                    if (!TryValue(args, ref index, "--save", out save)) return Usage(2);
+                    break;
+                case "--textures":
+                    if (!TryValue(args, ref index, "--textures", out textures)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown gate option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: gate needs --game <folder>.");
+            return Usage(2);
+        }
+
+        if (!TryLoadData(out AreaRegistry? registry, out RoomPool? pool)) return 1;
+
+        try
+        {
+            Project? edited = null;
+            string? layoutPath = null;
+            IReadOnlyList<RoomSize> rooms = Array.Empty<RoomSize>();
+
+            if (!string.IsNullOrWhiteSpace(layout))
+            {
+                layoutPath = ResolveLayoutPath(layout!, game!);
+                edited = ReadGateProject(layoutPath, registry!, pool!);
+                rooms = edited.Rooms.Select(room => new RoomSize(room.Name.Text, room.Details?.Width ?? 1, room.Details?.Height ?? 1)).ToArray();
+            }
+
+            if (!string.IsNullOrWhiteSpace(project))
+            {
+                edited = ProjectJson.Read(project!, registry!);
+                rooms = edited.Rooms.Select(room => new RoomSize(room.Name.Text, room.Details?.Width ?? 1, room.Details?.Height ?? 1)).ToArray();
+            }
+
+            string? saveFile = save;
+
+            if (saveFile is null && Directory.Exists(Path.Combine(game!, "Saved", "SaveGames")))
+            {
+                string data0 = Path.Combine(game!, "Saved", "SaveGames", "Data0.sav");
+                if (File.Exists(data0)) saveFile = data0;
+            }
+
+            GameFacts facts = GameFactsLoader.Load(game!, rooms, saveFile, textures);
+            GateReport report = InstallGate.Check(game!, layoutPath, edited, facts, registry!, pool!);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+                return report.CanInstall ? 0 : 1;
+            }
+
+            Console.WriteLine($"game       : {Path.GetFullPath(report.Game)}");
+            Console.WriteLine($"layout     : {(report.Layout is null ? "none named" : Path.GetFullPath(report.Layout))}");
+            Console.WriteLine($"rules      : {report.Findings.Count} finding(s): {report.ErrorCount} error(s), {report.UnprovenCount} unproven, {report.WarningCount} warning(s)");
+
+            foreach (Finding finding in report.Findings)
+            {
+                string where = string.Join(" ", new[] { finding.File, finding.Row, finding.Field }.Where(part => part.Length > 0));
+
+                Console.WriteLine();
+                Console.WriteLine($"{finding.LevelName,-8} {finding.Code,-22} {where}");
+                Console.WriteLine($"         {finding.Message}");
+            }
+
+            if (report.Writes.Count > 0)
+            {
+                Console.WriteLine();
+                Console.WriteLine("pending writes");
+
+                foreach (GateWrite write in report.Writes)
+                {
+                    Console.WriteLine($"  {(write.Proven ? "proven  " : "unproven")} {write.Kind} {write.Target}: {write.What}");
+                    Console.WriteLine($"           {write.Note}");
+                }
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"unproven   : {report.Unproven.Count}");
+
+            foreach (string sentence in report.Unproven)
+            {
+                Console.WriteLine($"  {sentence}");
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"verdict    : {report.Summary}");
+            Console.WriteLine($"install    : {(report.CanInstall ? "allowed by the gate, nothing was installed" : "blocked")}");
+
+            return report.CanInstall ? 0 : 1;
+        }
+        catch (Exception error) when (error is TableException or DropException or SaveFormatException or LayoutFormatException or ProjectFormatException or FileNotFoundException or DirectoryNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>The layout path from a name in Maps or a path on disk.</summary>
+    private static string ResolveLayoutPath(string layout, string game)
+    {
+        if (File.Exists(layout)) return Path.GetFullPath(layout);
+
+        string inMaps = Path.Combine(Path.GetFullPath(game), "Maps", layout);
+
+        if (File.Exists(inMaps)) return inMaps;
+
+        throw new FileNotFoundException($"no layout at '{layout}' or '{inMaps}'");
+    }
+
+    private static Project ReadGateProject(string path, AreaRegistry registry, RoomPool pool) =>
+        string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase)
+            ? ProjectJson.Read(path, registry)
+            : ProjectConverter.FromLayout(CvrLayoutReader.Read(path), registry, pool).Project;
 
     /// <summary>
     /// The game's tables: every DataTable, the room sheet and the enemy sheet, and
@@ -3177,7 +3327,7 @@ internal static class Program
                 findings = report.Findings.Select(finding => new
                 {
                     code = finding.Code,
-                    level = finding.IsError ? "error" : "warning",
+                    level = finding.LevelName,
                     room = finding.RoomName,
                     offset = finding.Offset,
                     message = finding.Message,
@@ -3489,7 +3639,7 @@ internal static class Program
                 findings = report.Findings.Select(finding => new
                 {
                     code = finding.Code,
-                    level = finding.IsError ? "error" : "warning",
+                    level = finding.LevelName,
                     room = finding.RoomName,
                     offset = finding.Offset,
                     message = finding.Message,
@@ -3521,7 +3671,7 @@ internal static class Program
     {
         foreach (Finding finding in report.Findings)
         {
-            string level = finding.IsError ? "error  " : "warning";
+            string level = finding.LevelName.PadRight(7);
             string room = finding.RoomName.Length > 0 ? finding.RoomName : "(no room)";
             string where = finding.Location.Length > 0 ? " " + finding.Location : string.Empty;
 

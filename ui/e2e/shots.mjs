@@ -7,7 +7,7 @@
  * game folder is written to. The Mods shot uses a temp game copy with one mod in it.
  */
 import { spawn } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -217,6 +217,12 @@ try {
   await page.locator('[data-save-flag="HiddenWalls"]').waitFor();
   await shot("15-game-data-save-system.png");
 
+  // The install gate on the real folder: no error stands, and it lists what it
+  // could not prove instead of calling the game clean.
+  await page.locator('[data-game-view="gate"]').click();
+  await page.locator("[data-gate-verdict]").waitFor({ timeout: 120_000 });
+  await shot("17-game-data-gate.png");
+
   /* ---------- a temp game copy: Mods with Undo ---------- */
 
   const stateB = join(root, "state-b");
@@ -224,6 +230,33 @@ try {
   await mkdir(join(gameB, "Maps"), { recursive: true });
   await mkdir(join(gameB, "Content/Level/DAC"), { recursive: true });
   await copyFile(join(source, "Maps", "MAP_000.cvr"), join(gameB, "Maps", "MAP_000.cvr"));
+
+  // The real tables, so the gate has something to read, and a broken copy of the room
+  // sheet that points at a music track the game does not have.
+  await mkdir(join(gameB, "Content", "DataTable"), { recursive: true });
+
+  for (const name of await readdir(join(source, "Content", "DataTable"))) {
+    if (name.endsWith(".uasset")) {
+      await copyFile(join(source, "Content", "DataTable", name), join(gameB, "Content", "DataTable", name));
+    }
+  }
+
+  const broken = join(root, "broken-room.uasset");
+  await cli([
+    "table", "set",
+    "--game", source,
+    "--table", "DT_RoomParameter",
+    "--row", "DAC_000",
+    "--field", "MusicId",
+    "--value", "BGM_NoSuchTrack",
+    "--out", broken,
+  ]);
+  await copyFile(broken, join(gameB, "Content", "DataTable", "DT_RoomParameter.uasset"));
+
+  // The enemy classes the gate checks are packages under Character/Enemy. A junction
+  // keeps the copy small and the check real.
+  await mkdir(join(gameB, "Content"), { recursive: true });
+  await symlink(join(source, "Content", "Character"), join(gameB, "Content", "Character"), "junction");
 
   // The real room packages, so the map in this shot is the real map and not a set
   // of red boxes. Only the .umap files: the art is not needed for this panel.
@@ -253,6 +286,13 @@ try {
   await page.locator("[data-mod-row]").first().waitFor({ timeout: 20_000 });
   await page.locator("[data-mods-section]").scrollIntoViewIfNeeded();
   await shot("10-mods-undo.png");
+
+  // A failing fixture: the same gate on a copy of the game whose room sheet names
+  // a music track that does not exist. The gate must block.
+  await page.locator('[data-tab="tables"]').click();
+  await page.locator('[data-game-view="gate"]').click();
+  await page.locator("[data-gate-verdict]").waitFor({ timeout: 120_000 });
+  await shot("18-game-data-gate-blocked.png");
 
   if (consoleErrors.length > 0) {
     console.log("page errors:");

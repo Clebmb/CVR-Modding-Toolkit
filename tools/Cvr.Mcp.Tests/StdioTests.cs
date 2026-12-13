@@ -26,7 +26,7 @@ public class StdioTests
         }));
 
         var tools = await client.ListToolsAsync();
-        Assert.Equal(21, tools.Count);
+        Assert.Equal(25, tools.Count);
 
         CallToolResult result = await client.CallToolAsync("layout_validate", new Dictionary<string, object?>
         {
