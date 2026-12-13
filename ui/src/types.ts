@@ -26,6 +26,45 @@ export type FlagResult = {
   milliseconds: number;
 };
 
+export type UnlockGate = {
+  name: string;
+  state: "open" | "closed" | "unproven";
+  also: string[];
+  note: string;
+};
+
+export type ProgressionUnlock = {
+  name: string;
+  place: number;
+  inSave: boolean;
+  hasRow: boolean;
+  opens: UnlockGate[];
+};
+
+export type ProgressionGate = {
+  name: string;
+  alternatives: string[][];
+  state: "open" | "closed" | "unproven";
+  missing: string[];
+};
+
+export type ProgressionResult = {
+  savePath: string;
+  progressionTable: string;
+  requirementTable: string;
+  unlocks: number;
+  gates: number;
+  inSave: number;
+  open: number;
+  closed: number;
+  unproven: number;
+  sum: string;
+  order: ProgressionUnlock[];
+  gateList: ProgressionGate[];
+  notes: string[];
+  milliseconds: number;
+};
+
 export type TextShow = {
   package: string;
   asset: string;

@@ -2899,3 +2899,104 @@ input[type="number"] {
   display: grid;
   gap: 2px;
 }
+
+/* The progression map: one card per unlock, joined by a spine and an arrow, so the
+   order of the save reads down the page. */
+.prog__chain {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 22px;
+}
+
+.prog__step {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.prog__step::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 0;
+  bottom: -12px;
+  border-left: 1px solid var(--line, #2b3242);
+}
+
+.prog__step::after {
+  content: "▾";
+  position: absolute;
+  left: -19px;
+  bottom: -18px;
+  font-size: 10px;
+  color: var(--muted, #8a93a6);
+  background: var(--bg, #0f131b);
+}
+
+.prog__step:last-child::before,
+.prog__step:last-child::after {
+  display: none;
+}
+
+.prog__card {
+  border: 1px solid var(--line, #2b3242);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+  background: var(--panel, #151a24);
+}
+
+.prog__card--absent {
+  opacity: 0.72;
+}
+
+.prog__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.prog__name {
+  font-weight: 600;
+}
+
+.prog__place {
+  color: var(--muted, #8a93a6);
+  font-size: 12px;
+}
+
+.prog__gates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prog__gate {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  border: 1px solid var(--line, #2b3242);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 12px;
+}
+
+.prog__gate.is-open {
+  border-color: #2f6d46;
+  background: #12261a;
+}
+
+.prog__gate.is-closed {
+  border-color: #6d3a2f;
+  background: #261612;
+}
+
+.prog__gate.is-unproven {
+  border-color: var(--warn, #c9a227);
+  background: #241f10;
+}
+
+.prog__with {
+  color: var(--muted, #8a93a6);
+  font-size: 11px;
+}

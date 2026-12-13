@@ -6,6 +6,7 @@ import type {
   SoundResult,
   CollisionResult,
   PatrolResult,
+  ProgressionResult,
   DropPoolResult,
   FlipbookResult,
   TextShowsResult,
@@ -131,6 +132,7 @@ export const api = {
   soundSet: (room: string, track: string, dryRun: boolean) =>
     call<SoundWriteResult>("/api/sound/set", { room, track, dryRun }),
   flags: () => call<FlagResult>("/api/flags"),
+  progression: () => call<ProgressionResult>("/api/progression"),
   textShows: (key: string) => call<TextShowsResult>(`/api/text-shows?key=${encodeURIComponent(key)}`),
   flipbooks: (name?: string) => call<FlipbookResult>(`/api/flipbooks${name ? `?name=${encodeURIComponent(name)}` : ""}`),
   dropPool: () => call<DropPoolResult>("/api/drop-pool"),

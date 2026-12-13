@@ -1541,7 +1541,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 41 | Chest sheet | `.umap` `BP_ItemChest`: `EventFlag` into its logic row, `MimicChance`, sprite | real `DAC_000` chest | no | **Built** (`MimicChance` marked) |
 | 42 | Container rules | candle and crate drop groups | real tables | no | **Built** |
 | 43 | Flag browser | save `EventFlags`, `Object/RoomEvent`, `DT_LogicParameter` | 3 flags in `Data0.sav`, paired with 5 event assets | no | **Built** (read only; pairs, no write) |
-| 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter` | real `DoubleJump` and `ThreeStones` rows | no | Plan |
+| 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter`, `ProgressionList` of `Data0.sav` | 10 unlocks, 23 gates, 10 of 10 in the save | no | **Built** (read only; a map, no write) |
 | 45 | Logic editor | `DT_LogicParameter` rows (`DAC_000_0_0_Left`, `DAC_000_Item`) | real row after a read | no | Plan, unread; owns the array entries a door link needs (phase 31 shows the link and writes none) |
 | 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
 | 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | **Built** |
@@ -1727,6 +1727,39 @@ The panel says this in one line above the cards: "The save holds 3 flag(s); 5 ev
 **Test.** `FlagPairTests` (7): the save holds 3 flags and is 101,292 bytes; `STR_000_Intro` pairs with `BP_STR_000_Intro` and `GM_Main`; `FIRST_GAME_START` is in the save with no asset; `END_002_Dracula` is named by an asset and not in the save; `DraculaStone` pairs only with its own asset; the logic table is 229 rows with 0 flag fields; a game with no save is refused with a sentence. `FlagApiTests` (2): the route pairs the real save with the real assets, and a game with no save is a typed error. Shot: `docs/shots/36-flags.png`.
 
 **Not built.** No flag can be set, cleared or added here, and no event asset is changed.
+
+## Phase 44 — Progression graph [BUILT, READ ONLY]
+
+**The three questions, answered from the tables and the save before any panel.**
+
+| Question | Answer |
+| --- | --- |
+| What does a requirement row require? | One field, `Requirement_4_<guid>`, an array of strings. **One array item is one way through**, and the names inside it, joined by a comma, are **all** needed. `Height` is `[DoubleJump]` and `[HighJump]`: either one. `Height++` is `[DoubleJump,HighJump]`: both. `ThreeStones` is `[EbonyStone,CrimsonStone,PhilosopherStone]`: all three. `SlideTunnelOrWallTraverseAndHeight` is four ways through: `QuickSlide,DoubleJump` or `QuickSlide,HighJump` or `PhantomDash,DoubleJump` or `PhantomDash,HighJump`. |
+| Does the save's flags answer it? | **No.** A requirement names an unlock, not an event flag. The save answers it in another property: `ProgressionList`, which holds **10** names, the same 10 as `DT_ProgressionParameter`. So every one of the 23 gates is open in his save, and the row says the property it came from, not "flags". |
+| Can a requirement name something with no row anywhere? | **Not here.** The requirement rows use exactly 10 names, `DT_ProgressionParameter` holds exactly those 10 rows, 0 names are missing and 0 rows are unused. The reader keeps the check, so a modded row that names an unlock with no row shows as **unproven**, not as met. |
+
+**The shape: a map, not a table.** One card per unlock, in the order `ProgressionList` keeps them, joined by a spine with an arrow from card to card. Each card says its place ("2 of 10") and the gates it opens. A gate shows as a small chip under every unlock it names, with what the rest of that way needs:
+
+- `Divekick` under `DoubleJump`: "on its own"
+- `Height` under `DoubleJump` and under `HighJump`: "one of 2 ways"
+- `Height++` under both: "with HighJump" and "with DoubleJump"
+- `WaterPlungeAndHeightOrReach` under `DoubleJump`: "one of 3 ways"
+
+An unlock the save does not hold still shows a card, marked "not in the save", so a card is never missing from the map.
+
+**Unproven, never guessed.** A gate is open only when the save holds every name of one way through. It is closed when the save holds the list and no way is complete. It is **unproven** when it names an unlock with no row, or when the save holds no `ProgressionList`, or when there is no save at all; the panel says which of these happened.
+
+**What cannot be shown, and the panel says so.** Which door or room asks for a gate is in no table: every row of `DT_LogicParameter` names a room and a target of `map` (227 rows) or nothing (2 rows), and no table field holds a gate's name. The names live in the game's own code (`BP_Player`, `BP_Soma`, `BP_Dracula`), and this build does not read code. So a gate here says what the save holds, not that a door opens.
+
+**A file that does not fit is refused with a sentence.** No `Content` folder gives `the game has no Content folder at '…', so no requirement was read.`; a missing table names it (`the game holds no DT_ProgressionParameter.uasset under 'Content'…`). A game with the tables and no save is not refused: it shows the map with every gate unproven and a note that there is no save.
+
+**The gate learns no rule.** A requirement that names an unlock with no row is a table a mod would ship, and the panel already marks it unproven. The gate checks what the toolkit installs, and no install writes these two tables, so a rule there would pass on every file it sees. The chest rule of phase 42 still checks the flags a chest sets.
+
+**Not tested.** `SpecialEffect` and `EffectValue` on the three stones are read as two values of the row, and nothing links them to a requirement. A save whose `ProgressionList` holds a name outside the table shows that card marked "the progression table holds no row with this name" (the code path exists; his save has no such name). Only the first `.sav` in `Saved/SaveGames` is read.
+
+**Test.** `ProgressionTests` (7): the save holds 10 of 10 and all 23 gates are open; `Height` gives two one-name ways, `Height++` one way of two names and `ThreeStones` one way of three; no gate names a missing unlock; the cards follow the save's order and `DoubleJump` opens `Divekick` alone and `Height++` with `HighJump`; a game with the tables and no save leaves 23 unproven; a game with no table and a game with no `Content` are each refused with a sentence. `ProgressionApiTests` (2): the route shows the 10 unlocks and 23 open gates, and a game with no tables is a typed error. Shot: `docs/shots/37-unlocks.png`.
+
+**Not built.** No unlock can be gained or taken here, no requirement changed, and no save is written.
 
 ## Phase 54 — Where text shows [BUILT, READ ONLY]
 

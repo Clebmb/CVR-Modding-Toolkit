@@ -371,6 +371,10 @@ try {
   await page.locator('[data-flag="STR_000_Intro"]').waitFor({ timeout: 60_000 });
   await shot("36-flags.png");
 
+  await page.locator('[data-game-view="progression"]').click();
+  await page.locator('[data-unlock="DoubleJump"]').waitFor({ timeout: 60_000 });
+  await shot("37-unlocks.png");
+
   await page.locator('[data-game-view="collision"]').click();
   await page.locator('[data-table-dry]').uncheck();
 
