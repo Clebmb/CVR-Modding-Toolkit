@@ -123,12 +123,12 @@ the file was read back.
   toolkit's own edits folder, with a `.bak` first.
 ## Part two, 13 December 2026
 
-**21 of 39 new phases are built**: 29 (room sheet), 30 (layers), 31 (starts
-and door links), 32 (collision), 37 (patrol), 40 (enemy drop pool), 34 (enemy sheet), 35 (placement palette),
+**22 of 39 new phases are built**: 29 (room sheet), 30 (layers), 31 (starts
+and door links), 32 (collision), 37 (patrol), 40 (enemy drop pool), 51 (flipbook frames), 34 (enemy sheet), 35 (placement palette),
 36 (spawner rules), 46 (music sheet), 47 (sound assignment), 52 (string editor),
 53 (locres), 38 (item sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules),
 55 (save reader), 63 (validation rules), 64 (install gate) and 65 (MCP tools for
-the panels that exist). The other 17 are planned in `docs/ROADMAP.md` and are not
+the panels that exist). The other 16 are planned in `docs/ROADMAP.md` and are not
 claimed here, and phase 33 (room art) is **blocked** on one file: its sheet is
 Oodle Texture 2.9.12, and nothing here unpacks that.
 
@@ -147,6 +147,7 @@ Oodle Texture 2.9.12, and nothing here unpacks that.
 | 32 | Collision | built, 2 things marked | `DAC_000_FG`: 48×28 of 16×16, thickness 64, 327 colliding cells, TS_Collision 8×8 with 51 shapes; a copy with no change has the same SHA-256; thickness 48 written and read back, the game unchanged; a room with no foreground map, a thickness out of range and a copy over the game refused |
 | 37 | Patrol | built, 1 thing marked | 12 trees name a patrol and read in 195 ms; `BT_FleaMan` holds `BTT_FleaManPatrol_C_0` with HighJumpRate 0.3, HighForwardRate 0.7 and two ranges; the shared `BTT_MoveForward` gives MovementRate 1; a read leaves the tree's SHA-256 unchanged; a folder with no `Content` refused with a sentence |
 | 40 | Drop pool | built, 1 thing marked | 13 rows, 10 with a `DropRatio`, 114 in all: Potion 27 (23.7%), PotionSuper 3 (2.6%); `BaseItemDropRate` 0.05 and `GoldenItemDropRate` 0.5 on `BP_Enemy`; the candle groups hold 256, so a ratio is a weight, not a percent; a game with no pool refused with a sentence |
+| 51 | Flipbooks | built, 1 thing marked | 874 books; `FB_DeathSigil` is 12,353 bytes with 5 frames, `SP_DeathSigil_0` to `_4`, each runs 1; no frame rate in the file; the sheet `TEX_DeathSigil` keeps no PNG and is Oodle Texture; a name with no file, a folder with no `Content` and a package that is not a book refused with a sentence |
 | 53 | Locres | built, 2 things marked | 1,412 keys in 3 namespaces, 78 shared texts; a copy with no change has the same SHA-256; one text split from its sibling and read back; cut, magic, version 2 and hash mismatch refused; the 1,412 texts equal the string tables |
 | 52 | String editor | built, 1 thing marked | 1,307 + 103 + 2 real keys in file order; a copy with no change has the same SHA-256; `MenuText_Save` → `Continue` read back, other keys equal; a cut file, a bad count and a wrong header refused |
 | 47 | Sound assignment | built, 2 things marked | 119 rooms and 69 tracks; `DAC_000` `BGM_DarkChapel` → `BGM_LostVillage` in a copy, 119 rows and the game unchanged; 65 tracks unused, 8 rooms with no track |
@@ -160,14 +161,14 @@ Oodle Texture 2.9.12, and nothing here unpacks that.
 | 64 | Install gate | built, 2 things marked | a pending save flag write proved by a temp copy; a bad `MusicId` blocks with 1 error naming `DT_RoomParameter.uasset`, `DAC_000`, `MusicId`; a missing layout leaves the write unproven |
 | 65 | MCP tools | built, 1 thing marked | 25 tools, each matched to its CLI route; `table_set` with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file |
 
-**469 tests pass, 0 fail** (386 core, 71 HTTP, 12 MCP). **41 things are marked**
+**477 tests pass, 0 fail** (392 core, 73 HTTP, 12 MCP). **42 things are marked**
 rather than claimed. The page has a **Game data** tab, and these shots show it:
 `docs/shots/11-game-data-rooms.png`, `12-game-data-enemies.png`,
 `13-game-data-saves.png`, `14-game-data-save-items.png`,
 `15-game-data-save-system.png`, `17-game-data-gate.png`,
 `18-game-data-gate-blocked.png`, `19-items-weapons.png` and
 `20-drops-grid.png`, `21-chests.png`, `22-containers.png` and
-`23-layers.png`, `24-starts.png`, `25-placements.png`, `26-spawners.png`, `27-music.png`, `28-sound.png`, `29-text.png`, `30-locres.png`, `31-collision.png`, `32-patrol.png` and `33-drop-pool.png`.
+`23-layers.png`, `24-starts.png`, `25-placements.png`, `26-spawners.png`, `27-music.png`, `28-sound.png`, `29-text.png`, `30-locres.png`, `31-collision.png`, `32-patrol.png`, `33-drop-pool.png` and `34-flipbooks.png`.
 
 ### The marks (13 to 26)
 
@@ -201,7 +202,7 @@ rather than claimed. The page has a **Game data** tab, and these shots show it:
 25. **The gate proves a temporary layout, not an install.** No install step exists yet (phases 60 and 62), so the gate says what would be written and proves the copy; it does not put anything in the game folder.
 26. **An MCP set keeps nothing unless asked.** `table_set` is a dry run by default; a kept copy needs `dryRun: false` and an `output` outside the table folder.
 27. **`MimicChance` is not read.** A chest's mimic chance is a shape UAssetAPI reports as `other` with no value. The chest card says so and never writes it; no rule guesses at it.
-29. **Room art waits on the Oodle library.** Every room art layer reads: `DAC_000_BG1` is a tile map on `TS_DAC`, `TS_DAC` imports `TEX_Tileset_DAC`, and that package holds its 1350 × 576 pixels as bulk data compressed with Oodle Texture, version 2.9.12. No `.png` is inside it. **Do this one thing:** put `oo2core_win64.dll` version 2.9.12 in the folder that holds `cvr.dll`. The version must match, because Oodle refuses a block from another version. Until then the **Room art** view says so in each layer, and draws no box. Recorded in the phase 33 row, with the size, the format and the version.
+29. **Room art waits on the Oodle library.** Every room art layer reads: `DAC_000_BG1` is a tile map on `TS_DAC`, `TS_DAC` imports `TEX_Tileset_DAC`, and that package holds its 1350 × 576 pixels as bulk data compressed with Oodle Texture, version 2.9.12. No `.png` is inside it. **Do this one thing:** put `oo2core_win64.dll` version 2.9.12 in the folder that holds `cvr.dll`. That one file also unblocks every flipbook picture: a flipbook's frames read today (phase 51), but each frame is a sprite over a sheet like `TEX_DeathSigil`, which keeps no PNG and is compressed the same way. The version must match, because Oodle refuses a block from another version. Until then the **Room art** view says so in each layer, and draws no box. Recorded in the phase 33 row, with the size, the format and the version.
 30. **`DropRatio` is a weight, and the pick is unread.** The ten ratios add to 114, so Potion is 27 of 114 (23.7%), not 27%. The pool's own function keeps `TotalDropRatio` and `CurrentDropRate` and holds no `100.0`, and the candle groups hold 256, so nothing here is a percent. What the comparison does is bytecode this build does not read: the panel shows a share, never a chance, and a game run with a counted drop is what would prove the frequency.
 31. **Patrol is read, never written.** The numbers of a patrol task are blueprint defaults in a `BTT_*` package, and this build writes no blueprint. The **Patrol** view says so at its foot. A tree is only opened when its bytes name a patrol, so a patrol with another name is not seen.
 32. **The gate cuts text out of the package instead of parsing it.** Reading the three string tables took 4.9 s, and the gate went to 7 s. The reader now takes the export map only, then cuts the string table's bytes out of the file where the export says they sit: 1 ms to 28 ms per table. The gate is 1.9 s to 2.1 s again with the layout. The reads still prove the same 1,412 keys and the locres still holds them equal.

@@ -8,6 +8,7 @@ import { TextPanel } from "./TextPanel";
 import { CollisionPanel } from "./CollisionPanel";
 import { PatrolPanel } from "./PatrolPanel";
 import { DropPoolPanel } from "./DropPoolPanel";
+import { FlipbooksPanel } from "./FlipbooksPanel";
 import { StartsPanel } from "./StartsPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
@@ -26,7 +27,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol" | "dropPool">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol" | "dropPool" | "flipbooks">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -153,6 +154,11 @@ export function TablesPage({ onNotice }: Props) {
                 The tile collision of one room: which cells carry a collision shape, the tile sets behind them, and the thickness that
                 scales them. The thickness is written in a copy of the foreground package and read back.
               </>
+            ) : view === "flipbooks" ? (
+              <>
+                The frames of one flipbook: each frame names a sprite and how long it runs. The pixels behind a sprite are compressed with
+                Oodle, so this view shows the frames and says so; it draws no picture and writes nothing.
+              </>
             ) : view === "dropPool" ? (
               <>
                 What an enemy drops: the pool of items, what each one weighs, and the two rates that decide whether a drop happens at all.
@@ -262,6 +268,15 @@ export function TablesPage({ onNotice }: Props) {
               Collision
             </button>
             <button
+              className={`game-view${view === "flipbooks" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "flipbooks"}
+              onClick={() => setView("flipbooks")}
+              data-game-view="flipbooks"
+            >
+              Frames
+            </button>
+            <button
               className={`game-view${view === "dropPool" ? " is-active" : ""}`}
               role="tab"
               aria-selected={view === "dropPool"}
@@ -361,6 +376,7 @@ export function TablesPage({ onNotice }: Props) {
       {view === "collision" && <CollisionPanel onNotice={onNotice} dryRun={dryRun} />}
       {view === "patrol" && <PatrolPanel onNotice={onNotice} />}
       {view === "dropPool" && <DropPoolPanel onNotice={onNotice} />}
+      {view === "flipbooks" && <FlipbooksPanel onNotice={onNotice} />}
 
       {view === "tables" && (
         <>

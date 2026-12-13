@@ -101,6 +101,12 @@ export function DropPoolPanel({ onNotice }: Props) {
             </div>
           )}
 
+          <div className="note note--ok" data-drop-pool-sentence="true">
+            <strong>In one sentence.</strong> {data.withRatio} items share a pool of {data.total} units, and the enemy&apos;s own rate decides
+            whether a drop happens at all: {data.baseItemDropRate} of the time, or {data.goldenItemDropRate} for a golden drop. When it does, the
+            game picks one item by its share of the pool, so Potion comes up about four times as often as PotionSuper.
+          </div>
+
           <div className="note">
             <strong>What DropRatio weighs.</strong> It weighs one item against the others in this one pool: Potion holds 27 of the 114 units, so
             its share is 23.7%. It is not a percent, because the ten values add up past 100, and the candle drop groups of the same game hold a

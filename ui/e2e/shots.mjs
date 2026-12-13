@@ -357,6 +357,11 @@ try {
   await page.locator('[data-drop-pool-item="Potion"]').waitFor({ timeout: 60_000 });
   await shot("33-drop-pool.png");
 
+  await page.locator('[data-game-view="flipbooks"]').click();
+  await page.locator('[data-flipbook-pick]').selectOption("FB_DeathSigil");
+  await page.locator('[data-flipbook-frame="1"]').waitFor({ timeout: 60_000 });
+  await shot("34-flipbooks.png");
+
   await page.locator('[data-game-view="collision"]').click();
   await page.locator('[data-table-dry]').uncheck();
 

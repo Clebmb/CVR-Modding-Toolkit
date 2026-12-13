@@ -6,6 +6,32 @@ export type Finding = {
   message: string;
 };
 
+export type FlipFrame = {
+  index: number;
+  sprite: string;
+  frameRun: number;
+  spritePath: string;
+};
+
+export type FlipbookReport = {
+  name: string;
+  path: string;
+  bytes: number;
+  frames: FlipFrame[];
+  framesPerSecond: number;
+  rateStated: boolean;
+  sheet: string;
+  pixels: string;
+  milliseconds: number;
+};
+
+export type FlipbookResult = {
+  game: string;
+  names: string[];
+  book: FlipbookReport | null;
+  note: string;
+};
+
 export type DropPoolItem = {
   item: string;
   ratio: string;

@@ -1548,7 +1548,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 48 | Track replacement | Ogg and PCM inside `DOS_DarkChapel.uasset` (13.3 MB) | proof on a copy; else marked | optional | Plan, unproven |
 | 49 | Art browser | Texture2D decode to a PNG cache | real `TEX_EnemySpawn`; needs oo2core 2.9.12 | no | Plan, blocked |
 | 50 | Sprite replace | same-size PNG into a texture | proof on a copy | optional | Plan, blocked |
-| 51 | Flipbooks | PaperZD assets | editor plugin only | yes | Plan, optional |
+| 51 | Flipbooks | `FB_*` PaperFlipbook, `SP_*` sprites | real `FB_DeathSigil`, 5 frames; pixels need oo2core 2.9.12 | yes | **Built** (frames read, no picture) |
 | 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | **Built** |
 | 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | **Built** |
 | 54 | Where text shows | rich-text tables and UI references | preview panel | no | Plan |
@@ -1690,6 +1690,35 @@ The payload is a 13-byte header of zeros, the table id, the key count, then that
 
 **Not built.** A room with no placeholder cannot get its first one here; the panel says so. A placeholder cannot be deleted or turned, and its sprite scale is shown read only.
 
+## Phase 51 — Flipbooks [BUILT: FRAMES READ, PIXELS BLOCKED]
+
+**What one book holds, read first.** `FB_DeathSigil.uasset`, 12,353 bytes, holds two exports: `PackageMetaData` and one `PaperFlipbook` of 408 bytes. The book is not a PaperZD asset; it is a Paper2D `PaperFlipbook`.
+
+| What | Value |
+| --- | --- |
+| Frames | 5 keyframes, each one sprite and a run of 1 |
+| Sprites | `SP_DeathSigil_0` to `SP_DeathSigil_4`, in `Content/Character/Boss/Death/Sprite` |
+| Sheet | `TEX_DeathSigil`, in a **sibling** folder `Content/Character/Boss/Death/Texture` |
+| PNG inside the book | none |
+| PNG inside the sheet | none |
+| Rate | no `FramesPerSecond` property in the file, so the panel says "no rate in the file" |
+
+**Frames are reachable, pixels are not.** The frames, their sprite names and their run lengths are plain properties, so the **Frames** view shows them: five rows of `frame 1 · SP_DeathSigil_0 · runs 1`, with the sprite path under each. The picture is not drawn. The sheet `TEX_DeathSigil` keeps no PNG the editor saved, and its pixels are compressed with Oodle Texture, so it needs the same library as phase 33.
+
+**One block, not two.** `BLOCKED.md` item 29 already asks for `oo2core_win64.dll` 2.9.12. It now names the flipbook sheets on the same line, so there is one thing to do and one place to read it. The panel repeats it in its own words under the frames.
+
+**Read only, and nothing changes.** A flipbook is an asset; this build changes no asset. The panel says so at its foot, and a test reads the book and every sheet from a temp copy of the real files.
+
+**A name that does not fit is refused with a sentence.** A name with no file gives `the game has no flipbook named 'X': there is no file of that name under Content`; a name on two files gives `the name 'X' is on 2 files, so the flipbook was not guessed`; a package that is not a book, `SP_DeathSigil_0`, gives `holds no PaperFlipbook export, so nothing was read` and names the classes it does hold.
+
+**The gate learns no rule, and the row says why.** 874 flipbooks exist, and every fault this view can see (a frame with no sprite, a sprite with no sheet) is a fault in his own art files that the game would also fail to draw. Reading them all would cost the gate more than the 2 s it holds now, for a rule that is silent on his folder; the view answers the same question on the book he picks.
+
+**Not tested.** Only the first frame's sheet is looked at, so a book whose later frames use another sheet would show the first one's state. No game run has shown the frame rate, because the property is absent: how fast the book plays is the engine's default here, and this build does not claim a number for it. A PaperZD animation, the other kind of animation asset, was not opened; this game's flipbooks are Paper2D.
+
+**Test.** `FlipbookTests` (6): 874 books listed with `FB_DeathSigil` among them; its 5 frames with `SP_DeathSigil_0` and `/Game/Character/Boss/Death/Sprite/SP_DeathSigil_0`; the pixel sentence names Oodle and `oo2core_win64.dll 2.9.12` and does not claim the pixels are reachable; an unknown name, a folder with no `Content` and a package that is not a book are refused with a sentence. `FlipbookApiTests` (2): the route lists and reads the book, and an unknown name is a typed error. Shot: `docs/shots/34-flipbooks.png`.
+
+**Not built.** No frame, sprite or run length can be changed, and no picture is drawn until the library is there.
+
 ## Phase 40 — Enemy to item link [BUILT, READ ONLY]
 
 **What the link is.** `DT_EnemyDropParameter` is one pool of items, and `BP_Enemy` picks from it. No table names a single enemy beside that pool: `DT_EnemyParameter` has 73 rows and no drop field, so the pool belongs to the enemy class, not to one enemy row.
@@ -1716,6 +1745,8 @@ Three rows hold no `DropRatio` and are not in the pool: `GreatElixir`, `MiracleC
 The pick itself is bytecode. Its function `SpawnRandomDrop` keeps `TotalDropRatio`, `CurrentDropRate` and `RandomFloat`, and the package calls `Divide_DoubleDouble`, `Multiply_DoubleDouble`, `Greater_DoubleDouble` and `RandomFloat`. Its 8,176 bytes hold no `100.0` and no `1.0` constant, so nothing in the function normalises by a hundred. What this build cannot see is the comparison: **the panel shows a share, never a chance**, and the row marks it. A game run with a counted drop, or a disassembly of the function, is what would turn the share into a measured chance.
 
 **The rando Blueprint does not answer it.** `BP_RandoManager` (2,148,937 bytes, 32 function graphs) randomises the items of checks, and its bytes never name `DropRatio`; the word occurs only in `BP_Enemy`, the two drop tables, the candle blueprint and the two row structs. So the rando manager is not the place to look.
+
+**The panel says it in one sentence.** Above the table, in a green note: "10 items share a pool of 114 units, and the enemy's own rate decides whether a drop happens at all: 0.05 of the time, or 0.5 for a golden drop. When it does, the game picks one item by its share of the pool, so Potion comes up about four times as often as PotionSuper." The arithmetic sits under it for anyone who wants it.
 
 **Read only, and nothing changes.** The pool is a table and the two rates are a blueprint default; this build writes neither here. A test reads the pool and the rates over HTTP from a temp copy of the real files, and the panel ends with "This view writes nothing."
 

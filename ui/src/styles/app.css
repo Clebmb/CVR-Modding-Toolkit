@@ -2885,6 +2885,11 @@ input[type="number"] {
   white-space: nowrap;
 }
 
+.flipbook__frame {
+  display: grid;
+  gap: 2px;
+}
+
 .patrol__values {
   display: grid;
   gap: 2px;
