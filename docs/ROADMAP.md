@@ -1542,10 +1542,10 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 42 | Container rules | candle and crate drop groups | real tables | no | **Built** |
 | 43 | Flag browser | save `EventFlags`, `Object/RoomEvent`, `DT_LogicParameter` | 3 flags in `Data0.sav`, paired with 5 event assets | no | **Built** (read only; pairs, no write) |
 | 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter`, `ProgressionList` of `Data0.sav` | 10 unlocks, 23 gates, 10 of 10 in the save | no | **Built** (read only; a map, no write) |
-| 45 | Item graph | `DT_ItemParameter`, its 7 kind tables, `DT_EnemyDropParameter`, save lists | real `Potion` and `Knife` rows | no | **Built** (read only; one card per item) |
+| 45 | Item graph | `DT_ItemParameter`, its 7 kind tables, `DT_EnemyDropParameter`, save lists | real `Potion` and `Knife` rows | no | **Built** (read only; one card per item). The row's earlier title was Logic editor: `DT_LogicParameter` is 229 rows with one field `Target` (`map` or empty), so it holds no door link to edit and no editor is built |
 | 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
 | 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | **Built** |
-| 48 | Track replacement | Ogg and PCM inside `DOS_DarkChapel.uasset` (13.3 MB) | proof on a copy; else marked | optional | Plan, unproven |
+| 48 | Track replacement | `DOS_DarkChapel.uasset` (13,335,456 bytes), its WAV header and the bytes it stores | real track read, and the answer is no | optional | **Not built**: the audio is compressed, the WAV header declares 18,560,000 bytes and the package stores 13,325,272 at 8.00 bits per byte; no Ogg stream; a replacement needs the game's encoder |
 | 49 | Art browser | Texture2D decode to a PNG cache | real `TEX_EnemySpawn`; needs oo2core 2.9.12 | no | Plan, blocked |
 | 50 | Sprite replace | same-size PNG into a texture | proof on a copy | optional | Plan, blocked |
 | 51 | Flipbooks | `FB_*` PaperFlipbook, `SP_*` sprites | real `FB_DeathSigil`, 5 frames; pixels need oo2core 2.9.12 | yes | **Built** (frames read, no picture) |
@@ -1795,6 +1795,34 @@ An unlock the save does not hold still shows a card, marked "not in the save", s
 **Test.** `ProgressionTests` (7): the save holds 10 of 10 and all 23 gates are open; `Height` gives two one-name ways, `Height++` one way of two names and `ThreeStones` one way of three; no gate names a missing unlock; the cards follow the save's order and `DoubleJump` opens `Divekick` alone and `Height++` with `HighJump`; a game with the tables and no save leaves 23 unproven; a game with no table and a game with no `Content` are each refused with a sentence. `ProgressionApiTests` (2): the route shows the 10 unlocks and 23 open gates, and a game with no tables is a typed error. Shot: `docs/shots/37-unlocks.png`.
 
 **Not built.** No unlock can be gained or taken here, no requirement changed, and no save is written.
+
+## Phase 48 — Track replacement [NOT BUILT: THE AUDIO IS COMPRESSED]
+
+**The row asked a question first: can the bytes be swapped at all? The answer is no, and these are the numbers.**
+
+| What was read | The number |
+| --- | --- |
+| `Content/Sound/Music/DOS_DarkChapel.uasset` | 13,335,456 bytes |
+| A WAV header inside it, at offset 10,140 | `RIFF`, `WAVE`, `fmt ` of 16 bytes, 2 channels, 44,100 Hz, 16 bits, then `data` |
+| The size that header declares | **18,560,000** bytes, which is 4,640,000 frames of 4 bytes — the exact `TotalSamples` of the row |
+| The bytes the package actually stores | **13,325,272**, from the end of the WAV header to the end of the file |
+| Those stored bytes | **8.00 bits per byte** of entropy, 0.44% zeros: even over all 256 values, which PCM is not |
+| The row itself | `SoundGroup` 0, `NumChannels` 2, `SampleRate` 44,100, `Duration` 105.215416 s, `TotalSamples` 4,640,000 |
+| An Ogg stream | **None**: no `OggS` anywhere in the file, and none of `RADA`, `BINK`, `FSB5`, `MSAD` either |
+
+**What that means.** The header is a plain PCM header, and the bytes after it are not PCM: they are compressed with a codec this build cannot name. A replacement needs three things this build does not have: a decoder to know what is there, the same encoder to make a matching stream, and a rewrite of the WAV size fields and the block header that wraps them. A new track of another length would move every size and offset after it, which is a re-cook, not a swap.
+
+**So the phase is not built, and no picture was drawn.** A waveform drawn from 8.00-bit bytes is not the music; it would be a picture that only looks like proof. A preview is worth having only if it plays, and this one cannot play here.
+
+**What was built instead: a reader that measures and refuses.** `MusicTracks.Read` gives the facts above for one track; `MusicTracks.Replace` refuses every call with the sentence that carries the two sizes and the reason, and writes nothing. It has no panel and no route, because a panel that cannot write or play has nothing to add to phase 46's music sheet, which shows the loop points of the same track.
+
+**A file that does not fit is refused with a sentence.** No `Content` folder: `the game has no Content folder at '…', so no track was read.` No track: `there is no track named '…' under Content/Sound, so nothing was read.` A file with no RIFF header: `'…' holds no RIFF header, so this build cannot tell what its audio is.` No source for a replacement: `there is no file at '…', so nothing was replaced.`
+
+**What would unblock it.** The game's audio encoder, the codec name of the stream, and a writer that can change the sizes around it. Until then this row stays not built, and `C:GamesCVR` stays untouched.
+
+**Test.** `MusicTrackTests` (6): the real track gives 13,335,456 bytes, 2 channels, 44,100 Hz, 18,560,000 declared and less stored, 105.215416 s, 4,640,000 samples, entropy above 7.9 and no Ogg; the refusal names both sizes; a replacement is refused and writes no file; a missing source is refused; a cut copy of 9,000 bytes is refused with its own sentence; a track that is not there is refused by name. No shot: there is nothing to look at.
+
+**Not built.** No byte of any music package is written, and no preview exists.
 
 ## Phase 54 — Where text shows [BUILT, READ ONLY]
 

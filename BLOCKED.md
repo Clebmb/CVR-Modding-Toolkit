@@ -128,12 +128,14 @@ and door links), 32 (collision), 37 (patrol), 40 (enemy drop pool), 51 (flipbook
 36 (spawner rules), 46 (music sheet), 47 (sound assignment), 52 (string editor),
 53 (locres), 38 (item sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules),
 55 (save reader), 63 (validation rules), 64 (install gate) and 65 (MCP tools for
-the panels that exist). The other 12 are planned in `docs/ROADMAP.md` and are not
-claimed here, and phase 33 (room art) is **blocked** on one file: its sheet is
-Oodle Texture 2.9.12, and nothing here unpacks that.
+the panels that exist). The other 11 are planned, 33 is blocked and 48 is refused in `docs/ROADMAP.md`, and none
+of them is claimed here. Phase 33 (room art) waits on one file: its sheet is Oodle
+Texture 2.9.12, and nothing here unpacks that. Phase 48 (track replacement) waits on the
+game's audio encoder: the package stores compressed audio, so a swap would be a re-cook.
 
 | Phase | What it is | State | What it needs |
 | --- | --- | --- | --- |
+| 48 | Track replacement | not built | `DOS_DarkChapel.uasset` is 13,335,456 bytes with a WAV header at 10,140 that declares 18,560,000 bytes of 16-bit stereo PCM at 44,100 Hz; the package stores 13,325,272 bytes at 8.00 bits per byte, and no `OggS` stream is inside it. So the audio is compressed with a codec this build cannot name or encode, and a new track would move every size after it: a re-cook, not a swap. `MusicTracks.Replace` refuses with that sentence and writes nothing. |
 | 33 | Room art | blocked | `DAC_000_BG1` reads, and its sheet `TEX_Tileset_DAC` is 1350 × 576 pixels, 18 × 18 per tile, with no PNG inside; the pixels are `OodleTextureSdkVersion` 2.9.12. Put `oo2core_win64.dll` 2.9.12 in the folder that holds `cvr.dll`. |
 
 | Phase | What it is | State | The number that proves it |
@@ -165,7 +167,7 @@ Oodle Texture 2.9.12, and nothing here unpacks that.
 | 64 | Install gate | built, 2 things marked | a pending save flag write proved by a temp copy; a bad `MusicId` blocks with 1 error naming `DT_RoomParameter.uasset`, `DAC_000`, `MusicId`; a missing layout leaves the write unproven |
 | 65 | MCP tools | built, 1 thing marked | 25 tools, each matched to its CLI route; `table_set` with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file |
 
-**513 tests pass, 0 fail** (419 core, 82 HTTP, 12 MCP). **47 things are marked**
+**519 tests pass, 0 fail** (425 core, 82 HTTP, 12 MCP). **48 things are marked**
 rather than claimed. The page has a **Game data** tab, and these shots show it:
 `docs/shots/11-game-data-rooms.png`, `12-game-data-enemies.png`,
 `13-game-data-saves.png`, `14-game-data-save-items.png`,
@@ -209,7 +211,8 @@ rather than claimed. The page has a **Game data** tab, and these shots show it:
 29. **Room art waits on the Oodle library.** Every room art layer reads: `DAC_000_BG1` is a tile map on `TS_DAC`, `TS_DAC` imports `TEX_Tileset_DAC`, and that package holds its 1350 × 576 pixels as bulk data compressed with Oodle Texture, version 2.9.12. No `.png` is inside it. **Do this one thing:** put `oo2core_win64.dll` version 2.9.12 in the folder that holds `cvr.dll`. That one file also unblocks every flipbook picture: a flipbook's frames read today (phase 51), but each frame is a sprite over a sheet like `TEX_DeathSigil`, which keeps no PNG and is compressed the same way. The version must match, because Oodle refuses a block from another version. Until then the **Room art** view says so in each layer, and draws no box. Recorded in the phase 33 row, with the size, the format and the version.
 30. **`DropRatio` is a weight, and the pick is unread.** The ten ratios add to 114, so Potion is 27 of 114 (23.7%), not 27%. The pool's own function keeps `TotalDropRatio` and `CurrentDropRate` and holds no `100.0`, and the candle groups hold 256, so nothing here is a percent. What the comparison does is bytecode this build does not read: the panel shows a share, never a chance, and a game run with a counted drop is what would prove the frequency.
 31. **Most texts are shown by code, not by a widget.** The widgets name some keys: `MenuText_Save` is in `UW_GuideEntry` and `UW_SelectableAction`. `ItemName_QuickSlide` is a real key and no widget names it, because the game's code shows it. The **Where** view reports what it finds and says when it finds nothing; it does not claim a key is unused.
-32. **An item answers what it is and what uses it in one card.** `Potion` is a base row with limit 9, a `ConsumableParameter` row with `EffectValue` 0.1, a pool row at 27 of 114 (23.7%) and a place in `ConsumableList`. `Knife` names `SpawnClass` `/Game/Character/Player/Soma/Weapon/Knife/BP_Knife`, which is a package that is there. A name a pool or a save list holds with no row is the fault that breaks a run, and it is on that name's own card. A candle drop is a pickup, not an item.
+32. **A music track cannot be replaced here.** `DOS_DarkChapel.uasset` is 13,335,456 bytes: a WAV header at 10,140 declares 18,560,000 bytes of 16-bit stereo PCM at 44,100 Hz, and the package stores 13,325,272 bytes that are 8.00 bits per byte with no `OggS` stream. Those bytes are compressed with a codec this build cannot name, so a replacement needs the game's encoder and a rewrite of the sizes around it. The phase is not built, and no waveform was drawn, because a picture of compressed bytes is not the music.
+33. **An item answers what it is and what uses it in one card.** `Potion` is a base row with limit 9, a `ConsumableParameter` row with `EffectValue` 0.1, a pool row at 27 of 114 (23.7%) and a place in `ConsumableList`. `Knife` names `SpawnClass` `/Game/Character/Player/Soma/Weapon/Knife/BP_Knife`, which is a package that is there. A name a pool or a save list holds with no row is the fault that breaks a run, and it is on that name's own card. A candle drop is a pickup, not an item.
 33. **A requirement is a list of ways, and a way is a list of unlocks.** `Height` is `DoubleJump` or `HighJump`; `Height++` needs both; `ThreeStones` needs the three stones. The save answers a gate from `ProgressionList`, not from `EventFlags`, and holds 10 of 10, so every gate is open. Which door asks for a gate is in no table: `DT_LogicParameter` names rooms and a `map` target, so the panel gives the save's word and nothing more. A gate that names an unlock with no row shows as unproven.
 34. **The logic table holds no flag.** `DT_LogicParameter` has 229 rows and one field, `Target`: a row names a room and a door. The flag pairing is the save against `Object/RoomEvent`, where an asset is `BP_<flag>.uasset`. A flag inside a longer name, like `DraculaStone` in `DraculaThreeStones`, is not a pair, and a test holds that.
 33. **Patrol is read, never written.** The numbers of a patrol task are blueprint defaults in a `BTT_*` package, and this build writes no blueprint. The **Patrol** view says so at its foot. A tree is only opened when its bytes name a patrol, so a patrol with another name is not seen.
