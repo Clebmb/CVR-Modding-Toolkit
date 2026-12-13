@@ -28,7 +28,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void The_whole_event_flag_set_written_back_gives_the_same_bytes()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         SaveEditReport report = SaveSplice.SameValue(Save, Output("flags-same.sav"), "EventFlags");
 
@@ -40,7 +40,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void The_whole_consumable_array_written_back_gives_the_same_bytes()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         SaveEditReport report = SaveSplice.SameValue(Save, Output("items-same.sav"), "ConsumableList");
 
@@ -52,7 +52,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void A_flag_added_and_then_cleared_gives_the_bytes_of_his_save()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         string added = Output("flag-added.sav");
         SaveEditReport report = SaveSplice.SetFlag(Save, added, "TEST_56_FLAG", true);
@@ -71,7 +71,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void A_real_item_row_not_in_the_list_is_added_and_every_other_property_is_unchanged()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         SaveFile save = Read(Save);
         string[] held = Names(save, "ConsumableList");
@@ -97,7 +97,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void A_progression_entry_is_added_and_then_removed_to_the_same_bytes()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         SaveFile save = Read(Save);
         string[] held = Names(save, "ProgressionList");
@@ -116,7 +116,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void A_flag_already_set_is_refused_in_its_own_sentence()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         SaveEditException error = Assert.Throws<SaveEditException>(() => SaveSplice.SetFlag(Save, Output("x.sav"), "STR_000_Intro", true));
 
@@ -127,7 +127,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void A_flag_that_is_not_there_to_clear_is_refused_and_the_three_it_holds_are_named()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         SaveEditException error = Assert.Throws<SaveEditException>(() => SaveSplice.SetFlag(Save, Output("x.sav"), "NOT_A_FLAG", false));
 
@@ -139,7 +139,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void An_item_already_in_the_list_is_refused_in_its_own_sentence()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         string held = Names(Read(Save), "ConsumableList")[0];
         SaveEditException error = Assert.Throws<SaveEditException>(() => SaveSplice.SetListItem(Save, Output("x.sav"), "ConsumableList", held, true, Game));
@@ -151,7 +151,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void An_item_that_is_not_there_to_remove_is_refused_in_its_own_sentence()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         SaveEditException error = Assert.Throws<SaveEditException>(() => SaveSplice.SetListItem(Save, Output("x.sav"), "ConsumableList", "NOT_A_REAL_ROW", false, Game));
 
@@ -162,7 +162,7 @@ public sealed class SaveSpliceTests : IDisposable
     [Fact]
     public void A_name_that_is_not_a_row_of_the_item_table_is_refused_with_the_row_count()
     {
-        if (!Ready) return;
+        Assert.True(Ready, $"this test needs his save and his game folder at {Game}, and one is not there");
 
         SaveEditException error = Assert.Throws<SaveEditException>(() => SaveSplice.SetListItem(Save, Output("x.sav"), "ConsumableList", "NOT_A_REAL_ROW", true, Game));
 

@@ -21,7 +21,7 @@ public sealed class SaveEditTests : IDisposable
     [Fact]
     public void A_copy_reads_back_as_the_same_bytes()
     {
-        if (!HasSave) return;
+        Assert.True(HasSave, $"this test needs his save at {Save}, and it is not there");
 
         string output = Path.Combine(_root, "copy.sav");
         SaveEditReport report = SaveEdit.Copy(Save, output);
@@ -37,7 +37,7 @@ public sealed class SaveEditTests : IDisposable
     [Fact]
     public void DeathCount_is_set_in_place_and_every_other_property_reads_the_same()
     {
-        if (!HasSave) return;
+        Assert.True(HasSave, $"this test needs his save at {Save}, and it is not there");
 
         string output = Path.Combine(_root, "deaths.sav");
         SaveEditReport report = SaveEdit.SetDeaths(Save, output, 7);
@@ -59,7 +59,7 @@ public sealed class SaveEditTests : IDisposable
     [Fact]
     public void A_death_count_below_the_range_is_refused_with_the_range_named()
     {
-        if (!HasSave) return;
+        Assert.True(HasSave, $"this test needs his save at {Save}, and it is not there");
 
         SaveEditException error = Assert.Throws<SaveEditException>(() => SaveEdit.SetDeaths(Save, Path.Combine(_root, "bad.sav"), -1));
 
@@ -71,7 +71,7 @@ public sealed class SaveEditTests : IDisposable
     [Fact]
     public void A_death_count_above_the_range_is_refused_with_the_range_named()
     {
-        if (!HasSave) return;
+        Assert.True(HasSave, $"this test needs his save at {Save}, and it is not there");
 
         SaveEditException error = Assert.Throws<SaveEditException>(() => SaveEdit.SetDeaths(Save, Path.Combine(_root, "bad.sav"), 1_000_000));
 
@@ -82,7 +82,7 @@ public sealed class SaveEditTests : IDisposable
     [Fact]
     public void The_same_path_for_source_and_output_is_refused()
     {
-        if (!HasSave) return;
+        Assert.True(HasSave, $"this test needs his save at {Save}, and it is not there");
 
         SaveEditException error = Assert.Throws<SaveEditException>(() => SaveEdit.Copy(Save, Save));
 

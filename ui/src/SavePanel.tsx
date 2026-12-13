@@ -125,6 +125,11 @@ export function SavePanel({ onNotice }: Props) {
 
   return (
     <div className="save-panel" data-save-panel>
+      <p className="save-intro" data-save-intro>
+        The four writes on a copy of the save: a death count, a flag set or cleared, an item added or removed, and a progression entry
+        added or removed. The panel names the source and the copy, and a refusal stays beside the control that caused it.
+      </p>
+
       <p className="save-copy" data-save-copy>
         {state.note} The source is <code className="save-path">{state.source}</code> and the copy is{" "}
         <code className="save-path">{state.output}</code>. The source is never written.

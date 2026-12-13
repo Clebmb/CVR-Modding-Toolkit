@@ -166,10 +166,7 @@ export function TablesPage({ onNotice }: Props) {
                 written here.
               </>
             ) : view === "save" ? (
-              <>
-                The four writes on a copy of the save: a death count, a flag set or cleared, an item added or removed, and a progression
-                entry added or removed. The panel names the source and the copy, and a refusal stays beside the control that caused it.
-              </>
+              <>{null}</>
             ) : view === "items" ? (
               <>
                 One item&apos;s card: what it is, what its use points at, where it can drop, and what holds it. A name a pool or a save list

@@ -41,7 +41,13 @@ public static class SaveEditorApi
         {
             try
             {
-                rows = GameTables.Read(gameFolder, "Item/DT_ItemParameter").Rows.Select(row => row.Name).ToArray();
+                // One read, in ItemGraph, the same code the status bar's count comes from.
+                rows = Cvr.Core.Items.ItemGraph.RowNames(gameFolder).ToArray();
+
+                if (rows.Length == 0)
+                {
+                    tableNote = $"The item table read 0 rows from '{gameFolder}', so the picker offers the {items.Length} names the save holds. The status bar reads its count from the same function, and this read found no row.";
+                }
             }
             catch (Exception problem)
             {

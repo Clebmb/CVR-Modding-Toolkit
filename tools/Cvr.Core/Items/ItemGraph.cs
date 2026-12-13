@@ -61,6 +61,13 @@ public sealed record ItemReport(
 /// </summary>
 public static class ItemGraph
 {
+    /// <summary>The item table's rows, read once, so one count serves the status bar and every panel.</summary>
+    public static IReadOnlyList<string> RowNames(string gameFolder) =>
+        Table(gameFolder, BaseTable).Rows.Select(row => row.Name).ToArray();
+
+    /// <summary>Where the item table sits, resolved by the same code that reads it.</summary>
+    public static string RowPath(string gameFolder) => Cvr.Core.Tables.GameTables.PathOf(gameFolder, BaseTable);
+
     /// <summary>The base table every item has a row in.</summary>
     public const string BaseTable = "DT_ItemParameter";
 

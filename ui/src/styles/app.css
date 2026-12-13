@@ -3077,3 +3077,5 @@ input[type="number"] {
 .save-problem { margin: 0; color: #ff9d9d; font-size: 0.88rem; }
 .save-result { margin: 0; font-size: 0.9rem; opacity: 0.9; }
 .save-held { margin: 0; font-size: 0.82rem; }
+
+.save-intro { margin: 0; line-height: 1.5; max-width: none; }
