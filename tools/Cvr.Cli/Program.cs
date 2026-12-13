@@ -66,6 +66,7 @@ internal static class Program
             "table" => TableCommand(args[1..]),
             "art" => ArtCommand(args[1..]),
             "text" => TextCommand(args[1..]),
+            "stored" => StoredCommand(args[1..]),
             "exe" => ExeCommand(args[1..]),
             "iostore" => IoStoreCommand(args[1..]),
             "save" => SaveCommand(args[1..]),
@@ -2537,6 +2538,90 @@ internal static class Program
     }
 
     private static bool IsModError(Exception error) => error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or InvalidOperationException or DirectoryNotFoundException;
+
+    /// <summary>
+    /// The shipped build's own file list, split into cooked packages and stored files: the
+    /// stored ones are the only files a pak can replace.
+    /// </summary>
+    private static int StoredCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: stored needs a word: list.");
+            return Usage(2);
+        }
+
+        string? install = null;
+        bool json = false;
+        var rest = new List<string>();
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--install":
+                    if (!TryValue(args, ref index, "--install", out install)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    return Unknown($"stored {args[0]} {args[index]}");
+            }
+        }
+
+        if (args[0] != "list" || string.IsNullOrWhiteSpace(install))
+        {
+            Console.Error.WriteLine($"{ToolName}: stored list needs --install <folder>, the folder that holds the game's own folder.");
+            return Usage(2);
+        }
+
+        try
+        {
+            Deployment.ShippedInventory inventory = Deployment.ShippedFiles.Scan(install);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    install = inventory.InstallFolder,
+                    files = inventory.Files.Count,
+                    stored = inventory.Stored.Count,
+                    cooked = inventory.Cooked.Count,
+                    kinds = inventory.ByKind,
+                    png = inventory.StoredWith("png"),
+                    svg = inventory.StoredWith("svg"),
+                    font = inventory.StoredWith("ttf") + inventory.StoredWith("ufont"),
+                    locres = inventory.StoredWith("locres"),
+                    items = inventory.Stored,
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"install    : {inventory.InstallFolder}");
+            Console.WriteLine($"files      : {inventory.Files.Count}");
+            Console.WriteLine($"cooked     : {inventory.Cooked.Count} packages");
+            Console.WriteLine($"stored     : {inventory.Stored.Count} files");
+            Console.WriteLine($"png/svg    : {inventory.StoredWith("png")}/{inventory.StoredWith("svg")}");
+            Console.WriteLine($"fonts      : {inventory.StoredWith("ttf") + inventory.StoredWith("ufont")}");
+            Console.WriteLine($"locres     : {inventory.StoredWith("locres")}");
+            Console.WriteLine();
+
+            foreach (Deployment.ShippedFile file in inventory.Stored)
+            {
+                Console.WriteLine($"  {file.Path}");
+            }
+
+            Console.WriteLine();
+            Console.WriteLine(inventory.Summary());
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
 
     /// <summary>
     /// The game's text: what the locres holds, and one string changed into a pak that
@@ -5296,6 +5381,7 @@ internal static class Program
               {{ToolName}} table list --game <folder> [--json]
               {{ToolName}} table show --game <folder> --table <key> [--row <name>] [--json]
               {{ToolName}} table set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset> [--dry-run]
+              {{ToolName}} stored list --install <folder> [--json]
               {{ToolName}} text list --project <folder> [--like <word>] [--json]
               {{ToolName}} text pak --project <folder> --key <ns.key> --value <text> --pak <file.pak> [--json]
               {{ToolName}} art list --game <folder> [--folder <path>] [--json]

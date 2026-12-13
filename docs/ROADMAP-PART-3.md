@@ -277,18 +277,44 @@ The written table is **83,768 bytes** (ten bytes more). Its namespace, key names
 
 **The one run.** Start the game. Look at the title screen line that says "Press any button". It should say **"MOD WORKS - PRESS A BUTTON"**. Then remove the pack with `cvr paks remove ZZZ_toolkit_cvr_text_P.pak --game C:\Games\CVR\CVR` (tool `pak_remove`), and the text is the game's again.
 
-**What a stored-file override can and cannot change:**
+**What a stored-file override can and cannot change** (corrected by phase 83's count):
 
 | Can | Cannot |
 | --- | --- |
-| the text table (`locres`) | any class: character, enemy, weapon, ability, item class, room event |
-| a stored icon or image (`png`, `svg`) | any table row: enemy, weapon, item, ability stats |
-| a stored font (`ttf`) | a room's inside: tiles, platforms, ledges, placed enemies |
-| a stored config file (`ini`) | new art, and new music |
+| the text table (`locres`), 4 of them | any class: character, enemy, weapon, ability, item class, room event |
+| a config file (`ini`), the project file and the plugin lists | any table row: enemy, weapon, item, ability stats |
+| a shader archive, unproven | a room's inside: tiles, platforms, ledges, placed enemies |
+| — | a picture or a font: the game's own are cooked |
+
+**A picture or a font is not stored.** The manifest lists 421 `png`, 266 `svg`, 15 `ttf` and 14 `ufont`, and **every one of them belongs to the Engine's editor**, not to the game: the pictures are `Engine/Content/Slate/...` editor icons, and the game's own eight fonts under `CVR/Content/Text/Font/` are **cooked font faces**. A pak cannot supply a `.ufont`, because the cooked font face is written by the editor, and no original of it is readable here. So the honest answer to "one stored icon, then a font" is that **neither exists for this game**.
 
 **The panel.** The Packs shelf of the page carries one block in plain words with those two columns, the file path, the byte counts, and the three actions: **Install pack** (`paks install` ⇄ `pak_install`), **Remove pack** (`paks remove` ⇄ `pak_remove`), and the build step (`cvr text pak`). Those two tools are new here: the pak install had a command and a route, and no agent tool, so it now has both.
 
 **Not ticked.** The phase waits on his answer from one game run. If the line changes, it is built; if it does not, the reason is worth knowing before anything else is built on the pak path.
+
+---
+
+## 11c. Phase 83, built: which shipped files a pak can override
+
+**The measurement, from the game's own manifest.** `cvr stored list --install C:\Games\CVR` reads `Manifest_UFSFiles_Win64.txt` (24,563 lines) and splits it:
+
+| What | Number |
+| --- | --- |
+| files listed | **24,563** |
+| cooked packages (`uasset`, `uexp`, `umap`, `ubulk`) | **22,985** |
+| stored files, the only ones a pak can replace | **1,578** |
+| of those, `png` | 421, all `Engine/Content/Slate` editor icons |
+| of those, `svg` | 266, all Engine editor icons |
+| of those, `ttf` | 15, all `Engine/Content/Slate/Fonts` |
+| of those, `ufont` | 14: **8 are the game's own fonts**, `CVR/Content/Text/Font/FF_*`, and 6 are Engine fonts |
+| of those, `locres` | 4, one of them the game's own text |
+| of those, `ini` | 53 |
+
+**The verdict.** The game's own stored files are its text table, its 8 config files, its project file, its 4 plugin lists, its shader archives and one asset registry. There is **no stored picture and no stored font of the game's own**: the pictures belong to the Engine's editor, and the game's fonts are cooked font faces, which this build cannot write. So the panel's earlier claim that an icon or a font can be overridden is withdrawn and replaced with the counted one.
+
+**What it adds.** `cvr stored list --install <folder> [--json]`, `ShippedFiles` in the core (a five-line split with tests on the real manifest), and a corrected block on the Packs shelf that says what a stored file can change, in the counted words.
+
+**Test.** `ShippedFilesTests` (4): 24,563 listed, 22,985 cooked, 1,578 stored and the two add up; the text table is stored and a blueprint is cooked; no `CVR/`-owned picture or font is stored, the game's 8 fonts are `ufont` and all 14 `ufont` are stored; the kind counts add up, with `locres` 4, `png` 421, `svg` 266 and 29 `ttf`+`ufont`.
 
 ---
 

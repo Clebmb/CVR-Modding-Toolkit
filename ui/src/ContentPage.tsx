@@ -128,9 +128,9 @@ export function ContentPage({ shelf, onNotice }: Props) {
         <aside className="note" data-pak-override="true">
           <strong>A pack can change a file the game stores as it is.</strong>
           <p>
-            The text table, an icon, a font and a config file are stored whole, so a pack that mounts after the game's own
-            can replace one. Nothing else is reachable this way: a class, a table row, a room's inside, new art and new
-            music are cooked, and cooked files need the game's own encoder, which this machine does not have.
+            The text table, a config file, the project file and a plugin list are stored whole, so a pack that mounts after
+            the game's own can replace one. The game's own pictures and fonts are not stored: they are cooked packages,
+            like every class and table row, and a cooked file needs the game's own encoder, which this machine does not have.
           </p>
           <p>
             One example that is built: the title text “Press any button” becomes “MOD WORKS - PRESS A BUTTON”. The pack is
