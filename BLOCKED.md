@@ -1,20 +1,37 @@
 # What is blocked, and what to do
 
-**Short version.** **34 of the 39 phases are built.** One is built in part. **Two limits stand**, and neither is a task you can finish: the game's shipped container cannot be read, and the game's music has its own encoder. **One thing waits on you**: a game run, when you want the pak proved.
+**Short version.** **34 of the 39 phases are built.** One is built in part, and two are built in part on the art. **Two limits stand**, and neither is a task you can finish: the compressed pixels cannot be read, and the game's music has its own encoder. **The art limit shrank** on 13 December 2026: the source project keeps 27 textures whose PNG cuts out whole, and the room art is still not among them. **One thing waits on you**: a game run, when you want the pak proved.
 
 ---
 
-## 1. The game's shipped container: a limit, not a task
+## 1. The compressed pixels: a limit, not a task
 
-**What it stops:** reading the game's own shipped assets — every picture, every table inside the shipped build, and the pak mount proof of phase 62.
+**What it stops:** the room art (**0 of 112 rooms**), **717 of the 744 textures** of the source project — every character sheet, every boss sheet, every background and tile sheet — every table inside the shipped build, and the pak mount proof of phase 62.
 
-**In plain words.** The toolkit cannot read the game's shipped container. Two things stop it. First, the container's file records name each file's **size** and not a **usable place**: the sizes are right (the enemy table is 18,847 bytes), and the places do not point at the file's bytes. Second, the data behind those records is **Oodle-compressed**, and the game keeps that decoder **inside its own program** (`CVR-Win64-Shipping.exe`): the program imports no Oodle library, exports no Oodle function, and no `oo2core` file exists anywhere on this machine. So no file can be added to make it work.
+**What it does not stop:** **27 textures** keep the artist's PNG inside the source package, and phases 49 and 50 are built on them: the art browser shows all 27, and a same-size PNG replaces one in a copy, checked three ways.
+
+**In plain words.** Two things stop the rest. First, the pixels are **Oodle-compressed**: 738 of the 744 texture assets carry `OodleTextureSdkVersion`, and the game keeps that decoder **inside its own program** (`CVR-Win64-Shipping.exe`): the program imports no Oodle library, exports no Oodle function, and no `oo2core` file exists anywhere on this machine. Second, the shipped container's file records name each file's **size** and not a **usable place**: the sizes are right (the enemy table is 18,847 bytes), and the places do not point at the file's bytes. So no file can be added to make either work.
+
+**What the source project was searched for, and found (13 December 2026).** `C:\Users\User\Documents\CVR\Content`: 10,423 `.uasset`, 116 `.umap`, and **no** `.png` or `.tga` beside them — the only pictures in the project are the launcher's `CVR.png`, `seed-panel.png` and plugin icons, and none is game art.
+
+| What was counted | Number |
+| --- | --- |
+| texture assets | 744 |
+| keep a PNG that cuts out whole | **27** |
+| hold the PNG signature but not a PNG stream | 656 |
+| hold no picture at all | 61 |
+| carry `OodleTextureSdkVersion` | 738 |
+| tile sheets `TEX_Tileset_*` | 11 |
+| tile sheets that keep a PNG | **0** |
+| room maps | 112 (DAC 27, END 3, MET 49, STR 1, UMZ 32) |
+| rooms whose art can be drawn | **0** |
 
 **How the place was closed.** A last probe tested four bases for three files, and no base put a cooked-package magic on the record's place. The container says one partition, and the 10,126 plain package headers in its 617 MB of data all start past 85,473,344, while the largest place in the table is 16,743,936. Nothing more is spent on it.
 
 **What still works without it:**
 
 - the source project's assets, which is the toolkit's main path;
+- 27 textures as PNGs, and a same-size replacement of one in a copy;
 - saves (read and edit a copy, with a read-back);
 - layouts: maps, rooms, doors, actors, seeds;
 - tables read from source packages, and a table edit written to a copy;
@@ -51,10 +68,11 @@ Clebmb chose **B**, and it is built: a real pak in `CVR\Content\Paks` beside `CV
 | --- | --- |
 | **34 of 39** | phases built and pushed |
 | 62 | built in part: the pak is written and read back, and an install and its undo are proved; the mount waits on one game run, and that run needs a cooked table, which item 1 stops |
-| 33, 49, 50 | stopped by item 1 |
+| 49, 50 | built in part: 27 of 744 textures show, and those 27 can be replaced at the same size in a copy; the other 717 are stopped by item 1 |
+| 33 | stopped by item 1: 0 of 112 rooms, because all 11 tile sheets keep no PNG |
 | 48 | waits on item 2 |
 | 66, 67 | built: rooms, tables and saves as resources with a third prompt; one write gate with an edit folder, a confirm and an audit log |
-| **592 tests** | pass, 0 fail: 492 core, 84 server, 16 MCP |
+| **599 tests** | pass, 0 fail: 499 core, 84 server, 16 MCP |
 | **39 shots** | of the page, in `docs/shots/` |
 | **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |
 

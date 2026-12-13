@@ -62,6 +62,7 @@ internal static class Program
             "content" => ContentCommand(args[1..]),
             "drop" => DropCommand(args[1..]),
             "table" => TableCommand(args[1..]),
+            "art" => ArtCommand(args[1..]),
             "exe" => ExeCommand(args[1..]),
             "iostore" => IoStoreCommand(args[1..]),
             "save" => SaveCommand(args[1..]),
@@ -2535,6 +2536,166 @@ internal static class Program
     private static bool IsModError(Exception error) => error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or InvalidOperationException or DirectoryNotFoundException;
 
     /// <summary>
+    /// The art of a source project: every texture with whether it keeps a PNG, one PNG cut
+    /// out of its package, and a same-size replacement written to a copy.
+    /// </summary>
+    private static int ArtCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: art needs a word: list, show or replace.");
+            return Usage(2);
+        }
+
+        string word = args[0];
+        string? game = null;
+        string? file = null;
+        string? folder = null;
+        string? png = null;
+        string? output = null;
+        bool json = false;
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--file":
+                    if (!TryValue(args, ref index, "--file", out file)) return Usage(2);
+                    break;
+                case "--folder":
+                    if (!TryValue(args, ref index, "--folder", out folder)) return Usage(2);
+                    break;
+                case "--png":
+                    if (!TryValue(args, ref index, "--png", out png)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    return Unknown($"art {word} {args[index]}");
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: art {word} needs --game <folder>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            switch (word)
+            {
+                case "list":
+                {
+                    IReadOnlyList<SourceTexture> textures = TextureArt.Scan(game, folder);
+                    int withPng = textures.Count(texture => texture.HasPng);
+
+                    if (json)
+                    {
+                        Console.WriteLine(JsonSerializer.Serialize(new
+                        {
+                            game = System.IO.Path.GetFullPath(game),
+                            count = textures.Count,
+                            withPng,
+                            withoutPng = textures.Count - withPng,
+                            textures,
+                        }, JsonOptions));
+                        return 0;
+                    }
+
+                    Console.WriteLine($"textures   : {textures.Count}");
+                    Console.WriteLine($"with a PNG : {withPng}");
+                    Console.WriteLine($"no PNG     : {textures.Count - withPng}");
+
+                    foreach (SourceTexture texture in textures.Take(20))
+                    {
+                        Console.WriteLine($"  {texture.Describe()}");
+                    }
+
+                    return 0;
+                }
+
+                case "show":
+                {
+                    if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(output))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: art show needs --file and --out.");
+                        return Usage(2);
+                    }
+
+                    PngImage image = TextureArt.Read(game, file);
+                    File.WriteAllBytes(output, image.Bytes);
+
+                    if (json)
+                    {
+                        Console.WriteLine(JsonSerializer.Serialize(new
+                        {
+                            game = System.IO.Path.GetFullPath(game),
+                            file,
+                            width = image.Width,
+                            height = image.Height,
+                            bytes = image.Bytes.Length,
+                            sha256 = Convert.ToHexString(SHA256.HashData(image.Bytes)).ToLowerInvariant(),
+                            out_ = System.IO.Path.GetFullPath(output),
+                        }, JsonOptions));
+                        return 0;
+                    }
+
+                    Console.WriteLine($"file       : {file}");
+                    Console.WriteLine($"size       : {image.Width} × {image.Height}");
+                    Console.WriteLine($"bytes      : {image.Bytes.Length}");
+                    Console.WriteLine($"sha256     : {Convert.ToHexString(SHA256.HashData(image.Bytes)).ToLowerInvariant()}");
+                    Console.WriteLine($"out        : {System.IO.Path.GetFullPath(output)}");
+
+                    return 0;
+                }
+
+                case "replace":
+                {
+                    if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(png) || string.IsNullOrWhiteSpace(output))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: art replace needs --file, --png and --out.");
+                        return Usage(2);
+                    }
+
+                    TextureReplaceResult result = TextureArt.Replace(game, file, File.ReadAllBytes(png), output);
+
+                    if (json)
+                    {
+                        Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+                        return result.Proven ? 0 : 1;
+                    }
+
+                    Console.WriteLine(result.Summary());
+                    Console.WriteLine($"bytes      : {result.BytesBefore} → {result.BytesAfter}");
+                    Console.WriteLine($"same size  : {result.SameSize}");
+                    Console.WriteLine($"rest same  : {result.RestUnchanged}");
+                    Console.WriteLine($"read back  : {result.ReadsBack}");
+                    Console.WriteLine($"out        : {result.Output}");
+                    Console.WriteLine($"sha256     : {result.Sha256}");
+
+                    return result.Proven ? 0 : 1;
+                }
+
+                default:
+                    return Unknown($"art {word}");
+            }
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
     /// What one executable asks a DLL for, and which DLLs it names. A library linked into
     /// the file shows no library, which is how linked-in Oodle is told from a shipped DLL.
     /// </summary>
@@ -4754,6 +4915,9 @@ internal static class Program
               {{ToolName}} table list --game <folder> [--json]
               {{ToolName}} table show --game <folder> --table <key> [--row <name>] [--json]
               {{ToolName}} table set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset> [--dry-run]
+              {{ToolName}} art list --game <folder> [--folder <path>] [--json]
+              {{ToolName}} art show --game <folder> --file <path/in/Content> --out <file.png> [--json]
+              {{ToolName}} art replace --game <folder> --file <path/in/Content> --png <file.png> --out <file.uasset> [--json]
               {{ToolName}} exe imports <file.exe> [--json]
               {{ToolName}} iostore <file.utoc> [--find <text>] [--out <file>] [--json]
               {{ToolName}} save info --file <Data0.sav> [--json]

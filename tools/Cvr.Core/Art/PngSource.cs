@@ -43,6 +43,20 @@ public static class PngSource
         return Find(File.ReadAllBytes(path));
     }
 
+    /// <summary>The first chunk header after the signature: a length and the name <c>IHDR</c>.</summary>
+    private static int FirstChunk(byte[] file, int from)
+    {
+        for (int index = from; index < from + 8 && index + 8 <= file.Length; index++)
+        {
+            if (System.Text.Encoding.ASCII.GetString(file, index + 4, 4) == "IHDR")
+            {
+                return index;
+            }
+        }
+
+        return from;
+    }
+
     private static int FindSignature(byte[] file, int from)
     {
         for (int index = from; index <= file.Length - Signature.Length; index++)
@@ -56,14 +70,20 @@ public static class PngSource
         return -1;
     }
 
-    /// <summary>Walk the chunks from the signature to IEND, and keep the exact bytes.</summary>
+    /// <summary>
+    /// Walk the chunks from the signature to IEND and rebuild the PNG. An editor wrote three
+    /// bytes between the signature and the first chunk in this game's packages, so the first
+    /// chunk header is looked for in the eight bytes after the signature, and those bytes are
+    /// left out of the PNG that comes out.
+    /// </summary>
     private static bool TryCut(byte[] file, int start, out PngImage? image)
     {
         image = null;
-        int index = start + Signature.Length;
+        int index = FirstChunk(file, start + Signature.Length);
         int width = 0;
         int height = 0;
         bool first = true;
+        var bytes = new List<byte>(Signature);
 
         while (index + 8 <= file.Length)
         {
@@ -95,10 +115,11 @@ public static class PngSource
             }
 
             int next = index + 12 + length;
+            bytes.AddRange(file.AsSpan(index, next - index).ToArray());
 
             if (type == "IEND")
             {
-                image = new PngImage(file[start..next], width, height);
+                image = new PngImage(bytes.ToArray(), width, height);
                 return true;
             }
 

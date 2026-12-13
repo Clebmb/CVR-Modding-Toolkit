@@ -1531,7 +1531,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 30 | Layers | room `.umap`, `BP_RoomLayer` (3 in `DAC_000`) | real room, move a layer | no | **Built** |
 | 31 | Starts and doors | `.umap` `BP_PlayerStart` and door actors, `DT_LogicParameter` | `DAC_000`: add a start, link a door | no | **Built** |
 | 32 | Collision | room tile map, `TS_Collision` | read first, fixture after | no | **Built** |
-| 33 | Room art | `*_BG1..BG4`, `*_FG` packages | real `DAC_000_BG1`; view needs oo2core 2.9.12 | no | Plan |
+| 33 | Room art | `*_BG1..BG4`, `*_FG` packages | real `DAC_000_BG1`; the source was searched: 0 of 11 tile sheets keep a PNG | no | Plan (**0 of 112 rooms**; the layers read, no picture) |
 | 34 | Enemy sheet | `DT_EnemyParameter` (SEnemyParameter) | real `Skeleton` row | no | **Built** |
 | 35 | Placement palette | `.umap` `BP_EnemyPlaceholder` (`DefaultSpawn`, `DefaultWeight`) | `DAC_000`: add a Skeleton | no | **Built** |
 | 36 | Spawner rules | `DT_SpawnerParameter` | real `Zombie` and `MedusaHead` rows | no | **Built** |
@@ -1547,8 +1547,8 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
 | 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | **Built** |
 | 48 | Track replacement | `DOS_DarkChapel.uasset` (13,335,456 bytes), its WAV header and the bytes it stores | real track read, and the answer is no | optional | **Not built**: the audio is compressed, the WAV header declares 18,560,000 bytes and the package stores 13,325,272 at 8.00 bits per byte; no Ogg stream; a replacement needs the game's encoder |
-| 49 | Art browser | Texture2D decode to a PNG cache | `TEX_EnemySpawn`, 31,862 bytes | no | **Stopped by the Oodle limit**: its pixels are `OodleTextureSdkVersion` 2.9.12 with `CompressionSettings` 0, and the decoder is inside the game's executable and not exported |
-| 50 | Sprite replace | same-size PNG into a texture | `TEX_DeathSigil`, 17,554 bytes | optional | **Stopped by the same limit**: a replacement needs the pixels decoded first |
+| 49 | Art browser | the PNG a source texture keeps | 27 of 744 textures cut to a PNG | no | **Built (in part)**: 27 of 744 textures show; the other 717 keep no PNG stream and their pixels are the Oodle blob |
+| 50 | Sprite replace | same-size PNG into a texture, in a copy | real `TEX_BoneArcher_Arrow` 32 × 6, 232 → 81 bytes, rest unchanged, read back | optional | **Built (in part)**: the same 27 can be replaced, at the same size only, in a copy; the 717 cannot, and no replacement is proved to load in the game |
 | 51 | Flipbooks | `FB_*` PaperFlipbook, `SP_*` sprites | real `FB_DeathSigil`, 5 frames; pixels need the game's decoder | yes | **Built** (frames read, no picture) |
 | 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | **Built** |
 | 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | **Built** |
@@ -1797,16 +1797,59 @@ An unlock the save does not hold still shows a card, marked "not in the save", s
 
 **Not built.** No unlock can be gained or taken here, no requirement changed, and no save is written.
 
-## Phases 49 and 50 — Art browser and sprite replace [BLOCKED ON ONE FILE]
+## Phases 49 and 50 — Art browser and sprite replace [BUILT IN PART: 27 OF 744 TEXTURES]
 
-One texture of each was read, and both are behind the same DLL that phase 33 waits on.
+**What the source project holds.** `C:\Users\User\Documents\CVR\Content` has 744 texture assets, and **27 of them keep the artist's PNG inside the package**, after the cooked data. Those 27 cut out whole, and they are the art these two phases are built on:
 
-| Phase | Texture | Bytes | Pixels |
-| --- | --- | --- | --- |
-| 49 Art browser | `Content/Character/Enemy/Common/Texture/TEX_EnemySpawn` | 31,862 | `OodleTextureSdkVersion` **2.9.12**, `CompressionSettings` 0 |
-| 50 Sprite replace | `Content/Character/Boss/Death/Texture/TEX_DeathSigil` | 17,554 | `OodleTextureSdkVersion` **2.9.12**, `CompressionSettings` 0 |
+| Texture | Pixels | File bytes |
+| --- | --- | --- |
+| `Character/Boss/Dracula/Texture/TEX_DraculaRisingRay_Tail.uasset` | 6 × 22 | 11106 |
+| `Character/Enemy/BlackPanther/Texture/TEX_BlackPantherMorph_Drop.uasset` | 6 × 8 | 10892 |
+| `Character/Enemy/BoneArcher/Texture/TEX_BoneArcher_Arrow.uasset` | 32 × 6 | 10286 |
+| `Character/Enemy/ChosenUne/Texture/TEX_ChosenUne_Leaves.uasset` | 24 × 7 | 10373 |
+| `Character/Enemy/KillerClown/Texture/TEX_KillerClownCardArrow.uasset` | 24 × 7 | 10367 |
+| `Character/Enemy/Necromancer/Texture/TEX_NecromancerEffect.uasset` | 10 × 5 | 11056 |
+| `Character/Enemy/Ripper/Texture/TEX_Ripper_Knife.uasset` | 16 × 6 | 10850 |
+| `Character/Enemy/WingedGuard/Texture/TEX_WingedGuardSpear.uasset` | 63 × 6 | 11206 |
+| `Character/Enemy/WingedSkeleton/Texture/TEX_WingedSkeleton_Spear.uasset` | 63 × 6 | 11144 |
+| `Character/Player/Charlotte/Special/Texture/TEX_SpellCharge.uasset` | 5 × 32 | 10593 |
+| `Character/Player/Soma/Special/Texture/TEX_CaveTrollTongue.uasset` | 16 × 2 | 10532 |
+| `Character/Player/Soma/Special/Texture/TEX_WhipTail.uasset` | 16 × 5 | 10646 |
+| `Character/Player/Soma/Weapon/Misc/Texture/TEX_PlayerShotshell.uasset` | 5 × 6 | 10126 |
+| `Character/Player/Soma/Weapon/Rapier/Texture/TEX_PlayerSwordWhip_Sparkle.uasset` | 14 × 7 | 11022 |
+| `Object/DamageTrap/FallingSpike/Texture/TEX_ChainLink.uasset` | 6 × 130 | 10506 |
+| `Object/RoomEvent/Texture/TEX_IntroDracula_Wineglass.uasset` | 5 × 11 | 10929 |
+| `UI/Config/Texture/TEX_ConfigSeparator.uasset` | 27 × 1 | 10572 |
+| `UI/Guide/Texture/TEX_GuideSeparator.uasset` | 1 × 27 | 9976 |
+| `UI/HUD/Texture/TEX_EffectIcon.uasset` | 76 × 7 | 10798 |
+| `UI/HUD/Texture/TEX_EmptyBar.uasset` | 64 × 3 | 10518 |
+| `UI/HUD/Texture/TEX_HealthBar.uasset` | 64 × 3 | 9742 |
+| `UI/HUD/Texture/TEX_MagicBar.uasset` | 64 × 3 | 9724 |
+| `UI/HUD/Texture/TEX_Star.uasset` | 7 × 7 | 10830 |
+| `UI/Map/Texture/TEX_MapReticle.uasset` | 7 × 7 | 10089 |
+| `UI/Map/Texture/TEX_PlayerIcon_Inner.uasset` | 4 × 4 | 9500 |
+| `UI/Pause/Texture/TEX_ScrollBar.uasset` | 9 × 5 | 10133 |
+| `UI/Widget/Texture/TEX_SpeelChargeFrame.uasset` | 10 × 4 | 9984 |
 
-So the line already written for phase 33 holds both of them, and it went into that one block rather than a second block: put `oo2core_win64.dll` version 2.9.12 in the folder that holds `cvr.dll`. No preview was drawn for either, and no PNG was written. A sprite replace needs the pixels decoded before they can be encoded again, so it waits on the same file as the art browser.
+The other **717** keep no PNG: 656 hold the signature and not a PNG stream (phase 33's paragraph says what that form is), and 61 hold no picture at all. Every character sheet, every boss sheet and every background sheet is among the 717, so the art that a modder usually wants is not here.
+
+**What is built.** Three commands, one core class (`TextureArt`), and a rule for each:
+
+| Command | What it does |
+| --- | --- |
+| `cvr art list --game <folder> [--folder <path>] [--json]` | lists all 744 textures with size, whether a PNG cuts out, and the pixel size; 6 s for the whole project |
+| `cvr art show --game <folder> --file <path> --out <file.png>` | cuts the PNG out and writes it, with its SHA-256 |
+| `cvr art replace --game <folder> --file <path> --png <file.png> --out <copy.uasset>` | writes a same-size PNG over the one in a **copy** of the package |
+
+**Phase 49 — the art browser: 27 of 744 textures show.** Three were cut and looked at: `TEX_BoneArcher_Arrow` 32 × 6, 232 bytes (a wooden arrow shaft), `TEX_ChainLink` 6 × 130, 459 bytes (a chain), `TEX_HealthBar` 64 × 3, 86 bytes. What it cannot show: any of the 717, and that includes the 535 Soma sprite textures and the 11 area tile sheets. The page's **Textures** shelf is still an empty shelf; the browser is in the terminal.
+
+**Phase 50 — sprite replacement: 27 of 744 can be replaced, at the same size only.** A real run: a 32 × 6 PNG of one colour over the 232-byte one in `TEX_BoneArcher_Arrow` gave 10,135 bytes from 10,286, with three checks: the PNG's own length in the copy, every other byte unchanged, and the new PNG read back from the copy. The game folder was not touched: the copy went to the temp folder. What it cannot do: replace any of the 717 (their pixels cannot be read, so a same-size check has nothing to measure), change a texture's size, or prove the game loads the copy — that needs a reimport or a cook, and this build does neither.
+
+**Refusals, each with a sentence.** A texture without a PNG: "keeps no PNG the editor saved, and its pixels are compressed with Oodle Texture…". A PNG of another size: "keeps a 300 × 60 PNG, and the picture given is 16 × 6; a texture is replaced at the same size, so nothing was written." A path outside `Content`: "… is not inside the project's Content folder." A file that is not a PNG is refused before anything is written.
+
+**Test.** `TextureArtTests` (7): 744 textures listed and at least 20 keep a PNG, and no texture without a PNG guesses a size; the arrow cuts at 32 × 6 with a PNG signature and under 4,096 bytes; a tile sheet is refused with the Oodle sentence; a same-size PNG is written into a copy and read back, with the length it should have; a 16 × 6 PNG is refused and writes no file; a path outside `Content` is refused; a PNG with three bytes between its signature and its first chunk is still read (the form the editor writes).
+
+**Small change to the PNG reader.** `PngSource` now looks for the first chunk header in the eight bytes after the signature and leaves those filler bytes out of the picture it returns. It found no new art in this project — the 656 signature files are still refused — but it is what the editor writes beside a real PNG, so the reader accepts it.
 
 ## Phase 48 — Track replacement [NOT BUILT: THE AUDIO IS COMPRESSED]
 
@@ -2183,6 +2226,24 @@ The tree `BT_FleaMan` is 16,021 bytes and holds 9 nodes: a root, two selectors, 
 **Why it is blocked.** The pixels are compressed with Oodle Texture, and only Oodle's own library unpacks them. That library is `oo2core_win64.dll`, and the version must match 2.9.12: Oodle refuses a block written by another version. The toolkit does not ship it and cannot download it.
 
 **What the panel says now, in its own words.** The **Room art** view keeps its `no-image` state for each layer, with this reason: "the sheet … keeps no PNG the editor saved, and its pixels are compressed with Oodle Texture; this build decodes no image from it. A build that reads it needs oo2core_win64.dll 2.9.12 beside cvr.dll." No grey box is drawn.
+
+**The source project, searched for the art (13 December 2026).** `C:\Users\User\Documents\CVR\Content` holds 10,423 `.uasset`, 116 `.umap`, and **no** `.png` or `.tga` beside them: the only pictures in the project are the launcher's `CVR.png` (43,417 bytes), `seed-panel.png` (316,177) and plugin icons, and none of them is game art.
+
+| What was counted in `Content` | Number |
+| --- | --- |
+| texture assets (a `Texture/` path or a `TEX_` name) | **744** |
+| keep a PNG that cuts out whole | **27** (listed under phase 49) |
+| hold the PNG signature but not a PNG stream | 656 |
+| hold no PNG signature at all | 61 |
+| carry `OodleTextureSdkVersion` | 738 |
+| tile sheets, `TEX_Tileset_*` | **11** |
+| tile sheets that keep a PNG | **0** |
+| room maps, `Level/<area>/<area>_NNN.umap` | **112** (DAC 27, END 3, MET 49, STR 1, UMZ 32) |
+| rooms whose layers have a picture | **0** |
+
+**Why the source does not help here.** A room's `*_BG1` and `*_FG` packages name a tile sheet, and the 11 sheets (5 area sheets, their emissive copies, the two `Common` collision sheets and the transition sheet) keep no PNG: their pixels are the Oodle blob, exactly as in the shipped build. So the room art is in no readable form on either side, and **0 of 112 rooms** can be drawn. The one sheet's numbers at the top of this section still hold.
+
+The 656 files with a signature are the ones that look like art and are not: the signature, then three bytes, then an `IHDR` whose data is 11 bytes instead of 13, so a standard reader stops at the second chunk. `TEX_DeathSigil`, 17,554 bytes, keeps it at offset 13,966: `89 50 4e 47 0d 0a 1a 0a | 00 01 2a | 00 00 00 0d | IHDR | 01 2c 00 00 00 3c 08 06 00 00 00`. Nothing is decoded from that form, and the reader says so instead of cutting a broken picture.
 
 **The one thing that unblocks it.** Put `oo2core_win64.dll` 2.9.12 in the folder that holds `cvr.dll`. Then the reader can decompress one block at a time, decode the BC7 or BC1 blocks beneath it, and cut the tiles at 18 × 18.
 
