@@ -124,6 +124,28 @@ export function ContentPage({ shelf, onNotice }: Props) {
         )}
       </header>
 
+      {shelf === "packs" && (
+        <aside className="note" data-pak-override="true">
+          <strong>A pack can change a file the game stores as it is.</strong>
+          <p>
+            The text table, an icon, a font and a config file are stored whole, so a pack that mounts after the game's own
+            can replace one. Nothing else is reachable this way: a class, a table row, a room's inside, new art and new
+            music are cooked, and cooked files need the game's own encoder, which this machine does not have.
+          </p>
+          <p>
+            One example that is built: the title text “Press any button” becomes “MOD WORKS - PRESS A BUTTON”. The pack is
+            84,254 bytes and holds one file, <span className="mono">CVR/Content/Localization/Game/en/Game.locres</span>.
+            Build it with <span className="mono">cvr text pak</span>, then <strong>Install pack</strong> (
+            <span className="mono">cvr paks install</span>, or the tool <span className="mono">pak_install</span>).
+            <strong>Remove pack</strong> (<span className="mono">cvr paks remove</span>) puts the game folder back.
+          </p>
+          <p>
+            The change is visible only after one game run. Install the pack, start the game, look at the title text, then
+            remove the pack.
+          </p>
+        </aside>
+      )}
+
       <div className="content-page__tools">
       <div className="content-page__add">
         <label className="content-page__add-label" htmlFor={`add-${shelf}`}>

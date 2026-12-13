@@ -6,6 +6,8 @@ using Cvr.Core.Art;
 using Cvr.Core.Authoring;
 using Cvr.Core.Content;
 using Cvr.Core.Drops;
+using Deployment = Cvr.Core.Deploy;
+using Cvr.Core.Locres;
 using Cvr.Core.Editor;
 using Cvr.Core.Seeding;
 using Cvr.Core.Saves;
@@ -63,6 +65,7 @@ internal static class Program
             "drop" => DropCommand(args[1..]),
             "table" => TableCommand(args[1..]),
             "art" => ArtCommand(args[1..]),
+            "text" => TextCommand(args[1..]),
             "exe" => ExeCommand(args[1..]),
             "iostore" => IoStoreCommand(args[1..]),
             "save" => SaveCommand(args[1..]),
@@ -2534,6 +2537,120 @@ internal static class Program
     }
 
     private static bool IsModError(Exception error) => error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or InvalidOperationException or DirectoryNotFoundException;
+
+    /// <summary>
+    /// The game's text: what the locres holds, and one string changed into a pak that
+    /// mounts after the game's own, read back and compared byte for byte.
+    /// </summary>
+    private static int TextCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: text needs a word: list or pak.");
+            return Usage(2);
+        }
+
+        string word = args[0];
+        string? project = null;
+        string? like = null;
+        string? key = null;
+        string? value = null;
+        string? pak = null;
+        bool json = false;
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--project":
+                    if (!TryValue(args, ref index, "--project", out project)) return Usage(2);
+                    break;
+                case "--like":
+                    if (!TryValue(args, ref index, "--like", out like)) return Usage(2);
+                    break;
+                case "--key":
+                    if (!TryValue(args, ref index, "--key", out key)) return Usage(2);
+                    break;
+                case "--value":
+                    if (!TryValue(args, ref index, "--value", out value)) return Usage(2);
+                    break;
+                case "--pak":
+                    if (!TryValue(args, ref index, "--pak", out pak)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    return Unknown($"text {word} {args[index]}");
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(project))
+        {
+            Console.Error.WriteLine($"{ToolName}: text {word} needs --project <folder>, the folder that holds Content/Localization.");
+            return Usage(2);
+        }
+
+        try
+        {
+            if (word == "list")
+            {
+                IReadOnlyList<LocresEntry> entries = Deployment.TextPak.Find(project, like);
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(entries, JsonOptions));
+                    return 0;
+                }
+
+                Console.WriteLine($"texts      : {entries.Count}");
+
+                foreach (LocresEntry entry in entries.Take(40))
+                {
+                    Console.WriteLine($"  {entry.Namespace}.{entry.Key}: {entry.Value.Replace('\n', ' ')}");
+                }
+
+                return 0;
+            }
+
+            if (word == "pak")
+            {
+                if (string.IsNullOrWhiteSpace(key) || value is null || string.IsNullOrWhiteSpace(pak))
+                {
+                    Console.Error.WriteLine($"{ToolName}: text pak needs --key, --value and --pak.");
+                    return Usage(2);
+                }
+
+                Deployment.TextPakReport report = Deployment.TextPak.Override(project, key, value, pak);
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+                    return report.Proven ? 0 : 1;
+                }
+
+                Console.WriteLine($"key        : {report.Namespace}.{report.Key}");
+                Console.WriteLine($"old        : {report.OldValue}");
+                Console.WriteLine($"new        : {report.NewValue}");
+                Console.WriteLine($"locres     : {report.LocresBytesBefore} -> {report.LocresBytesAfter} bytes, {report.LocresOut}");
+                Console.WriteLine($"pak        : {report.PakPath}, {report.PakBytes} bytes, sha256 {report.PakSha256}");
+                Console.WriteLine($"mount      : {report.MountPoint}, {report.PakEntries} entry");
+                Console.WriteLine($"entry      : {report.EntryPath}, {report.EntryBytes} bytes, sha256 {report.EntrySha256}");
+                Console.WriteLine($"entry same : {report.EntryMatches}");
+                Console.WriteLine($"reads back : {report.KeyReadsBack}");
+                Console.WriteLine($"summary    : {report.Summary}");
+
+                return report.Proven ? 0 : 1;
+            }
+
+            return Unknown($"text {word}");
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
 
     /// <summary>
     /// The art of a source project: every texture with whether it keeps a PNG, one PNG cut
@@ -5179,6 +5296,8 @@ internal static class Program
               {{ToolName}} table list --game <folder> [--json]
               {{ToolName}} table show --game <folder> --table <key> [--row <name>] [--json]
               {{ToolName}} table set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset> [--dry-run]
+              {{ToolName}} text list --project <folder> [--like <word>] [--json]
+              {{ToolName}} text pak --project <folder> --key <ns.key> --value <text> --pak <file.pak> [--json]
               {{ToolName}} art list --game <folder> [--folder <path>] [--json]
               {{ToolName}} art show --game <folder> --file <path/in/Content> --out <file.png> [--json]
               {{ToolName}} art replace --game <folder> --file <path/in/Content> --png <file.png> --out <file.uasset> [--json]

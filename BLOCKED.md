@@ -66,7 +66,7 @@
 
 **What would lift it:** a mod folder in the game, added by its author. That is the author's call, and nothing in this toolkit can make it.
 
-**What still lands without it:** the castle map (`Maps/*.cvr`), which the shipped game reads loose; saves; and, unproven, a pak that overrides a stored file such as a `locres`, a `png` or a `svg`.
+**What still lands without it:** the castle map (`Maps/*.cvr`), which the shipped game reads loose; saves; and a pak that overrides a stored file such as a `locres`, a `png` or a `svg`, which is built and installed and waits on one game run to be proved.
 
 ---
 
@@ -94,7 +94,8 @@ Clebmb chose **B**, and it is built: a real pak in `CVR\Content\Paks` beside `CV
 | 68 | built (part three): the castle map file takes a room move and writes a copy that reads back; his two real maps write back byte for byte (2,040 and 2,128 bytes) |
 | 69 | built (part three): the castle map page edits and installs a layout into `Maps` with the prior file kept as `.bak`; `layout_install` is the 26th tool, and it needs `confirm true` |
 | 70–80 | held: each writes a file the shipped game cannot read without a cook, and there is no cook here |
-| **612 tests** | pass, 0 fail: 509 core, 84 server, 19 MCP |
+| 82 | built and installed, **waiting on one game run**: a pak of 84,254 bytes that changes one text, `Press any button` → `MOD WORKS - PRESS A BUTTON`, installed as `ZZZ_toolkit_ZZZ_cvr_text_P_P.pak` |
+| **616 tests** | pass, 0 fail: 513 core, 84 server, 19 MCP |
 | **39 shots** | of the page, in `docs/shots/` |
 | **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |
 

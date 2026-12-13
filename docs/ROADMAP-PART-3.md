@@ -209,7 +209,8 @@ Each row: what it builds, what proves it, and whether it needs him. **A** = work
 | 48 | not built: the music codec |
 | 62 | built in part: the pak is written; the mount needs one run |
 | **+14** | part three, phases 68 to 81: **4 reach the game without a cook** (68, 69, 73, 74), **10 need a cook, a run, or research** |
-| **+2 built** | phases **68** and **69** are built, pushed and tested: 612 tests pass, 0 fail |
+| **+2 built** | phases **68** and **69** are built, pushed and tested |
+| **+1 waiting** | phase **82** (text pak) is built and installed, and waits on one game run; **616 tests** pass, 0 fail |
 | **53** | the total after part three |
 
 Of the 14, **11 need nothing from him**; **2 need one cook and one game run** (75, 76); **1 waits on his decision** (the cook against the loader, at the top of this document).
@@ -255,6 +256,37 @@ Of the 14, **11 need nothing from him**; **2 need one cook and one game run** (7
 | install with a backup | **done**, with the prior file kept and hashed |
 
 **Test.** `LayoutInstallTests` (3): a call without confirm names the file and the backup and writes nothing; a call with no game folder says what it needs; an install writes 2,040 bytes with no backup and a second install writes 2,128 and keeps the first as `.bak`. The parity test now holds **26 tools**, each mapped to one command, with `layout_install` ⇄ `layout install`.
+
+---
+
+## 11b. Phase 82, built and waiting on one run: a stored-file override
+
+**The target.** `CVR/Content/Localization/Game/en/Game.locres`, the game's own text table. In the source project it is a plain file of **83,758 bytes**; the shipped build keeps the same file, stored whole, inside its pak. One key in it:
+
+| Key | Shows now | Shows after the change |
+| --- | --- | --- |
+| `SystemText.MenuText_Intro` | **"Press any button"** | **"MOD WORKS - PRESS A BUTTON"** |
+
+The written table is **83,768 bytes** (ten bytes more). Its namespace, key names and hashes are unchanged; the read-back shows the new text and every other key as it was.
+
+**The pak.** `cvr text pak` wrote `ZZZ_cvr_text_P.pak`: **84,254 bytes**, version **11**, mount point **`../../../`**, **1** entry, sha256 `2cd9a31d…`. The entry is `CVR/Content/Localization/Game/en/Game.locres`, **83,768 bytes**, sha256 `ba56e7fc…`, and it reads back **byte for byte equal** to the table that was written.
+
+**Installed.** `cvr paks install` put it in `C:\Games\CVR\CVR\Content\Paks` as **`ZZZ_toolkit_ZZZ_cvr_text_P_P.pak`**, 84,254 bytes. That name sorts after `CVR-Windows.pak`, so the engine mounts it later and its file wins. No file of the game's own was touched.
+
+**The one run.** Start the game. Look at the title screen line that says "Press any button". It should say **"MOD WORKS - PRESS A BUTTON"**. Then remove the pack with `cvr paks remove ZZZ_toolkit_ZZZ_cvr_text_P_P.pak --game C:\Games\CVR\CVR` (tool `pak_remove`), and the text is the game's again.
+
+**What a stored-file override can and cannot change:**
+
+| Can | Cannot |
+| --- | --- |
+| the text table (`locres`) | any class: character, enemy, weapon, ability, item class, room event |
+| a stored icon or image (`png`, `svg`) | any table row: enemy, weapon, item, ability stats |
+| a stored font (`ttf`) | a room's inside: tiles, platforms, ledges, placed enemies |
+| a stored config file (`ini`) | new art, and new music |
+
+**The panel.** The Packs shelf of the page carries one block in plain words with those two columns, the file path, the byte counts, and the three actions: **Install pack** (`paks install` ⇄ `pak_install`), **Remove pack** (`paks remove` ⇄ `pak_remove`), and the build step (`cvr text pak`). Those two tools are new here: the pak install had a command and a route, and no agent tool, so it now has both.
+
+**Not ticked.** The phase waits on his answer from one game run. If the line changes, it is built; if it does not, the reason is worth knowing before anything else is built on the pak path.
 
 ---
 
