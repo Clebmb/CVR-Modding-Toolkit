@@ -1542,7 +1542,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 42 | Container rules | candle and crate drop groups | real tables | no | **Built** |
 | 43 | Flag browser | save `EventFlags` plus room logic rows | `Data0.sav` | no | Plan |
 | 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter` | real `DoubleJump` and `ThreeStones` rows | no | Plan |
-| 45 | Logic editor | `DT_LogicParameter` rows (`DAC_000_0_0_Left`, `DAC_000_Item`) | real row after a read | no | Plan, unread |
+| 45 | Logic editor | `DT_LogicParameter` rows (`DAC_000_0_0_Left`, `DAC_000_Item`) | real row after a read | no | Plan, unread; owns the array entries a door link needs (phase 31 shows the link and writes none) |
 | 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
 | 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | **Built** |
 | 48 | Track replacement | Ogg and PCM inside `DOS_DarkChapel.uasset` (13.3 MB) | proof on a copy; else marked | optional | Plan, unproven |
