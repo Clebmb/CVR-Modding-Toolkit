@@ -271,9 +271,11 @@ The written table is **83,768 bytes** (ten bytes more). Its namespace, key names
 
 **The pak.** `cvr text pak` wrote `ZZZ_cvr_text_P.pak`: **84,254 bytes**, version **11**, mount point **`../../../`**, **1** entry, sha256 `2cd9a31d…`. The entry is `CVR/Content/Localization/Game/en/Game.locres`, **83,768 bytes**, sha256 `ba56e7fc…`, and it reads back **byte for byte equal** to the table that was written.
 
-**Installed.** `cvr paks install` put it in `C:\Games\CVR\CVR\Content\Paks` as **`ZZZ_toolkit_ZZZ_cvr_text_P_P.pak`**, 84,254 bytes. That name sorts after `CVR-Windows.pak`, so the engine mounts it later and its file wins. No file of the game's own was touched.
+**Installed.** `cvr paks install` put it in `C:\Games\CVR\CVR\Content\Paks` as **`ZZZ_toolkit_cvr_text_P.pak`**, 84,254 bytes. That name sorts after `CVR-Windows.pak`, so the engine mounts it later and its file wins. No file of the game's own was touched, and the folder holds **6 files**: the game's five, and this one.
 
-**The one run.** Start the game. Look at the title screen line that says "Press any button". It should say **"MOD WORKS - PRESS A BUTTON"**. Then remove the pack with `cvr paks remove ZZZ_toolkit_ZZZ_cvr_text_P_P.pak --game C:\Games\CVR\CVR` (tool `pak_remove`), and the text is the game's again.
+**The name is added once.** The installer adds its prefix `ZZZ_toolkit_` and its patch marker `_P`, and it strips either one when the name already carries it, in a loop, so `ZZZ_cvr_text_P.pak` and an older doubled name both land as `ZZZ_toolkit_cvr_text_P.pak`.
+
+**The one run.** Start the game. Look at the title screen line that says "Press any button". It should say **"MOD WORKS - PRESS A BUTTON"**. Then remove the pack with `cvr paks remove ZZZ_toolkit_cvr_text_P.pak --game C:\Games\CVR\CVR` (tool `pak_remove`), and the text is the game's again.
 
 **What a stored-file override can and cannot change:**
 

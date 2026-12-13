@@ -55,8 +55,14 @@ public static class PakInstall
     /// <summary>Every file this build adds there starts with this.</summary>
     public const string Prefix = "ZZZ_toolkit_";
 
+    /// <summary>The marker that sorts a pack after the game's own, used on its own in a name.</summary>
+    public const string Leading = "ZZZ_";
+
     /// <summary>And ends with this: a patch pak, mounted later, so its files win.</summary>
-    public const string Suffix = "_P" + PakFile.Extension;
+    public const string Marker = "_P";
+
+    /// <summary>The suffix a name gets: the patch marker and the extension.</summary>
+    public const string Suffix = Marker + PakFile.Extension;
 
     private static readonly char[] Separators = { '/', '\\', ':' };
 
@@ -66,6 +72,32 @@ public static class PakInstall
         ArgumentException.ThrowIfNullOrWhiteSpace(pakFile);
 
         string stem = System.IO.Path.GetFileNameWithoutExtension(pakFile);
+
+        // A name that already carries this build's marks keeps each of them once, so
+        // ZZZ_cvr_text_P.pak and ZZZ_toolkit_cvr_text_P.pak both land as one name, and a
+        // name that was doubled by an older build comes out single.
+        string before;
+
+        do
+        {
+            before = stem;
+
+            if (stem.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                stem = stem[Prefix.Length..];
+            }
+
+            if (stem.StartsWith(Leading, StringComparison.OrdinalIgnoreCase))
+            {
+                stem = stem[Leading.Length..];
+            }
+
+            if (stem.EndsWith(Marker, StringComparison.OrdinalIgnoreCase) && stem.Length > Marker.Length)
+            {
+                stem = stem[..^Marker.Length];
+            }
+        }
+        while (!string.Equals(before, stem, StringComparison.Ordinal));
 
         return CheckName(Prefix + Slug(stem) + Suffix);
     }

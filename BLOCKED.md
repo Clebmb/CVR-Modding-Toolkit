@@ -94,7 +94,7 @@ Clebmb chose **B**, and it is built: a real pak in `CVR\Content\Paks` beside `CV
 | 68 | built (part three): the castle map file takes a room move and writes a copy that reads back; his two real maps write back byte for byte (2,040 and 2,128 bytes) |
 | 69 | built (part three): the castle map page edits and installs a layout into `Maps` with the prior file kept as `.bak`; `layout_install` is the 26th tool, and it needs `confirm true` |
 | 70–80 | held: each writes a file the shipped game cannot read without a cook, and there is no cook here |
-| 82 | built and installed, **waiting on one game run**: a pak of 84,254 bytes that changes one text, `Press any button` → `MOD WORKS - PRESS A BUTTON`, installed as `ZZZ_toolkit_ZZZ_cvr_text_P_P.pak` |
+| 82 | built and installed, **waiting on one game run**: a pak of 84,254 bytes that changes one text, `Press any button` → `MOD WORKS - PRESS A BUTTON`, installed as `ZZZ_toolkit_cvr_text_P.pak` |
 | **616 tests** | pass, 0 fail: 513 core, 84 server, 19 MCP |
 | **39 shots** | of the page, in `docs/shots/` |
 | **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |

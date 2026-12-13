@@ -94,4 +94,13 @@ public sealed class TextPakTests
         Assert.Equal("ZZZ_toolkit_cvr_text_P.pak", PakInstall.TargetName("cvr_text.pak"));
         Assert.True(string.CompareOrdinal(PakInstall.TargetName("cvr_text.pak"), "CVR-Windows.pak") > 0);
     }
+
+    [Fact]
+    public void A_name_that_already_carries_the_marks_keeps_each_of_them_once()
+    {
+        // The installer adds its prefix and its patch marker, and never twice.
+        Assert.Equal("ZZZ_toolkit_cvr_text_P.pak", PakInstall.TargetName("ZZZ_cvr_text_P.pak"));
+        Assert.Equal("ZZZ_toolkit_cvr_text_P.pak", PakInstall.TargetName("ZZZ_toolkit_cvr_text_P.pak"));
+        Assert.Equal("ZZZ_toolkit_cvr_text_P.pak", PakInstall.TargetName("ZZZ_toolkit_ZZZ_cvr_text_P_P.pak"));
+    }
 }
