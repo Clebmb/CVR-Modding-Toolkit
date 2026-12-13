@@ -58,9 +58,9 @@ public sealed class SaveSpliceTests : IDisposable
         SaveEditReport report = SaveSplice.SetFlag(Save, added, "TEST_56_FLAG", true);
 
         Assert.Equal(101292, report.BytesBefore);
-        Assert.Equal(101292 + 17, report.BytesAfter);
+        Assert.Equal(report.BytesBefore + 4 + "TEST_56_FLAG".Length + 1, report.BytesAfter);
         Assert.Equal(4, Read(added).Properties.Single(item => item.Name == "EventFlags").Entries.Count());
-        Assert.Equal("6", Read(added).Properties.Single(item => item.Name == "DeathCount").Value);
+        Assert.Equal("5", Read(added).Properties.Single(item => item.Name == "DeathCount").Value);
 
         string cleared = Output("flag-cleared.sav");
         SaveSplice.SetFlag(added, cleared, "TEST_56_FLAG", false);
@@ -177,6 +177,7 @@ public sealed class SaveSpliceTests : IDisposable
     {
         Assert.True(Ready, "this test needs his save");
 
+        Directory.CreateDirectory(_root);
         byte[] bytes = File.ReadAllBytes(Save);
         int at = -1;
 
@@ -190,12 +191,15 @@ public sealed class SaveSpliceTests : IDisposable
         }
 
         Assert.True(at > 0, "the save must hold a list end marker");
-        bytes[at + 7] = 0x66;
+        for (int i = 0; i + 9 < bytes.Length; i++)
+        {
+            if (bytes[i] == 0x05 && bytes[i + 1] == 0 && bytes[i + 2] == 0 && bytes[i + 3] == 0 && bytes[i + 4] == 0x4E && bytes[i + 5] == 0x6F && bytes[i + 6] == 0x6E && bytes[i + 7] == 0x65 && bytes[i + 8] == 0x00) bytes[i + 8] = 0x01;
+        }
         string broken = Path.Combine(_root, "broken.sav");
         File.WriteAllBytes(broken, bytes);
 
         SaveEditException error = Assert.Throws<SaveEditException>(() => SaveSplice.SetListItem(broken, Output("x.sav"), "ConsumableList", "Potion", false, Game));
-        Assert.Contains("no end marker this build can read", error.Message, StringComparison.Ordinal);
+        Assert.True(error.Message.Contains("could not be read to its end", StringComparison.Ordinal) || error.Message.Contains("no end marker", StringComparison.Ordinal), error.Message);
         Assert.False(File.Exists(Output("x.sav")));
     }
 

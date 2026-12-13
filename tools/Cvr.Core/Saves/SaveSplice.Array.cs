@@ -39,13 +39,16 @@ internal static class SaveEntryWalk
         for (int i = 0; i < starts.Count; i++)
         {
             int start = starts[i];
-            int end = i + 1 < starts.Count ? starts[i + 1] : value.Length;
-            int noneAt = Last(value, None, start, end);
+            int limit = i + 1 < starts.Count ? starts[i + 1] : value.Length;
+            int noneAt = Last(value, None, start, limit);
 
             if (noneAt < 0)
             {
                 throw new SaveEditException($"{list} entry {i} has no end marker this build can read, so nothing was written.");
             }
+
+            // An entry ends with its own terminator, and nothing after it belongs to it.
+            int end = noneAt + None.Length;
 
             int valueStart = -1;
             int valueLength = 0;
@@ -73,7 +76,12 @@ internal static class SaveEntryWalk
         return walks;
     }
 
-    /// <summary>The same entry bytes, with the name it holds replaced.</summary>
+    /// <summary>
+    /// The same entry, built again from its parts: the tag and type bytes, then the size
+    /// field whose number is 4 plus the text, then a zero byte, then the text, then the
+    /// end marker. The size field and the text are both written, so no tail of the old
+    /// name can stay behind.
+    /// </summary>
     public static byte[] With(Walk walk, byte[] entry, string name)
     {
         byte[] text = Encoding.ASCII.GetBytes(name);
@@ -83,14 +91,22 @@ internal static class SaveEntryWalk
             throw new SaveEditException($"'{name}' holds a byte this build cannot write into a name.");
         }
 
-        var output = new List<byte>(entry.Length + text.Length);
-        int offset = walk.ValueStart - walk.Start;
+        int sizeAt = walk.ValueStart - walk.Start - 5;
+        int marker = walk.End - walk.Start - None.Length;
 
-        output.AddRange(entry.AsSpan(0, offset).ToArray());
+        if (sizeAt < 8 || marker < walk.ValueStart - walk.Start)
+        {
+            throw new SaveEditException($"the entry for '{walk.Name}' has no size field this build can place, so nothing was written.");
+        }
+
+        var output = new List<byte>(entry.Length + text.Length + 8);
+        output.AddRange(entry[..sizeAt]);
+        output.AddRange(BitConverter.GetBytes(text.Length + 5));
+        output.Add(0);
         output.AddRange(BitConverter.GetBytes(text.Length + 1));
         output.AddRange(text);
         output.Add(0);
-        output.AddRange(entry.AsSpan(offset + walk.ValueLength).ToArray());
+        output.AddRange(None);
 
         return output.ToArray();
     }

@@ -74,11 +74,11 @@ public static class SaveSplice
 
         if (present && gameFolder is { Length: > 0 })
         {
-            GameTableReport table = GameTables.Read(gameFolder, "Item/DT_ItemParameter");
+            IReadOnlyList<string> rows = Cvr.Core.Items.ItemGraph.RowNames(gameFolder);
 
-            if (!table.Rows.Any(row => string.Equals(row.Name, name, StringComparison.Ordinal)))
+            if (!rows.Any(row => string.Equals(row, name, StringComparison.Ordinal)))
             {
-                throw new SaveEditException($"'{name}' is not a row of DT_ItemParameter, which holds {table.Rows.Count} row(s), so it was not added.");
+                throw new SaveEditException($"'{name}' is not a row of DT_ItemParameter, which holds {rows.Count} row(s), so it was not added.");
             }
         }
 
@@ -96,7 +96,7 @@ public static class SaveSplice
             entries.RemoveAt(at);
         }
 
-        byte[] rebuilt = BuildArray(value[..4], entries);
+        byte[] rebuilt = BuildArray(Array.Empty<byte>(), entries);
 
         return Write(bytes, save, from, output, property, rebuilt,
             present ? $"{name} added to {list}" : $"{name} removed from {list}",
@@ -231,7 +231,14 @@ public static class SaveSplice
             throw new SaveEditException($"there is no save at '{from}', so nothing was written.");
         }
 
-        return (File.ReadAllBytes(from), Gvas.Read(from), from);
+        try
+        {
+            return (File.ReadAllBytes(from), Gvas.Read(from), from);
+        }
+        catch (Exception problem)
+        {
+            throw new SaveEditException($"{Path.GetFileName(from)} could not be read to its end ({problem.Message}), so nothing was written.");
+        }
     }
 
     private static SaveProperty Property(SaveFile save, string from, string name) =>
