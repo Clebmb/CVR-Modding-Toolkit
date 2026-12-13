@@ -133,12 +133,26 @@ cvr seed save "MAP_000.CVR" --game "C:/Games/CVR/CVR" --save "C:/…/Data0.sav"
 | `cvr://areas` | the area codes with colours and shipped counts |
 | `cvr://layout` | the last layout a tool touched in this session |
 | `cvr://index` | the last content index a tool built |
+| `cvr://rooms` | every room of the last layout read: name, area, cell, save flag, details |
+| `cvr://tables` | the tables of the last game folder read, and the last table's rows |
+| `cvr://save` | the last save read: class, engine, property count, round trip |
 
 ## Prompts
 
 - `plan_layout_change` — the steps for a change, from reading the layout to
   showing the diff.
 - `audit_layout` — read one layout and report what is wrong, errors first.
+- `read_game_data` — read the rooms, the tables and the save through the
+  resources, and write nothing.
+
+## Writes
+
+A writing tool needs `confirm: true`. Without it the tool refuses, names the file it
+would have written, and leaves nothing behind. A write also lands only inside the
+edit folder: `CVR_EDIT_ROOT` when it is set, and the folder the server started in
+otherwise. Every write that happens adds one JSON line to `.cvr-audit.jsonl` in that
+folder, with the time, the tool, the file, its byte count and its SHA-256. A table
+`table_set` that keeps nothing is a dry run and needs no confirm.
 
 ## A session that works
 

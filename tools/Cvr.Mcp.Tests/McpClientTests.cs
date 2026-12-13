@@ -50,10 +50,15 @@ public sealed class McpClientTests : IAsyncLifetime
 
     private WebApplication _app = null!;
     private McpClient _client = null!;
+    private string? _editRootBefore;
 
     public async Task InitializeAsync()
     {
         Directory.CreateDirectory(_root);
+
+        // Every write of this test run lands in the temp root, and the audit log with it.
+        _editRootBefore = Environment.GetEnvironmentVariable("CVR_EDIT_ROOT");
+        Environment.SetEnvironmentVariable("CVR_EDIT_ROOT", _root);
 
         _app = McpHost.CreateHttp(0);
         await _app.StartAsync();
@@ -71,6 +76,8 @@ public sealed class McpClientTests : IAsyncLifetime
         await _client.DisposeAsync();
         await _app.StopAsync();
         await _app.DisposeAsync();
+
+        Environment.SetEnvironmentVariable("CVR_EDIT_ROOT", _editRootBefore);
 
         try
         {
@@ -193,7 +200,7 @@ public sealed class McpClientTests : IAsyncLifetime
         JsonElement broken = await Call("layout_validate", new() { ["path"] = overlap });
         Assert.True(broken.GetProperty("errors").GetInt32() > 0);
 
-        await _client.CallToolAsync("layout_import", new Dictionary<string, object?> { ["path"] = overlap, ["output"] = output, ["force"] = false });
+        await _client.CallToolAsync("layout_import", new Dictionary<string, object?> { ["path"] = overlap, ["output"] = output, ["force"] = false, ["confirm"] = true });
 
         Assert.False(File.Exists(output));
 
@@ -243,6 +250,9 @@ public sealed class McpClientTests : IAsyncLifetime
         Assert.Contains("cvr://areas", uris);
         Assert.Contains("cvr://layout", uris);
         Assert.Contains("cvr://index", uris);
+        Assert.Contains("cvr://rooms", uris);
+        Assert.Contains("cvr://tables", uris);
+        Assert.Contains("cvr://save", uris);
 
         ReadResourceResult format = await _client.ReadResourceAsync(new Uri("cvr://format"));
         Assert.Contains("cvr", Text(format), StringComparison.OrdinalIgnoreCase);
@@ -251,7 +261,9 @@ public sealed class McpClientTests : IAsyncLifetime
         Assert.Contains("\"code\"", Text(areas), StringComparison.Ordinal);
 
         var prompts = await _client.ListPromptsAsync();
-        Assert.Equal(new[] { "audit_layout", "plan_layout_change" }, prompts.Select(prompt => prompt.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(
+            new[] { "audit_layout", "plan_layout_change", "read_game_data" },
+            prompts.Select(prompt => prompt.Name).Order(StringComparer.Ordinal).ToArray());
     }
 
     [Fact]
@@ -354,11 +366,88 @@ public sealed class McpClientTests : IAsyncLifetime
 
     private async Task<JsonElement> Call(string tool, Dictionary<string, object?> arguments)
     {
+        arguments.TryAdd("confirm", true);
+
         CallToolResult result = await _client.CallToolAsync(tool, arguments);
 
         Assert.NotEqual(true, result.IsError);
 
         return JsonDocument.Parse(Text(result)).RootElement.Clone();
+    }
+
+    [Fact]
+    public async Task A_write_without_confirm_is_refused_and_writes_nothing()
+    {
+        string project = Path.Combine(_root, "confirm.json");
+        await Call("layout_export", new() { ["path"] = Fixture("MAP_000.cvr"), ["output"] = project });
+
+        string moved = Path.Combine(_root, "confirm-moved.json");
+        CallToolResult result = await _client.CallToolAsync("layout_move", new Dictionary<string, object?>
+        {
+            ["path"] = project,
+            ["room"] = "STR_000",
+            ["x"] = 70,
+            ["z"] = 40,
+            ["output"] = moved,
+        });
+
+        Assert.Equal(true, result.IsError);
+        Assert.Contains("only with confirm true", Text(result), StringComparison.Ordinal);
+        Assert.False(File.Exists(moved), "a refused write must leave no file behind.");
+    }
+
+    [Fact]
+    public async Task A_write_outside_the_edit_folder_is_refused_and_names_the_folder()
+    {
+        string project = Path.Combine(_root, "outside.json");
+        await Call("layout_export", new() { ["path"] = Fixture("MAP_000.cvr"), ["output"] = project });
+
+        string outside = Path.Combine(Path.GetTempPath(), "cvr-outside-" + Guid.NewGuid().ToString("n")[..8], "moved.json");
+        CallToolResult result = await _client.CallToolAsync("layout_move", new Dictionary<string, object?>
+        {
+            ["path"] = project,
+            ["room"] = "STR_000",
+            ["x"] = 70,
+            ["z"] = 40,
+            ["output"] = outside,
+            ["confirm"] = true,
+        });
+
+        Assert.Equal(true, result.IsError);
+        Assert.Contains("is outside the edit folder", Text(result), StringComparison.Ordinal);
+        Assert.Contains(_root, Text(result), StringComparison.Ordinal);
+        Assert.False(File.Exists(outside), "a refused write must leave no file behind.");
+    }
+
+    [Fact]
+    public async Task Each_write_is_recorded_in_the_audit_log()
+    {
+        string project = Path.Combine(_root, "audited.json");
+        await Call("layout_export", new() { ["path"] = Fixture("MAP_000.cvr"), ["output"] = project });
+
+        string log = Path.Combine(_root, ".cvr-audit.jsonl");
+        Assert.True(File.Exists(log), $"no audit log at '{log}'.");
+
+        string[] lines = await File.ReadAllLinesAsync(log);
+        Assert.Contains(lines, line => line.Contains("\"tool\":\"layout_export\"", StringComparison.Ordinal) && line.Contains("audited.json", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Contains("\"sha256\"", StringComparison.Ordinal) && line.Contains("\"bytes\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_rooms_tables_and_save_resources_answer()
+    {
+        await Call("layout_info", new() { ["path"] = Fixture("MAP_000.cvr") });
+
+        ReadResourceResult rooms = await _client.ReadResourceAsync(new Uri("cvr://rooms"));
+        Assert.Contains("STR_000", Text(rooms), StringComparison.Ordinal);
+        Assert.Contains("\"save\"", Text(rooms), StringComparison.Ordinal);
+
+        ReadResourceResult tables = await _client.ReadResourceAsync(new Uri("cvr://tables"));
+        Assert.Contains("catalogue", Text(tables), StringComparison.Ordinal);
+
+        ReadResourceResult save = await _client.ReadResourceAsync(new Uri("cvr://save"));
+        Assert.Contains("\"readOnly\": true", Text(save), StringComparison.Ordinal);
+        Assert.Contains("save", Text(save), StringComparison.OrdinalIgnoreCase);
     }
 
     private static string Text(CallToolResult result) => string.Join(

@@ -3,7 +3,10 @@ using ModelContextProtocol.Server;
 
 namespace Cvr.Mcp;
 
-/// <summary>The two prompts the roadmap names: plan a change, and audit a layout.</summary>
+/// <summary>
+/// The prompts the roadmap names: plan a change, audit a layout, and read the game's
+/// own rooms, tables and save through the resources.
+/// </summary>
 [McpServerPromptType]
 public static class CvrPrompts
 {
@@ -48,6 +51,28 @@ public static class CvrPrompts
             4. For each error, name the room, the cell and the one thing that would fix it. For example, a
                DOOR_NO_ROOM error is fixed by moving the room so its door faces a room, not by deleting the door.
             5. Say plainly what is fine. Do not change any file: this audit is read only.
+            """;
+    }
+
+    [McpServerPrompt(Name = "read_game_data", Title = "Read the game's rooms, tables and save")]
+    [Description("Read what the game holds through the resources, with no write and no tool that could write.")]
+    public static string ReadGameData(
+        [Description("The game folder, the one with Content and Config. Leave empty to use the last one a tool read.")] string game = "")
+    {
+        string where = string.IsNullOrWhiteSpace(game) ? "the game folder the server already knows" : game;
+
+        return $"""
+            Read what {where} holds, for Castlevania Remembrance. This is a reading task: write no file.
+
+            1. Read cvr://rooms for the rooms of the last layout, each with its area, cell, size and save flag.
+            2. Call table_list with the game folder, then read cvr://tables to see the tables it found.
+            3. Call table_show on the one table the question is about, and quote the two or three rows that answer it.
+            4. Read cvr://save for the save that was read last: its class, its engine and its property count.
+               If the person wants a value from the save itself, call save_read with that file.
+            5. Say what was read and what was not. A table read from a source project is exact; a table inside the
+               game's own shipped container cannot be read by this build, and the tool says so.
+            6. Every writing tool here needs confirm true, writes only inside the edit folder, and records each write in
+               .cvr-audit.jsonl. Do not write anything for a reading task.
             """;
     }
 }

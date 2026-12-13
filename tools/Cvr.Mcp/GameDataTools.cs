@@ -29,6 +29,13 @@ public static class GameDataTools
         {
             IReadOnlyList<TableCatalogEntry> catalog = GameTables.Catalog(game);
 
+            ToolData.LastTables = new
+            {
+                game = System.IO.Path.GetFullPath(game),
+                count = catalog.Count,
+                tables = catalog,
+            };
+
             return Text(new
             {
                 game = System.IO.Path.GetFullPath(game),
@@ -53,6 +60,16 @@ public static class GameDataTools
         try
         {
             GameTableReport report = GameTables.Read(game, table);
+
+            ToolData.LastTable = new
+            {
+                game = System.IO.Path.GetFullPath(game),
+                key = report.Key,
+                title = report.Title,
+                path = report.Path,
+                rows = report.Rows.Count,
+                rowNames = report.Rows.Select(row => row.Name).Take(50).ToArray(),
+            };
 
             return Text(new
             {
@@ -86,8 +103,14 @@ public static class GameDataTools
         [Description("The value name, without the build suffix, such as RoomWidth.")] string field,
         [Description("The new value as text.")] string value,
         [Description("Where to write the copy. Ignored on a dry run. It must not be in the game's table folder.")] string? output = null,
-        [Description("Check the write and keep nothing. True by default; set false with an output to keep the copy.")] bool dryRun = true)
+        [Description("Check the write and keep nothing. True by default; set false with an output to keep the copy.")] bool dryRun = true,
+        [Description("Write the file. A dry run needs no confirm; a kept write needs confirm true.")] bool confirm = false)
     {
+        if (!dryRun)
+        {
+            WriteGuard.Check(output ?? string.Empty, confirm, "table_set");
+        }
+
         if (dryRun && string.IsNullOrWhiteSpace(output))
         {
             output = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cvr-gate-table-" + Guid.NewGuid().ToString("n")[..8] + ".uasset");
@@ -101,6 +124,12 @@ public static class GameDataTools
         try
         {
             TableWriteResult result = GameTables.Set(game, table, row, field, value, output!, dryRun);
+
+            if (!dryRun && File.Exists(result.Output))
+            {
+                byte[] written = File.ReadAllBytes(result.Output);
+                WriteGuard.Record("table_set", result.Output, written.Length, Cvr.Core.Editing.FileBackup.HashBytes(written));
+            }
 
             return Text(new
             {
@@ -134,6 +163,16 @@ public static class GameDataTools
         {
             SaveFile save = Gvas.Read(file);
             bool same = Gvas.Write(save).AsSpan().SequenceEqual(File.ReadAllBytes(file));
+
+            ToolData.LastSave = new
+            {
+                path = System.IO.Path.GetFullPath(file),
+                saveClass = save.Header.ClassName,
+                engine = save.Header.Engine,
+                bytes = save.Bytes,
+                properties = save.Properties.Count,
+                roundTrips = same,
+            };
 
             return Text(new
             {

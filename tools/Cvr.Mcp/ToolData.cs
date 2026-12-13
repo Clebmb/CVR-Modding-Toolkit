@@ -22,6 +22,18 @@ internal static class ToolData
     /// <summary>Summary of the last index a tool built, or null.</summary>
     public static object? LastIndex { get; set; }
 
+    /// <summary>The rooms of the last layout or project a tool read, or null.</summary>
+    public static object? LastRooms { get; set; }
+
+    /// <summary>The last table a tool read, with its row count, or null.</summary>
+    public static object? LastTable { get; set; }
+
+    /// <summary>The catalogue of the last game folder a table tool read, or null.</summary>
+    public static object? LastTables { get; set; }
+
+    /// <summary>The last save a tool read, with its class and property count, or null.</summary>
+    public static object? LastSave { get; set; }
+
     public static string FormatDocument()
     {
         string path = Path("docs", "FORMATS.md");

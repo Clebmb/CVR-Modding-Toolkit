@@ -600,12 +600,19 @@ can do what the page does with no editor open. Without a flag it talks JSON-RPC
 on standard input and output; `cvr mcp --http` listens on
 `http://127.0.0.1:1748/mcp`.
 
-It has 12 tools (`layout_info`, `layout_validate`, `layout_export`,
-`layout_import`, `layout_move`, `layout_add`, `layout_duplicate`,
-`layout_remove`, `layout_save`, `layout_diff`, `index_build`, `areas`), four
-resources (`cvr://format`, `cvr://areas`, `cvr://layout`, `cvr://index`) and two
-prompts (`plan_layout_change`, `audit_layout`). Each tool has one CLI command
-behind it, and none is implemented twice.
+It has 25 tools (`layout_info`, `layout_validate`, `layout_export`,
+`layout_import`, `layout_move`, `layout_add`, `layout_new`, `layout_pair`,
+`layout_duplicate`, `layout_remove`, `layout_save`, `layout_diff`, `room_actors`,
+`room_move`, `room_duplicate`, `room_delete`, `room_install`, `seed_pick`,
+`seed_compare`, `index_build`, `areas`, `table_list`, `table_show`, `table_set`,
+`save_read`), seven resources (`cvr://format`, `cvr://areas`, `cvr://layout`,
+`cvr://index`, `cvr://rooms`, `cvr://tables`, `cvr://save`) and three prompts
+(`plan_layout_change`, `audit_layout`, `read_game_data`). Each tool has one CLI
+command behind it, and none is implemented twice.
+
+A write needs `confirm: true`, lands only inside the edit folder (`CVR_EDIT_ROOT`,
+or the folder the server started in), and adds a line to `.cvr-audit.jsonl` with the
+tool, the file, its size and its hash.
 
 The full guide, with a working session and the rules for an agent, is in
 [docs/AGENTS.md](docs/AGENTS.md).

@@ -52,12 +52,14 @@ public static class RoomTools
         double z,
         double? pitch = null,
         double? yaw = null,
-        double? roll = null)
+        double? roll = null,
+        [Description("Write the file. False writes nothing and names the file it would have written.")] bool confirm = false)
     {
         bool turn = pitch is not null || yaw is not null || roll is not null;
         var place = new ActorPlace(x, y, z, pitch ?? 0, yaw ?? 0, roll ?? 0);
+        string target = WriteGuard.Check(output, confirm, "room_move");
 
-        return Edit(() => RoomEditor.Move(room, Package(game, room), actor, place, Copy(game, output), turn));
+        return Edit("room_move", () => RoomEditor.Move(room, Package(game, room), actor, place, Copy(game, target), turn));
     }
 
     [McpServerTool(Name = "room_duplicate", ReadOnly = false, Idempotent = false)]
@@ -69,9 +71,12 @@ public static class RoomTools
         [Description("Where the copy goes, as a full .umap path outside the game folder.")] string output,
         double dx = 0,
         double dy = 0,
-        double dz = 0)
+        double dz = 0,
+        [Description("Write the file. False writes nothing and names the file it would have written.")] bool confirm = false)
     {
-        return Edit(() => RoomEditor.Duplicate(room, Package(game, room), actor, dx, dy, dz, Copy(game, output)));
+        string target = WriteGuard.Check(output, confirm, "room_duplicate");
+
+        return Edit("room_duplicate", () => RoomEditor.Duplicate(room, Package(game, room), actor, dx, dy, dz, Copy(game, target)));
     }
 
     [McpServerTool(Name = "room_delete", ReadOnly = false, Idempotent = false)]
@@ -80,9 +85,12 @@ public static class RoomTools
         [Description("The game folder that holds Content/Level.")] string game,
         [Description("Room name, for example DAC_000.")] string room,
         [Description("Actor name to delete.")] string actor,
-        [Description("Where the copy goes, as a full .umap path outside the game folder.")] string output)
+        [Description("Where the copy goes, as a full .umap path outside the game folder.")] string output,
+        [Description("Write the file. False writes nothing and names the file it would have written.")] bool confirm = false)
     {
-        return Edit(() => RoomEditor.Delete(room, Package(game, room), actor, Copy(game, output)));
+        string target = WriteGuard.Check(output, confirm, "room_delete");
+
+        return Edit("room_delete", () => RoomEditor.Delete(room, Package(game, room), actor, Copy(game, target)));
     }
 
     [McpServerTool(Name = "room_install", ReadOnly = false, Idempotent = false)]
@@ -90,11 +98,16 @@ public static class RoomTools
     public static string RoomInstall(
         [Description("The game folder that holds Content/Level.")] string game,
         [Description("Room name the package is installed as.")] string room,
-        [Description("The edited .umap copy to install.")] string path)
+        [Description("The edited .umap copy to install.")] string path,
+        [Description("Install the file. False installs nothing and names the file it would have installed.")] bool confirm = false)
     {
+        WriteGuard.Check(path, confirm, "room_install");
+
         try
         {
             RoomInstallResult result = RoomEditor.Install(room, game, path);
+
+            WriteGuard.Record("room_install", result.Target, result.Bytes, result.Sha256);
 
             return Text(new
             {
@@ -138,11 +151,12 @@ public static class RoomTools
         }
     }
 
-    private static string Edit(Func<RoomEditResult> edit)
+    private static string Edit(string tool, Func<RoomEditResult> edit)
     {
         try
         {
             RoomEditResult result = edit();
+            WriteGuard.Record(tool, result.Output, result.BytesAfter, result.Sha256After);
 
             return Text(new
             {

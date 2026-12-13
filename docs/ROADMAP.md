@@ -1564,8 +1564,8 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 63 | Validation rules | music id, enemy class, item row, chest flag, door logic, duplicate room, room size, requirement, string, texture size | 0 errors on the untouched install; fixtures fail | no | **Built** |
 | 64 | Install gate | dry-run every write, read back, list what stays unproven | same | no | **Built** |
 | 65 | MCP tools | one tool per panel, same core calls | tests mirror the CLI | no | **Built** (for the panels that exist) |
-| 66 | Resources and prompts | rooms, tables and saves as resources | agent calls | no | Plan |
-| 67 | Write safety | edits folder only, explicit confirm, audit log | tests | no | Plan |
+| 66 | Resources and prompts | rooms, tables and saves as resources | `cvr://rooms`, `cvr://tables`, `cvr://save` read after one tool call; three prompts | no | **Built** |
+| 67 | Write safety | edits folder only, explicit confirm, audit log | a refused write leaves no file; an outside path is refused by name; each write lands in `.cvr-audit.jsonl` | no | **Built** |
 
 ## Phase 29 — Room sheet [BUILT]
 
@@ -2350,6 +2350,24 @@ The untouched install therefore reports **0 errors, 6 unproven, 0 warnings** and
 
 **Test.** `McpClientTests` lists every tool against its CLI route (`table list`, `table show`, `table set`, `save info`) and fails on a missing or extra tool (25 now). A second test calls all four on the real game: the catalog counts, `DAC_000` in the room table, a set with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file, and the save read round-trips.
 
+## Phase 66 — Resources and prompts [BUILT]
+
+**What a person does.** Points an agent at the server and lets it read what a tool has already seen, without a tool call: `cvr://rooms`, `cvr://tables` and `cvr://save`, beside the four resources that were there. A third prompt, `read_game_data`, walks an agent through them for a question about the game's rooms, tables or save.
+
+**What each one holds.** `cvr://rooms` lists every room of the last layout or project read: its name, area, cell, save flag and whether the base map has details for it. `cvr://tables` holds the catalogue of the last game folder a table tool read, and the last table whose rows were read with up to 50 row names. `cvr://save` holds the last save read: class, engine, byte count, property count and whether reading then writing gives the same bytes, with `readOnly: true` beside it. Each one says in words what to call when it is still empty, so an agent is never left with a blank answer.
+
+**Test.** `McpClientTests` lists the seven resources and finds the three new ones, reads `cvr://rooms` after `layout_info` and finds `STR_000` and the save flag, reads `cvr://tables` and `cvr://save`, and lists the three prompts by name.
+
+## Phase 67 — Write safety [BUILT]
+
+**What a person does.** Nothing: the gate is in the server. Every writing tool passes one check before it writes: `WriteGuard.Check`.
+
+**The three rules.** A write lands only **inside the edit folder** — `CVR_EDIT_ROOT` when it is set, and the folder the server was started in otherwise. A write happens only with **`confirm: true`**; without it the tool refuses, names the file it would have written, and leaves nothing behind. And every write that happens is **logged**: one JSON line in `.cvr-audit.jsonl` inside the edit folder, with the time, the tool, the file, its byte count and its SHA-256.
+
+**Which tools it covers.** Every tool that writes: `layout_export`, `layout_import`, `layout_new`, `layout_move`, `layout_add`, `layout_pair`, `layout_duplicate`, `layout_remove`, `layout_save`, `room_move`, `room_duplicate`, `room_delete`, `room_install`, and a kept `table_set`. A table dry run needs no confirm, because it keeps nothing.
+
+**Test.** Three tests on the real server: a `layout_move` with no confirm returns an error that says "only with confirm true" and leaves no file; a write to a path outside the edit folder returns an error that names the folder, and leaves no file; and a write that succeeds adds a line to the log with the tool, the file name, the byte count and a SHA-256.
+
 ## What the plan does not know
 
 - Whether `DT_RoomParameter` is read at runtime, or only by the map pipeline. Read `CVR_Instance` and `BP_RoomManager`, then test one row in a development build.
@@ -2360,8 +2378,8 @@ The untouched install therefore reports **0 errors, 6 unproven, 0 warnings** and
 - Whether a save that is written by the toolkit, without the engine, is accepted by the game: needs phase 56 and a copy of a save.
 - Whether the game reads StringTables or `.locres`: read `DefaultGame.ini` and the UI assets.
 - The sound package layout: read `DOS_DarkChapel.uasset` with UAssetAPI, try extraction on a copy.
-- Texture compression: blocked without `oo2core_win64.dll` 2.9.12.
-- The shipped build container: read the `.utoc` header and its encryption flag.
+- Texture compression: stopped by a limit, not a missing file: the game keeps its Oodle decoder inside its executable and exports none of it.
+- The shipped build container: its files are named with a size and not a usable place, and the data behind them is Oodle-compressed; see BLOCKED.md.
 - The loader: A, B, C or D is still the owner's call.
 
 ## Part two, seen
