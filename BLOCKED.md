@@ -1,6 +1,6 @@
 # What is blocked, and what to do
 
-**Short version.** **33 of the 39 phases are built.** **Two things wait on you**: one file to copy, and one encoder to find. Nothing else is blocked.
+**Short version.** **32 of the 39 phases are built.** One is built in part. **Three things wait on you**: one file to copy, one game run, and one encoder to find. Nothing else is blocked.
 
 ---
 
@@ -16,7 +16,21 @@
 
 ---
 
-## 2. The music: the game's own encoder
+## 2. The pak: one game run
+
+**What waits:** whether the game mounts a mod's pak at all. That decides choice B for good.
+
+**What is in place:** `C:\Games\CVR\CVR\Content\Paks\ZZZ_toolkit_skeleton_tough_P.pak`, 59,222 bytes, a real pak of version **11** with the mount point `../../../`. It holds one file, `CVR/Content/DataTable/DT_EnemyParameter.uasset`, which is the enemy table with `Skeleton` `MaxHealth` raised from **500** to **50,000**. Nothing of the game's own was touched. The file is left there for the run.
+
+**Why it is a question:** the toolkit wrote the bytes and read them back, and no toolkit can prove the engine mounts it. One run answers it.
+
+**What you do once:** start the game. Play a room that holds a Skeleton (skeletons stand in the rooms of `MET`, `END` and `DAC`, and one is in `MAP_000`). Hit it. See how long it takes to die.
+
+**Then:** if the Skeleton takes far longer to die, the pak mounted, and B is the install path. If it dies as fast as before, the pak did not mount, and the next step is C. The file comes out again with `cvr paks undo ZZZ_toolkit_skeleton_tough_P.pak --game "C:\Games\CVR\CVR"`.
+
+---
+
+## 3. The music: the game's own encoder
 
 **What waits:** phase 48, replacing a music track. The row is marked not built, and says why.
 
@@ -30,7 +44,7 @@
 
 ## Not chosen: C and D
 
-Clebmb chose **B** for the install, and it is built: a mod goes into `CVR\Content\Paks` as one new file beside `CVR-Windows.pak`. **C** and **D** are not chosen, and they stay here if B fails.
+Clebmb chose **B**, and it is built: a real pak in `CVR\Content\Paks` beside `CVR-Windows.pak`. **C** and **D** are not chosen, and they stay here if B fails.
 
 | Choice | Where a mod goes | What it changes |
 | --- | --- | --- |
@@ -43,11 +57,12 @@ Clebmb chose **B** for the install, and it is built: a mod goes into `CVR\Conten
 
 | Count | What |
 | --- | --- |
-| **33 of 39** | phases built and pushed |
+| **32 of 39** | phases built and pushed |
+| 62 | built in part: the pak is written, installed and read back; one game run says whether it mounts |
 | 33, 49, 50 | wait on item 1 |
-| 48 | waits on item 2 |
-| 62 | install built with choice B: one file in `Content\Paks`, proved on `C:\Games\CVR` and taken away again |
-| **575 tests** | pass, 0 fail: 479 core, 84 server, 12 MCP |
+| 48 | waits on item 3 |
+| 62 mount | waits on item 2 |
+| **579 tests** | pass, 0 fail: 483 core, 84 server, 12 MCP |
 | **39 shots** | of the page, in `docs/shots/` |
 | **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |
 

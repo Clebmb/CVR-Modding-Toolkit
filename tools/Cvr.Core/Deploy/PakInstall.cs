@@ -1,7 +1,6 @@
 namespace Cvr.Core.Deploy;
 
-using Cvr.Core.Install;
-using Cvr.Core.Mods;
+using System.Security.Cryptography;
 
 /// <summary>What one install into the installed game's pak folder did.</summary>
 public sealed record PakInstallReport(
@@ -9,15 +8,19 @@ public sealed record PakInstallReport(
     string PaksFolder,
     string Name,
     string Path,
-    string Pack,
+    string Source,
+    string MountPoint,
+    int Version,
     long Bytes,
     string Sha256,
-    bool Unchanged)
+    bool Unchanged,
+    IReadOnlyList<PakEntry> Entries)
 {
     /// <summary>One line for the page or the terminal.</summary>
     public string Summary() => Unchanged
         ? $"{Name} is in Content/Paks with the bytes it already had (sha256 {Sha256}). Nothing was written."
-        : $"{Name} is in Content/Paks: {Bytes} bytes, sha256 {Sha256}. No file of the game's own was touched.";
+        : $"{Name} is in Content/Paks: a pak of version {Version}, {Entries.Count} file(s), {Bytes} bytes, sha256 {Sha256}. " +
+          "No file of the game's own was touched.";
 }
 
 /// <summary>What one undo did: the one file it took away, and the size of the folder around it.</summary>
@@ -37,11 +40,12 @@ public sealed record PakUndoReport(
 }
 
 /// <summary>
-/// Choice B of the install: the pack a mod ships goes into the game's
-/// <c>Content/Paks</c> as one new file, beside the game's own packages. Nothing that
-/// exists there is written over, and <c>CVR-Windows.pak</c> is never rebuilt. The name
-/// always starts with <see cref="Prefix"/> and ends in the pack extension, so a file of
-/// the game's own can never be mistaken for one of these, and undo refuses to touch one.
+/// Choice B of the install: a real pak goes into the game's <c>Content/Paks</c> beside
+/// <c>CVR-Windows.pak</c>, so the engine can mount it. The name is
+/// <c>ZZZ_toolkit_&lt;name&gt;_P.pak</c>: it sorts after the game's own pak, and the
+/// <c>_P</c> marks a patch pak, which the engine mounts after the pak it patches. A file
+/// that already holds other bytes is refused, so nothing the game shipped is written
+/// over, and an undo removes that one file and nothing else.
 /// </summary>
 public static class PakInstall
 {
@@ -49,66 +53,65 @@ public static class PakInstall
     public const string Paks = "Content/Paks";
 
     /// <summary>Every file this build adds there starts with this.</summary>
-    public const string Prefix = "~~toolkit-";
+    public const string Prefix = "ZZZ_toolkit_";
+
+    /// <summary>And ends with this: a patch pak, mounted later, so its files win.</summary>
+    public const string Suffix = "_P" + PakFile.Extension;
 
     private static readonly char[] Separators = { '/', '\\', ':' };
 
-    /// <summary>The one file name a mod gets in <c>Content/Paks</c>.</summary>
-    public static string TargetName(ModManifest manifest)
+    /// <summary>The one file name a pak gets in <c>Content/Paks</c>.</summary>
+    public static string TargetName(string pakFile)
     {
-        ArgumentNullException.ThrowIfNull(manifest);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pakFile);
 
-        string version = Slug(manifest.Version);
+        string stem = System.IO.Path.GetFileNameWithoutExtension(pakFile);
 
-        if (version.Length == 0)
-        {
-            version = "0.0.0";
-        }
-
-        return CheckName(Prefix + Slug(manifest.Name) + "-" + version + ModPack.Extension);
+        return CheckName(Prefix + Slug(stem) + Suffix);
     }
 
     /// <summary>
-    /// Write the pack into <c>Content/Paks</c> as one file, then read it back and compare
-    /// it with the pack. A file that already holds these bytes is left alone; a file that
-    /// holds other bytes is refused, so nothing of the game's own is written over.
+    /// Write the pak into <c>Content/Paks</c> as one file, then read it back: the bytes
+    /// must hash the same, and every file inside it must read back as the pak held it.
+    /// A file that already holds these bytes is left alone; one that holds others is
+    /// refused, so nothing of the game's own is written over.
     /// </summary>
-    public static PakInstallReport Install(string packPath, string gameFolder)
+    public static PakInstallReport Install(string pakPath, string gameFolder)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(packPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pakPath);
 
-        string pack = System.IO.Path.GetFullPath(packPath);
+        string source = System.IO.Path.GetFullPath(pakPath);
 
-        if (!File.Exists(pack))
+        if (!File.Exists(source))
         {
-            throw new FileNotFoundException($"there is no pack at '{pack}', so nothing was installed.", pack);
+            throw new FileNotFoundException($"there is no pak at '{source}', so nothing was installed.", source);
         }
 
-        ModCheckResult check = ModPack.Check(pack);
-
-        if (!check.Ok)
+        if (!source.EndsWith(PakFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidDataException(
-                $"{System.IO.Path.GetFileName(pack)} failed its own check: {check.Bad} file(s) are missing or changed, so nothing was installed.");
+                $"'{System.IO.Path.GetFileName(source)}' does not end in {PakFile.Extension}, so the game will not mount it.");
         }
 
+        // Read the pak before the write: the footer, the three hashes, and every entry.
+        PakReport pak = PakFile.Read(source);
         string folder = PaksFolder(gameFolder);
-        string name = TargetName(check.Manifest);
+        string name = TargetName(source);
         string target = System.IO.Path.Combine(folder, name);
-        byte[] bytes = File.ReadAllBytes(pack);
-        string sha = ModPack.Hash(bytes);
+        byte[] bytes = File.ReadAllBytes(source);
+        string sha = Hash(bytes);
 
         if (File.Exists(target))
         {
-            string there = ModPack.Hash(File.ReadAllBytes(target));
-
-            if (there == sha)
+            if (Hash(File.ReadAllBytes(target)) == sha)
             {
-                return new PakInstallReport(System.IO.Path.GetFullPath(gameFolder), folder, name, target, pack, bytes.Length, sha, true);
+                return new PakInstallReport(
+                    System.IO.Path.GetFullPath(gameFolder), folder, name, target, source, pak.MountPoint, pak.Version,
+                    bytes.Length, sha, true, pak.Entries);
             }
 
             throw new InvalidOperationException(
-                $"Content/Paks already holds '{name}', and its bytes are not this pack's, so it was not written over. Nothing was written.");
+                $"Content/Paks already holds '{name}', and its bytes are not this pak's, so it was not written over. Nothing was written.");
         }
 
         // Write beside the target first, then move it into place in one step.
@@ -127,7 +130,7 @@ public static class PakInstall
             }
         }
 
-        string read = ModPack.Hash(File.ReadAllBytes(target));
+        string read = Hash(File.ReadAllBytes(target));
 
         if (read != sha)
         {
@@ -137,7 +140,24 @@ public static class PakInstall
                 $"'{name}' was written with sha256 {read}, and not the {sha} it holds, so it was removed. The folder holds what it held before.");
         }
 
-        return new PakInstallReport(System.IO.Path.GetFullPath(gameFolder), folder, name, target, pack, bytes.Length, read, false);
+        // Read the written file again as a pak, so the entry list is checked too.
+        PakReport back = PakFile.Read(target);
+
+        if (back.Version != pak.Version || back.MountPoint != pak.MountPoint ||
+            back.Entries.Count != pak.Entries.Count ||
+            !back.Entries.Select(entry => entry.Path).SequenceEqual(pak.Entries.Select(entry => entry.Path), StringComparer.Ordinal) ||
+            !back.Entries.Select(entry => entry.Sha256).SequenceEqual(pak.Entries.Select(entry => entry.Sha256), StringComparer.Ordinal))
+        {
+            File.Delete(target);
+
+            throw new IOException(
+                $"'{name}' was written, and it does not read back with the {pak.Entries.Count} file(s) and the mount point it was made with, " +
+                "so it was removed. The folder holds what it held before.");
+        }
+
+        return new PakInstallReport(
+            System.IO.Path.GetFullPath(gameFolder), folder, name, target, source, back.MountPoint, back.Version,
+            bytes.Length, read, false, back.Entries);
     }
 
     /// <summary>
@@ -146,13 +166,13 @@ public static class PakInstall
     /// </summary>
     public static PakUndoReport Undo(string gameFolder, string name)
     {
-        string mod = CheckName(name);
+        string pak = CheckName(name);
         string folder = PaksFolder(gameFolder);
-        string target = System.IO.Path.Combine(folder, mod);
+        string target = System.IO.Path.Combine(folder, pak);
 
         if (!File.Exists(target))
         {
-            throw new FileNotFoundException($"'{mod}' is not in Content/Paks, so there is nothing to remove.");
+            throw new FileNotFoundException($"'{pak}' is not in Content/Paks, so there is nothing to remove.");
         }
 
         int before = Directory.EnumerateFiles(folder).Count();
@@ -162,11 +182,11 @@ public static class PakInstall
 
         int after = Directory.EnumerateFiles(folder).Count();
 
-        return new PakUndoReport(System.IO.Path.GetFullPath(gameFolder), folder, mod, target, bytes, before, after);
+        return new PakUndoReport(System.IO.Path.GetFullPath(gameFolder), folder, pak, target, bytes, before, after);
     }
 
     /// <summary>
-    /// A name this build writes: no path, the toolkit prefix, the pack extension. A name
+    /// A name this build writes: no path, the toolkit prefix, the patch-pak suffix. A name
     /// of the game's own such as <c>CVR-Windows.pak</c> fails every one of those rules.
     /// </summary>
     public static string CheckName(string name)
@@ -191,10 +211,10 @@ public static class PakInstall
                 $"'{name}' does not start with {Prefix}, so this build did not write it and will not touch it.", nameof(name));
         }
 
-        if (!text.EndsWith(ModPack.Extension, StringComparison.OrdinalIgnoreCase))
+        if (!text.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException(
-                $"'{name}' does not end in {ModPack.Extension}, so it is not a file this build put in Content/Paks.", nameof(name));
+                $"'{name}' does not end in {Suffix}, so it is not a patch pak this build put in Content/Paks.", nameof(name));
         }
 
         return text;
@@ -206,7 +226,7 @@ public static class PakInstall
         ArgumentException.ThrowIfNullOrWhiteSpace(gameFolder);
 
         string game = System.IO.Path.GetFullPath(gameFolder);
-        GameFolderCheck check = GameInstall.CheckGameFolder(game);
+        Cvr.Core.Install.GameFolderCheck check = Cvr.Core.Install.GameInstall.CheckGameFolder(game);
 
         if (!check.IsGame)
         {
@@ -237,4 +257,6 @@ public static class PakInstall
 
         return slug.Length > 48 ? slug[..48] : slug;
     }
+
+    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 }

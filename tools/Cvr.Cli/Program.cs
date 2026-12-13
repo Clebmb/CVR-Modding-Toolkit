@@ -21,8 +21,11 @@ using Cvr.Core.Rooms;
 using Cvr.Core.Validation;
 using Cvr.Server;
 using Microsoft.Extensions.Hosting;
+using PakFile = Cvr.Core.Deploy.PakFile;
 using PakInstall = Cvr.Core.Deploy.PakInstall;
 using PakInstallReport = Cvr.Core.Deploy.PakInstallReport;
+using PakReport = Cvr.Core.Deploy.PakReport;
+using PakSource = Cvr.Core.Deploy.PakSource;
 using PakUndoReport = Cvr.Core.Deploy.PakUndoReport;
 
 namespace Cvr.Cli;
@@ -2544,10 +2547,104 @@ internal static class Program
 
         return args[0] switch
         {
+            "build" => PaksBuildCommand(args[1..]),
             "install" => PaksInstallCommand(args[1..]),
             "undo" => PaksUndoCommand(args[1..]),
             _ => Unknown($"paks {args[0]}"),
         };
+    }
+
+    /// <summary>
+    /// Build a real engine pak, version 11, with the mount point the game uses and every
+    /// file stored. The engine mounts it from Content/Paks when it is installed there.
+    /// </summary>
+    private static int PaksBuildCommand(string[] args)
+    {
+        string? output = null;
+        bool json = false;
+        var files = new List<string>();
+        var names = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--file":
+                    if (!TryValue(args, ref index, "--file", out string? file)) return Usage(2);
+                    files.Add(file!);
+                    break;
+                case "--as":
+                    if (!TryValue(args, ref index, "--as", out string? name)) return Usage(2);
+                    names.Add(name!);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return Unknown($"paks build {args[index]}");
+                    Console.Error.WriteLine($"{ToolName}: paks build takes --file, --as and --out, and no bare word '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(output) || files.Count == 0 || files.Count != names.Count)
+        {
+            Console.Error.WriteLine($"{ToolName}: paks build needs --out, and one --file with one --as for each file.");
+            return Usage(2);
+        }
+
+        try
+        {
+            var sources = new List<PakSource>();
+
+            for (int index = 0; index < files.Count; index++)
+            {
+                if (!File.Exists(files[index]))
+                {
+                    Console.Error.WriteLine($"{ToolName}: there is no file at '{files[index]}', so nothing was packed.");
+                    return 1;
+                }
+
+                sources.Add(new PakSource(names[index], File.ReadAllBytes(files[index])));
+            }
+
+            PakReport report = PakFile.Build(output, sources);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    path = report.Path,
+                    version = report.Version,
+                    mountPoint = report.MountPoint,
+                    bytes = report.Bytes,
+                    sha256 = report.Sha256,
+                    entries = report.Entries,
+                    summary = report.Summary(),
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(report.Summary());
+            Console.WriteLine($"file       : {report.Path}");
+            Console.WriteLine($"version    : {report.Version}");
+            Console.WriteLine($"mount      : {report.MountPoint}");
+
+            foreach (Cvr.Core.Deploy.PakEntry entry in report.Entries)
+            {
+                Console.WriteLine($"  {entry.Path} at {entry.Offset}, {entry.Bytes} bytes, sha256 {entry.Sha256}");
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
     }
 
     private static int PaksInstallCommand(string[] args)
@@ -2591,10 +2688,13 @@ internal static class Program
                     paks = report.PaksFolder,
                     name = report.Name,
                     path = report.Path,
-                    pack = report.Pack,
+                    source = report.Source,
+                    version = report.Version,
+                    mountPoint = report.MountPoint,
                     bytes = report.Bytes,
                     sha256 = report.Sha256,
                     unchanged = report.Unchanged,
+                    entries = report.Entries,
                     summary = report.Summary(),
                 }, JsonOptions));
                 return 0;
@@ -2604,8 +2704,16 @@ internal static class Program
             Console.WriteLine($"game       : {report.GameFolder}");
             Console.WriteLine($"paks       : {report.PaksFolder}");
             Console.WriteLine($"file       : {report.Path}");
+            Console.WriteLine($"version    : {report.Version}");
+            Console.WriteLine($"mount      : {report.MountPoint}");
             Console.WriteLine($"bytes      : {report.Bytes}");
             Console.WriteLine($"sha256     : {report.Sha256}");
+
+            foreach (Cvr.Core.Deploy.PakEntry entry in report.Entries)
+            {
+                Console.WriteLine($"  {entry.Path} at {entry.Offset}, {entry.Bytes} bytes");
+            }
+
             return 0;
         }
         catch (Exception error) when (IsModError(error))
@@ -4364,7 +4472,8 @@ internal static class Program
               {{ToolName}} mod install <file.cvrmod> --game <folder> [--force] [--json]
               {{ToolName}} mod list --game <folder> [--json]
               {{ToolName}} mod uninstall <name> --game <folder> [--json]
-              {{ToolName}} paks install <file.cvrmod> --game <folder> [--json]
+              {{ToolName}} paks build --file <local> --as <path/in/pak> [--file ... --as ...] --out <file.pak> [--json]
+              {{ToolName}} paks install <file.pak> --game <folder> [--json]
               {{ToolName}} paks undo <file name> --game <folder> [--json]
               {{ToolName}} hook list|test <mod-folder> [--json]
               {{ToolName}} hook fire <mod-folder> --event <name> [--room R] [--subject S] [--item I] [--amount N] [--json]

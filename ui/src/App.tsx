@@ -2130,10 +2130,17 @@ export function App() {
                   </div>
 
                   <div className="note">
-                    A mod goes in as one new file in <span className="mono">{state.game}\Content\Paks</span>, beside
-                    CVR-Windows.pak. The file is called <span className="mono">~~toolkit-name-version.cvrmod</span>, so it
-                    cannot take the name of a game file. Nothing the game shipped is written over, and CVR-Windows.pak is
-                    never rebuilt.
+                    A mod goes in as one Unreal pak in <span className="mono">{state.game}\Content\Paks</span>, beside
+                    CVR-Windows.pak. The file is called <span className="mono">ZZZ_toolkit-name_P.pak</span>: the name sorts
+                    after CVR-Windows.pak, and the <span className="mono">_P</span> marks a patch pak, which the game mounts
+                    after the pak it patches. Nothing the game shipped is written over, and CVR-Windows.pak is never
+                    rebuilt.
+                  </div>
+
+                  <div className="note" data-pak-load="unknown">
+                    This build writes the pak with version 11 and the mount point{" "}
+                    <span className="mono">../../../</span>, the same as CVR-Windows.pak, and every file in it is stored. The
+                    game is <strong>not yet known to load it</strong>: one game run with this pak in place is what tells us.
                   </div>
 
                   <div className="note">
@@ -2167,8 +2174,19 @@ export function App() {
                       <div>{pakInstall.summary}</div>
                       <div className="mono">{pakInstall.path}</div>
                       <div className="mono">
+                        pak version {pakInstall.version} · mount {pakInstall.mountPoint} · {pakInstall.entries.length} file(s)
+                      </div>
+                      {pakInstall.entries.map((entry) => (
+                        <div className="mono" key={entry.path}>
+                          {entry.path} at {entry.offset} · {entry.bytes} bytes
+                        </div>
+                      ))}
+                      <div className="mono">
                         {pakInstall.bytes} bytes · sha256 {pakInstall.sha256.slice(0, 16)}…
                         {pakInstall.unchanged ? " · nothing was written" : " · read back the same"}
+                      </div>
+                      <div className="note" data-pak-load="unknown">
+                        Not yet known to load: one game run with this pak tells us.
                       </div>
                     </div>
                   )}

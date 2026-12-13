@@ -1,11 +1,10 @@
 using Cvr.Core.Deploy;
-using Cvr.Core.Mods;
 using Xunit;
 
 namespace Cvr.Core.Tests;
 
 /// <summary>
-/// The B install on a temp game folder: one new file in <c>Content/Paks</c>, read back,
+/// The B install on a temp game folder: one patch pak in <c>Content/Paks</c>, read back,
 /// refused when the name is a game file, written once for the same bytes, and taken away
 /// again with the folder as it was. The game's own package is checked around every step.
 /// </summary>
@@ -47,27 +46,11 @@ public sealed class PakInstallTests : IDisposable
 
     private string Paks => Path.Combine(Game, "Content", "Paks");
 
-    /// <summary>A pack that holds one small layout, made the way a person makes one.</summary>
-    private string Pack(string name = "paks-demo")
+    /// <summary>A real pak that holds one small file, made the way the toolkit makes one.</summary>
+    private string Pak(string name = "proof")
     {
-        string folder = Path.Combine(_root, "mod-" + name);
-        Directory.CreateDirectory(Path.Combine(folder, "Maps"));
-        File.WriteAllText(Path.Combine(folder, "Maps", "PROOF.cvr"), "a small harmless file");
-        File.WriteAllText(
-            Path.Combine(folder, ModPack.ManifestName),
-            $$"""
-            {
-              "name": "{{name}}",
-              "version": "1.0.0",
-              "author": "tests",
-              "description": "one file, to show the B install",
-              "loadOrder": 0,
-              "files": [ { "path": "Maps/PROOF.cvr" } ]
-            }
-            """);
-
-        string archive = Path.Combine(_root, name + ModPack.Extension);
-        ModPack.Pack(folder, archive);
+        string archive = Path.Combine(_root, name + ".pak");
+        PakFile.Build(archive, new[] { new PakSource("CVR/Content/DataTable/DT_EnemyParameter.uasset", "the edited table"u8.ToArray()) });
         return archive;
     }
 
@@ -76,50 +59,54 @@ public sealed class PakInstallTests : IDisposable
         return Directory
             .EnumerateFiles(Paks)
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .Select(path => (Name: Path.GetFileName(path)!, Hash: ModPack.Hash(File.ReadAllBytes(path))))
+            .Select(path => (Name: Path.GetFileName(path)!, Hash: ModHash(File.ReadAllBytes(path))))
             .ToDictionary(file => file.Name, file => file.Hash, StringComparer.OrdinalIgnoreCase);
     }
 
+    private static string ModHash(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+
     [Fact]
-    public void A_pack_goes_in_as_one_new_file_and_reads_back_with_the_same_bytes()
+    public void A_pak_goes_in_as_one_new_file_and_reads_back_the_same()
     {
         Dictionary<string, string> before = Prints();
-        string pack = Pack();
+        string pak = Pak();
 
-        PakInstallReport report = PakInstall.Install(pack, Game);
-        byte[] packBytes = File.ReadAllBytes(pack);
+        PakInstallReport report = PakInstall.Install(pak, Game);
+        byte[] pakBytes = File.ReadAllBytes(pak);
 
         Assert.False(report.Unchanged);
-        Assert.Equal("~~toolkit-paks-demo-1.0.0.cvrmod", report.Name);
+        Assert.Equal("ZZZ_toolkit_proof_P.pak", report.Name);
         Assert.Equal(Path.Combine(Paks, report.Name), report.Path);
-        Assert.Equal(packBytes.Length, report.Bytes);
-        Assert.Equal(ModPack.Hash(packBytes), report.Sha256);
+        Assert.Equal(11, report.Version);
+        Assert.Equal("../../../", report.MountPoint);
+        Assert.Single(report.Entries);
+        Assert.Equal("CVR/Content/DataTable/DT_EnemyParameter.uasset", report.Entries[0].Path);
+        Assert.Equal(pakBytes.Length, report.Bytes);
+        Assert.Equal(ModHash(pakBytes), report.Sha256);
 
-        // The file is there, it reads back the pack's bytes, and the folder holds one
-        // file more than it did.
+        // The file is there, it reads back as a pak with the same entry, and the folder
+        // holds one file more than it did.
         Assert.True(File.Exists(report.Path));
-        Assert.Equal(packBytes, File.ReadAllBytes(report.Path));
-        Assert.Equal(ModPack.Hash(packBytes), ModPack.Hash(File.ReadAllBytes(report.Path)));
+        Assert.Equal(pakBytes, File.ReadAllBytes(report.Path));
+        Assert.Equal(report.Entries[0].Sha256, PakFile.Read(report.Path).Entries[0].Sha256);
 
         Dictionary<string, string> after = Prints();
         Assert.Equal(before.Count + 1, after.Count);
 
-        // Every file of the game's own holds the hash it had.
         foreach (var pair in before) Assert.Equal(pair.Value, after[pair.Key]);
     }
 
     [Fact]
     public void A_name_the_game_uses_is_refused_and_nothing_is_written()
     {
-        string pack = Pack();
-        string name = PakInstall.TargetName(ModPack.Check(pack).Manifest);
-        string target = Path.Combine(Paks, name);
+        string pak = Pak();
+        string target = Path.Combine(Paks, "ZZZ_toolkit_proof_P.pak");
 
-        // A file of the game's own already sits under the name this pack would take.
+        // A file of the game's own already sits under the name this pak would take.
         File.WriteAllText(target, "a file the game shipped");
         Dictionary<string, string> before = Prints();
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => PakInstall.Install(pack, Game));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => PakInstall.Install(pak, Game));
 
         Assert.Contains("already holds", error.Message, StringComparison.Ordinal);
         Assert.Contains("not written over", error.Message, StringComparison.Ordinal);
@@ -128,15 +115,15 @@ public sealed class PakInstallTests : IDisposable
     }
 
     [Fact]
-    public void The_same_pack_twice_writes_nothing_the_second_time()
+    public void The_same_pak_twice_writes_nothing_the_second_time()
     {
-        string pack = Pack();
+        string pak = Pak();
 
-        PakInstallReport first = PakInstall.Install(pack, Game);
+        PakInstallReport first = PakInstall.Install(pak, Game);
         DateTime written = File.GetLastWriteTimeUtc(first.Path);
         Dictionary<string, string> after = Prints();
 
-        PakInstallReport second = PakInstall.Install(pack, Game);
+        PakInstallReport second = PakInstall.Install(pak, Game);
 
         Assert.False(first.Unchanged);
         Assert.True(second.Unchanged);
@@ -149,8 +136,8 @@ public sealed class PakInstallTests : IDisposable
     public void Undo_takes_away_the_one_file_and_leaves_the_folder_as_it_was()
     {
         Dictionary<string, string> before = Prints();
-        string pack = Pack();
-        PakInstallReport installed = PakInstall.Install(pack, Game);
+        string pak = Pak();
+        PakInstallReport installed = PakInstall.Install(pak, Game);
 
         PakUndoReport undo = PakInstall.Undo(Game, installed.Name);
 
@@ -173,12 +160,25 @@ public sealed class PakInstallTests : IDisposable
         Dictionary<string, string> before = Prints();
 
         ArgumentException pak = Assert.Throws<ArgumentException>(() => PakInstall.Undo(Game, "CVR-Windows.pak"));
-        ArgumentException plain = Assert.Throws<ArgumentException>(() => PakInstall.Undo(Game, "~~toolkit-notes.txt"));
-        ArgumentException path = Assert.Throws<ArgumentException>(() => PakInstall.Undo(Game, "~~toolkit-../CVR-Windows.pak"));
+        ArgumentException plain = Assert.Throws<ArgumentException>(() => PakInstall.Undo(Game, "ZZZ_toolkit_notes.pak"));
+        ArgumentException path = Assert.Throws<ArgumentException>(() => PakInstall.Undo(Game, "ZZZ_toolkit_../CVR-Windows_P.pak"));
 
         Assert.Contains("will not touch it", pak.Message, StringComparison.Ordinal);
         Assert.Contains("does not end in", plain.Message, StringComparison.Ordinal);
         Assert.Contains("is a path", path.Message, StringComparison.Ordinal);
+        Assert.Equal(before, Prints());
+    }
+
+    [Fact]
+    public void A_file_that_is_not_a_pak_is_refused_and_nothing_is_installed()
+    {
+        string notAPak = Path.Combine(_root, "not-a-pak.pak");
+        File.WriteAllText(notAPak, "this is not a pak");
+        Dictionary<string, string> before = Prints();
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => PakInstall.Install(notAPak, Game));
+
+        Assert.Contains("magic", error.Message, StringComparison.Ordinal);
         Assert.Equal(before, Prints());
     }
 }

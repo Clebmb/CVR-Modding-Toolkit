@@ -130,10 +130,13 @@ public sealed partial class ServerSession
             paks = report.PaksFolder,
             name = report.Name,
             path = report.Path,
-            pack = report.Pack,
+            source = report.Source,
+            version = report.Version,
+            mountPoint = report.MountPoint,
             bytes = report.Bytes,
             sha256 = report.Sha256,
             unchanged = report.Unchanged,
+            entries = report.Entries,
             summary = report.Summary(),
         };
     }
