@@ -1528,7 +1528,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | --- | --- | --- | --- | --- | --- |
 | 29 | Room sheet | `DT_RoomParameter` (SRoomParameter) | real `DAC_000` row, edit and read back | no | **Built** |
 | 30 | Layers | room `.umap`, `BP_RoomLayer` (3 in `DAC_000`) | real room, move a layer | no | **Built** |
-| 31 | Starts and doors | `.umap` `BP_PlayerStart` and door actors, `DT_LogicParameter` | `DAC_000`: add a start, link a door | no | Plan |
+| 31 | Starts and doors | `.umap` `BP_PlayerStart` and door actors, `DT_LogicParameter` | `DAC_000`: add a start, link a door | no | **Built** |
 | 32 | Collision | room tile map, `TS_Collision` | read first, fixture after | no | Plan |
 | 33 | Room art | `*_BG1..BG4`, `*_FG` packages | real `DAC_000_BG1`; view needs oo2core 2.9.12 | no | Plan |
 | 34 | Enemy sheet | `DT_EnemyParameter` (SEnemyParameter) | real `Skeleton` row | no | **Built** |
@@ -1577,6 +1577,18 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 **Test.** `TableTests` reads the real row and writes `RoomWidth` 2 → 3 into a copy. The copy reads back 3, the 119 row names are unchanged, the game's own file still reads 2, and every other value compares equal. The page shot `docs/shots/11-game-data-rooms.png` shows the same write and its note.
 
 **Read only.** `RoomType` is an enum, and `DoorList` is an array: this build reads both and writes neither. A row that does not hold a value cannot have one added.
+
+## Phase 31 — Starts and doors [BUILT]
+
+**What a person does.** Opens **Game data → Starts**, picks a room of the open layout, and sees its player starts and the door links the logic table names for it. A start is added by copying a start already in the room to the place that is typed; the copy and the read-back are the room editor's. **Check only** deletes the copy. The door links are shown, not made.
+
+**What the real room holds, measured 13 December 2026.** `DAC_000` has one start, `PlayerStart_3` at (512, 0, 220), and three door links: `DAC_000_0_0_Left`, `DAC_000_1_0_Right` and `DAC_000_1_1_Right`, each with `Target` `map`. No room package holds a door actor: a door is a cell in the room row's `DoorList` plus a logic row that names the cell.
+
+**The gate learns one rule.** `ROOM_START_MISSING`: a room of the layout that holds no `BP_PlayerStart` is an error, because the game has no place to put the player when the room opens. The rule reads the same package pass as the chest rule, so it costs no extra time: 113 packages for 118 room names, about 2.4 seconds in total. On his install every room that was read holds a start, so the rule passes and the unproven list stays at 5. A package the gate could not read keeps the rule unproven with the count and the first names.
+
+**Test.** `StartTests`: the real room reads its one start and three door links with target `map`; `PlayerStart_3_copy` at (100, 0, 200) is added to a copy, the copy reads two starts with the original still at (512, 0, 220), and the game's room still reads one; a dry run keeps no file; `BP_ItemChest_C_1` is refused with "not a player start" and no file is written; a fixture room with no start fails `ROOM_START_MISSING` with `DAC_000.umap` and the row, and `STR_000` and `END_000` read their starts. Shot: `docs/shots/24-starts.png`.
+
+**Not built, and why.** Linking a door needs a value in the room row's `DoorList`, which is an array: the table engine reads the array as one read-only value and does not name its entries, and this build cannot add an array entry. A door actor does not exist in any of the rooms that were read, so there is nothing to move instead. The panel shows the logic rows that name the doors and says that it writes none. Adding a start copies an existing start; a room with no start cannot get its first one from this panel, and the gate reports it instead.
 
 ## Phase 30 — Layers [BUILT]
 

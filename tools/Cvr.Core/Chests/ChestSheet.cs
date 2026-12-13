@@ -32,7 +32,11 @@ public sealed record ChestReport(
     string Path,
     long Bytes,
     IReadOnlyList<ChestRow> Chests,
-    int Milliseconds);
+    int Milliseconds)
+{
+    /// <summary>Player starts in the room, counted in the same read so the gate needs one pass.</summary>
+    public int PlayerStarts { get; init; }
+}
 
 /// <summary>What one written chest copy did.</summary>
 public sealed record ChestWriteResult(
@@ -83,7 +87,10 @@ public static class ChestSheet
 
         watch.Stop();
 
-        return new ChestReport(room, path, actors.Bytes, chests, (int)watch.ElapsedMilliseconds);
+        return new ChestReport(room, path, actors.Bytes, chests, (int)watch.ElapsedMilliseconds)
+        {
+            PlayerStarts = actors.Actors.Count(item => item.Kind.Contains("PlayerStart", StringComparison.OrdinalIgnoreCase)),
+        };
     }
 
     /// <summary>Read one chest, or say it is not in the room.</summary>

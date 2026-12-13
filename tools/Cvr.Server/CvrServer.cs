@@ -168,6 +168,11 @@ public static class CvrServer
         app.MapPost("/api/layer/move", (HttpContext context, LayerMoveRequest body, ServerSession s) =>
             Handle(context, () => s.LayerMove(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.X, body.Y, body.Z, body.DryRun, body.Output)));
 
+        app.MapGet("/api/starts", (HttpContext context, string? room, ServerSession s) => Handle(context, () => s.Starts(room)));
+
+        app.MapPost("/api/start/add", (HttpContext context, StartAddRequest body, ServerSession s) =>
+            Handle(context, () => s.StartAdd(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.X, body.Y, body.Z, body.DryRun, body.Output)));
+
         app.MapGet("/api/chests", (HttpContext context, string? room, ServerSession s) => Handle(context, () => s.Chests(room)));
 
         app.MapPost("/api/chest/set", (HttpContext context, ChestSetRequest body, ServerSession s) =>
@@ -517,6 +522,8 @@ public static class CvrServer
     public sealed record ChestSetRequest(string? Room, string? Actor, string? Field, string? Value, bool DryRun = false, string? Output = null);
 
     public sealed record LayerMoveRequest(string? Room, string? Actor, double X, double Y, double Z, bool DryRun = false, string? Output = null);
+
+    public sealed record StartAddRequest(string? Room, string? Actor, double X, double Y, double Z, bool DryRun = false, string? Output = null);
 
     public sealed record TableSetRequest(string? Key, string? Row, string? Field, string? Value, bool DryRun = false, string? Output = null);
 

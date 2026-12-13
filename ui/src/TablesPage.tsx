@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { ChestsPanel } from "./ChestsPanel";
 import { LayersPanel } from "./LayersPanel";
+import { StartsPanel } from "./StartsPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
 import { SavesPanel } from "./SavesPanel";
@@ -19,7 +20,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -141,10 +142,15 @@ export function TablesPage({ onNotice }: Props) {
               <>
                 The drop tables as a grid. A row is an item or a pickup effect, a column is a value, and a set writes a copy and reads it back.
               </>
+            ) : view === "starts" ? (
+              <>
+                The player starts of one room and the door links the logic table names for it. A start is copied in a copy of the room
+                package and read back; door links are shown, not made.
+              </>
             ) : view === "layers" ? (
               <>
-                The layers of one room: each BP_RoomLayer actor, the tile map it holds and the place of its tile-map part. A move writes a
-                copy of the room package and reads it back.
+                The layers of one room: each BP_RoomLayer actor, its tile map and the place of its tile-map part. A move writes a copy
+                of the room package and reads it back.
               </>
             ) : view === "chests" ? (
               <>
@@ -204,6 +210,15 @@ export function TablesPage({ onNotice }: Props) {
               Chests
             </button>
             <button
+              className={`game-view${view === "starts" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "starts"}
+              onClick={() => setView("starts")}
+              data-game-view="starts"
+            >
+              Starts
+            </button>
+            <button
               className={`game-view${view === "layers" ? " is-active" : ""}`}
               role="tab"
               aria-selected={view === "layers"}
@@ -223,7 +238,7 @@ export function TablesPage({ onNotice }: Props) {
             </button>
           </div>
 
-          {(view === "tables" || view === "drops" || view === "chests" || view === "layers") && (
+          {(view === "tables" || view === "drops" || view === "chests" || view === "layers" || view === "starts") && (
             <>
               <label className="switch" title="Run every check and write nothing">
                 <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} data-table-dry="true" />
@@ -246,6 +261,8 @@ export function TablesPage({ onNotice }: Props) {
       {view === "chests" && <ChestsPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "layers" && <LayersPanel onNotice={onNotice} dryRun={dryRun} />}
+
+      {view === "starts" && <StartsPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "tables" && (
         <>

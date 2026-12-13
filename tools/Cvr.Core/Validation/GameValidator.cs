@@ -43,6 +43,7 @@ public static class GameValidator
         CheckMusic(facts, findings);
         CheckEnemyClasses(facts, findings);
         CheckItems(facts, findings);
+        CheckStarts(facts, findings);
         CheckItemKinds(facts, findings);
         CheckContainers(facts, findings);
         CheckChestFlags(facts, findings);
@@ -283,6 +284,38 @@ public static class GameValidator
             }
         }
     }
+
+    /// <summary>
+    /// The game puts the player at a player start when a room opens, so a room of the
+    /// layout that holds no start has nowhere to put them. The gate reads the same
+    /// package pass as the chest rule, and says so when it could not read one.
+    /// </summary>
+    private static void CheckStarts(GameFacts facts, List<Finding> findings)
+    {
+        if (facts.ChestPackagesRead == 0)
+        {
+            return;
+        }
+
+        if (facts.ChestRoomsUnread.Count > 0)
+        {
+            findings.Add(Unproven(FindingCodes.RoomStartMissing, string.Empty, string.Empty, string.Empty,
+                $"{facts.ChestRoomsUnread.Count} room package(s) of the layout could not be read ({string.Join(", ", facts.ChestRoomsUnread.Take(5))}), so a room with no start there is unproven."));
+            return;
+        }
+
+        foreach (string room in facts.RoomsWithoutStart)
+        {
+            findings.Add(new Finding(FindingCodes.RoomStartMissing, FindingLevel.Error, room, null,
+                $"{room} holds no BP_PlayerStart, so the game has no place to put the player in this room.")
+            {
+                File = RoomFile(room),
+                Row = room,
+            });
+        }
+    }
+
+    private static string RoomFile(string room) => room.StartsWith("Transition", StringComparison.Ordinal) ? "Transition.umap" : room + ".umap";
 
     /// <summary>
     /// A chest actor sets a flag when it opens; a chest with no flag gives nothing.

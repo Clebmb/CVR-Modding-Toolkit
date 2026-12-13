@@ -174,7 +174,7 @@ public static class RoomEditor
     /// Put a copy of an actor at a place that is given, so a person can click where
     /// a thing goes. The copy keeps the actor's class and every part it owns.
     /// </summary>
-    public static RoomEditResult Place(string room, string path, string actor, ActorPlace place, string output) =>
+    public static RoomEditResult Place(string room, string path, string actor, ActorPlace place, string output, bool rotate = true) =>
         Apply(room, path, output, "place", actor, asset =>
         {
             CopyActor(asset, actor, 0, 0, 0);
@@ -185,7 +185,7 @@ public static class RoomEditor
                     && export.Data is not null
                     && export.Data.Any(property => property.Name.ToString() == "RootComponent"));
 
-            SetPlace(asset, RootComponent(asset, copy), place, true);
+            SetPlace(asset, RootComponent(asset, copy), place, rotate);
 
             return $"{copy.ObjectName} placed at ({place.X:0.##}, {place.Y:0.##}, {place.Z:0.##})";
         });

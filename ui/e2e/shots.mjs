@@ -265,6 +265,17 @@ try {
   await page.locator('[data-layer-move="BP_RoomLayer_C_1"]').click();
   await page.locator('[data-layer-written="BP_RoomLayer_C_1"]').waitFor({ timeout: 30_000 });
   await shot("23-layers.png");
+
+  // Phase 31: the player starts and the door links. A start checked on a copy.
+  await page.locator('[data-game-view="starts"]').click();
+  await page.locator('[data-starts-panel] select').selectOption("DAC_000");
+  await page.locator('[data-start="PlayerStart_3"]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-start-place="z"] input').fill("200");
+  await page.locator('[data-start-place="x"] input').fill("100");
+  await page.locator('[data-start-add-move]').click();
+  await page.locator('[data-start-written]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-door-links]').scrollIntoViewIfNeeded();
+  await shot("24-starts.png");
   await page.locator('[data-table-dry]').uncheck();
 
   /* ---------- a temp game copy: Mods with Undo ---------- */

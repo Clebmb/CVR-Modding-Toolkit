@@ -123,6 +123,9 @@ public sealed class GameFacts
     /// <summary>Rooms of the layout whose package could not be read, so the chest rule cannot tell.</summary>
     public IReadOnlyList<string> ChestRoomsUnread { get; init; } = Array.Empty<string>();
 
+    /// <summary>Rooms of the layout that were read and hold no player start.</summary>
+    public IReadOnlyList<string> RoomsWithoutStart { get; init; } = Array.Empty<string>();
+
     /// <summary>A facts set with nothing read, for a test that asks one rule a question.</summary>
     public static GameFacts Empty(string source) => new(
         source,
@@ -281,6 +284,7 @@ public static class GameFactsLoader
 
         var chests = new List<ChestFact>();
         var unread = new List<string>();
+        var startless = new List<string>();
         int read = 0;
 
         if (rooms is { Count: > 0 } && Directory.Exists(System.IO.Path.Combine(gameFolder, "Content", "Level")))
@@ -334,6 +338,8 @@ public static class GameFactsLoader
 
                 read++;
 
+                if (report.PlayerStarts == 0) startless.Add(room);
+
                 foreach (ChestRow chest in report.Chests)
                 {
                     chests.Add(new ChestFact(room, chest.Actor, chest.EventFlag));
@@ -373,6 +379,7 @@ public static class GameFactsLoader
         {
             ChestPackagesRead = read,
             ChestRoomsUnread = unread.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+            RoomsWithoutStart = startless.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.Ordinal).ToArray(),
         };
     }
 }

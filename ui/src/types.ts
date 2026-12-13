@@ -134,6 +134,42 @@ export type DropsResult = {
   milliseconds: number;
 };
 
+export type Start = {
+  actor: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+};
+
+export type DoorLink = { row: string; target: string };
+
+export type StartsResult = {
+  game: string;
+  rooms: string[];
+  room: string | null;
+  path?: string;
+  bytes?: number;
+  starts: Start[];
+  doors: DoorLink[];
+  note?: string;
+  milliseconds?: number;
+};
+
+export type StartWriteResult = {
+  room: string;
+  source: string;
+  placed: string;
+  output: string;
+  dryRun: boolean;
+  proved: boolean;
+  x: number;
+  y: number;
+  z: number;
+  starts: number;
+  summary: string;
+};
+
 export type Layer = {
   actor: string;
   tileMap: string;

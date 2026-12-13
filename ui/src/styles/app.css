@@ -2716,6 +2716,10 @@ input[type="number"] {
   gap: 12px;
 }
 
+.start-add {
+  max-width: 560px;
+}
+
 .chest-card {
   display: flex;
   flex-direction: column;
