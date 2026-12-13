@@ -178,6 +178,10 @@ public static class CvrServer
         app.MapPost("/api/collision/set", (HttpContext context, CollisionSetRequest body, ServerSession s) =>
             Handle(context, () => s.CollisionSet(body.Room ?? string.Empty, body.Thickness, body.DryRun, body.Output)));
 
+        app.MapGet("/api/save-edit", (HttpContext context, ServerSession s) => Handle(context, () => SaveEditorApi.State(s.GameFolder, null)));
+
+        app.MapPost("/api/save-edit", (HttpContext context, SaveEditRequest body, ServerSession s) => Handle(context, () => SaveEditorApi.Apply(s.GameFolder, body)));
+
         app.MapGet("/api/flags", (HttpContext context, string? save, ServerSession s) => Handle(context, () => s.Flags(save)));
 
         app.MapGet("/api/item", (HttpContext context, string? name, string? save, ServerSession s) => Handle(context, () => s.ItemGraph(name, save)));

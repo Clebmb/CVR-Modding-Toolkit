@@ -1185,6 +1185,7 @@ export type SaveEditState = {
   items: string[];
   progression: string[];
   rows: string[];
+  tableNote?: string | null;
   note: string;
 };
 

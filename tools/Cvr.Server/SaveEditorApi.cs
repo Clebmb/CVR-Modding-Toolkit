@@ -31,10 +31,24 @@ public static class SaveEditorApi
         string[] progression = file.Properties.Where(item => item.Name == "ProgressionList")
             .SelectMany(item => item.Entries.Select(entry => entry.Value)).ToArray();
         string[] rows = Array.Empty<string>();
+        string? tableNote = null;
 
-        if (!string.IsNullOrWhiteSpace(gameFolder) && Directory.Exists(gameFolder))
+        if (string.IsNullOrWhiteSpace(gameFolder) || !Directory.Exists(gameFolder))
         {
-            rows = GameTables.Read(gameFolder, "Item/DT_ItemParameter").Rows.Select(row => row.Name).ToArray();
+            tableNote = "No game folder is open, so the item picker offers only the names the save holds.";
+        }
+        else
+        {
+            try
+            {
+                rows = GameTables.Read(gameFolder, "Item/DT_ItemParameter").Rows.Select(row => row.Name).ToArray();
+            }
+            catch (Exception problem)
+            {
+                // A folder the server opened but this build cannot read a table from is a
+                // sentence on the page, not a blank panel.
+                tableNote = $"The item table could not be read from '{gameFolder}', so the picker offers the {items.Length} names the save holds: {problem.Message}";
+            }
         }
 
         return new
@@ -47,6 +61,7 @@ public static class SaveEditorApi
             items,
             progression,
             rows,
+            tableNote,
             note = "This panel writes a copy of the save. The game reads its own file, so this copy is not in a run until the run is tested (phase 57)."
         };
     }

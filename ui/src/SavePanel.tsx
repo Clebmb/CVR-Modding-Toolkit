@@ -61,6 +61,7 @@ export function SavePanel({ onNotice }: Props) {
   const [entry, setEntry] = useState("");
   const [result, setResult] = useState<SaveEditResult | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
+  const [loadProblem, setLoadProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -76,7 +77,12 @@ export function SavePanel({ onNotice }: Props) {
         setItem(data.items[0] ?? "");
         setEntry(data.progression[0] ?? "");
       })
-      .catch((problem: unknown) => live && onNotice({ kind: "error", text: describe(problem) }));
+      .catch((problem: unknown) => {
+        if (!live) return;
+        const text = describe(problem);
+        setLoadProblem(text);
+        onNotice({ kind: "error", text });
+      });
 
     return () => {
       live = false;
@@ -106,7 +112,15 @@ export function SavePanel({ onNotice }: Props) {
   }
 
   if (!state) {
-    return <p className="muted">Reading the save…</p>;
+    return loadProblem ? (
+      <p className="save-problem" data-save-load-problem>
+        {loadProblem} The panel writes nothing until a save reads.
+      </p>
+    ) : (
+      <p className="muted" data-save-waiting>
+        Reading the save and the rows of DT_ItemParameter. This takes a moment; the panel shows its controls when both are read.
+      </p>
+    );
   }
 
   return (
@@ -115,6 +129,8 @@ export function SavePanel({ onNotice }: Props) {
         {state.note} The source is <code className="save-path">{state.source}</code> and the copy is{" "}
         <code className="save-path">{state.output}</code>. The source is never written.
       </p>
+
+      {state.tableNote && <p className="save-problem" data-save-table-note>{state.tableNote}</p>}
 
       <div className="save-grid">
         <section className="save-block" data-save-block="deaths">
@@ -154,7 +170,7 @@ export function SavePanel({ onNotice }: Props) {
 
         <section className="save-block" data-save-block="item">
           <h4>Consumable list</h4>
-          <Picker label="Item" value={item} onChange={setItem} names={state.rows} testId="item" />
+          <Picker label="Item" value={item} onChange={setItem} names={state.rows.length > 0 ? state.rows : state.items} testId="item" />
           <div className="save-buttons">
             <button type="button" disabled={busy} onClick={() => write("item", { what: "item", name: item, on: true })}>
               Add it
@@ -164,12 +180,14 @@ export function SavePanel({ onNotice }: Props) {
             </button>
           </div>
           {problems.item && <p className="save-problem" data-save-problem="item">{problems.item}</p>}
-          <p className="muted save-held">The save holds {state.items.length} items; a name comes from the {state.rows.length} rows of DT_ItemParameter.</p>
+          <p className="muted save-held">
+            The save holds {state.items.length} items; a name comes from the {state.rows.length} rows of DT_ItemParameter.
+          </p>
         </section>
 
         <section className="save-block" data-save-block="progression">
           <h4>Progression list</h4>
-          <Picker label="Entry" value={entry} onChange={setEntry} names={state.rows} testId="progression" />
+          <Picker label="Entry" value={entry} onChange={setEntry} names={state.rows.length > 0 ? state.rows : state.progression} testId="progression" />
           <div className="save-buttons">
             <button type="button" disabled={busy} onClick={() => write("progression", { what: "progression", name: entry, on: true })}>
               Add it
