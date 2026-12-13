@@ -1,6 +1,7 @@
 # Castlevania Remembrance — Modding Framework Roadmap
 
 Status: proposal, not built. This document is the plan for the framework.
+Part three — custom assets and the map editor, phases 68 to 81 — is in [`ROADMAP-PART-3.md`](ROADMAP-PART-3.md), with the cook wall at the top and the `.cvr` record layout read byte for byte.
 Date: 11 December 2026. Game version: 0.5.1 (`Config/DefaultGame.ini`).
 Repo: `github.com/Clebmb/CVR-Modding-Toolkit`, public, MIT. The game stays in
 its own repo and is read as a sibling checkout.

@@ -1,0 +1,203 @@
+# Roadmap part three — custom assets, and a map editor that is real
+
+**Measured 13 December 2026.** Part three is bigger than parts one and two: it asks for custom characters, enemies, weapons, abilities, equipment, items, backgrounds, foregrounds, music and logic, and a full map editor. This document answers five research questions first, then plans 14 phases on the answers it found, then stops for one decision.
+
+**Read this first: the wall.** The shipped game loads **cooked packages only**. A cooked package is made by the Unreal editor with the game's own Oodle encoder. That encoder is not on this machine. So no custom class, no new mesh, no new blueprint, and no new texture can reach the running game by this toolkit alone. Every phase below says which side of that wall it sits on: **A** (works today without a cook), or **B** (needs a cook, or a change in the game).
+
+---
+
+## 1. What the game loads today, measured
+
+| What the game loads | Evidence |
+| --- | --- |
+| Its own cooked packages, in **IoStore v6** (`.utoc` + `.ucas`) | `CVR-Windows.utoc` 1,691,425 bytes, version 6, 13,844 chunks, 32,786 blocks; `CVR-Windows.ucas` 617,695,360 bytes |
+| A classic **pak version 11** beside it | `CVR-Windows.pak`, 10,611,629 bytes, magic `0x5A6F12E1`, 1,573 entries under mount point `../../../`, one compression method: `Oodle` |
+| Global shader data | `global.utoc` 611 bytes, `global.ucas` 2,191,648 bytes |
+| **Three loose map files** | `CVR/Maps/MAP_000.cvr` 2,040 bytes, `MAP_001.cvr` 2,128, `MAP_Base.cvr` 6. They are listed as non-cooked in `Manifest_NonUFSFiles_Win64.txt` |
+| Saves | `Saved/SaveGames/Data0.sav` and its siblings; already read and edited by the toolkit |
+| Nothing else loose | `CVR/Content` holds **5 files**, all in `Paks`. **0** loose `.uasset` anywhere |
+
+The cooked manifest names **10,819 `.uasset`, 10,936 `.uexp`, 1,113 `.ubulk` and 117 `.umap`**, plus `AssetRegistry.bin` and four `Config/*.ini` — and all of those live inside the containers. There is no `Config` folder on disk, so the mounting keys cannot be read. No `.sig` file exists anywhere, so nothing can fail a signature check.
+
+## 2. What the game does not load, and why
+
+| What it cannot load | Why, in one sentence |
+| --- | --- |
+| An uncooked `.uasset` or `.umap` | A shipping build has no editor loader: the editor code is absent from `CVR-Win64-Shipping.exe`, so a source-format package has no reader |
+| A pak of new **uncooked** assets | The metadata inside is source-format, and the same missing loader reads it |
+| A new **cooked** asset | Cooking needs the editor's cook step, and the encoder is Oodle, which sits inside the game's executable and exports nothing (38 imported DLLs, 277 exports, 0 Oodle) |
+| An Ogg or WAV from a folder | No music folder exists beside the game or in `Saved`; the exe holds `.wav` 3 times and `.ogg` 0 times, and `Music` 23 times, all as cooked asset names |
+| A new blueprint, class, or animation graph | A blueprint compiles to bytecode at cook time; nothing here can make that bytecode |
+| A loose `AssetRegistry.bin` that adds paths | The registry is cooked and loaded from the container; a second one is not merged |
+
+The exe does keep the **pak mounting code**: `MountPak` 1, `PakFile` 3, `IoStore` 1, `IoDispatcher` 3, `AssetRegistry` 16 occurrences. So a **new pak with cooked content is likely mountable** — but by then the content is cooked, which is the wall, not the pak.
+
+---
+
+## 3. Research question one: what are the 656 files that hold a PNG signature?
+
+**Answer: a PNG header followed by a stream that is not a PNG.** Tested byte by byte on `TEX_DeathSigil` (17,554 bytes), the file the brief names:
+
+| Offset | Bytes | What it is |
+| --- | --- | --- |
+| 13,966 | `89 50 4E 47 0D 0A 1A 0A` | the 8-byte PNG signature |
+| 13,974 | `00 01 2A` | **three bytes that are not part of any PNG** |
+| 13,977 | `00 00 00 0D` | a chunk length of 13, as `IHDR` needs |
+| 13,981 | `49 48 44 52` | the type `IHDR` |
+| 13,985 | `01 2C 00 00 00 3C 08 06 00 00 00` | **11 bytes**: 300 wide, 60 high, 8 bits, colour 6 (RGBA) with a **2-byte height** |
+| 13,996 | `DC DC 87 5A` | a CRC, in the place a 13-byte `IHDR` would not leave it |
+| 14,000 | `00 00 20 00` | a length of **8,192**, but only 3,546 bytes are left in the file |
+| 14,004 | `49 44 41 54` | the type `IDAT` |
+| 14,008 | `78 01 …` | a zlib stream that inflates **3,539 bytes** and then reports **"unexpected end of file"**; a 300 × 60 RGBA image needs **72,060** |
+
+So the blob fails three ways at once: the header does not parse as a PNG, the declared chunk length runs past the end of the file, and the compressed pixel stream stops incomplete. Two more of the 656 behave the same: `TEX_Death_Emissive` (1,020 byte stream, incomplete) and `TEX_DeathIcon` (442 bytes, incomplete). One (`TEX_ItemIcon`, 149,506 bytes) fails at the zlib header itself.
+
+**Verdict, in plain words.** The 656 are **not decodable PNGs, and not Oodle texture data either**: the blob is a PNG-shaped header cut off at the file end, which only the writer that made it could read. Nothing in this toolkit decodes it, and no decoder will be written from it, because the pixel stream is not there.
+
+**What this does not mean.** It does not stop custom art. Custom art is a PNG **you make**, not a PNG you find. The 27 whole PNGs (arrow 32 × 6, chain 6 × 130, HUD bars 64 × 3, and 24 more) prove the toolkit writes a texture copy correctly. The wall for custom art is cooking, not reading.
+
+## 4. Research question two: what each asset kind needs
+
+Measured in the source project. `BP` = blueprint class, `ABP` animation blueprint, `AS` sequence, `FB` flipbook, `SP` sprite, `TEX` texture, `NS` effect.
+
+| Kind | Where, counted | What a new one needs | Side of the wall |
+| --- | --- | --- | --- |
+| Player | `Character/Player/Soma` 679 files / 13.4 MB; `Charlotte` 804 / 39.2 MB; `BP_Soma` parent `BP_Player_C` | a BP class, an ABP with PaperZD graphs, flipbooks, and a GameMode row naming it (`GM_Soma` is the only package that names `BP_Soma_C`) | **B**, the heaviest |
+| Enemy | `Character/Enemy` 3,152 / 117.4 MB; `Character/Boss` 1,559 / 60.9 MB; `BP_BoneArcher` → `BP_Enemy_C` → `BP_Character_C` → `PaperCharacter` | a row in `DT_EnemyParameter` whose `SpawnClass` names a class derived from `BP_Enemy_C`, plus animation when it moves | row = **A** if an existing class is reused; new class = **B** |
+| Weapon | `Character/Player/Soma/Weapon` 1,178 / 30.6 MB; `BP_Katana` → `BP_Weapon_C` | a row in `DT_WeaponParameter` (`SpawnClass`, `AttackValue`, `WeaponType`, `SpawnOffset`, `AnimFree`, `AnimRate`) **and** an item row | row = **A**; new class or animation = **B** |
+| Ability | `Character/Player/Soma/Special` 391 / 23.3 MB; `BP_CatRun` → `BP_Special_C` | a row in `DT_SpecialParameter` (`SpawnClass`, `MagicCost`, `AttackMultiplier`, `MaxAtOnce`, `ChargeTime`, `CastTime`…), an item row, and a sub-object class | row = **A**; new class = **B** |
+| Item, equipment | `DT_ItemParameter` 170,625 bytes, **745 rows**; 8 kind tables (Weapon 153, Armor 104, Accessory 222, Consumable 119, Special 132, Food, Upgrade, Progression); icon atlas `TEX_ItemIcon` 149,506 bytes | a row in `DT_ItemParameter` (`IconIndex`, `ItemType`, `ItemTier`, `ItemLimit`, `Exclusivity`) and one index in the shared icon atlas. **No class.** | **A**, the cheapest |
+| Background, foreground | 68 `*_BG1..BG4` packages in 32 rooms (4.6 MB); 78 `*_FG` (24.5 MB); 11 tile sheets | a `PaperTileMap` with layers, a `PaperTileSet`, a room `.umap` that places them, and a `DT_RoomParameter` row (`RoomOffsetX/Z`, `RoomWidth/Height`, `DoorList`, `MusicId`) | tile **grid** = **A**; new **sheet art** = **B** |
+| Music | `Sound/Music` 70 files, 948,227,865 bytes (about 13.5 MB each); `DT_MusicParameter` 69 rows (`WaveAsset`, `LoopStart`, `LoopEnd`, `RandomGroupId`, `VolumeRate`) | a `SoundWave` asset and a row. The wave is in the game's own codec. | **B** |
+| Logic | `DT_LogicParameter` 229 rows, **one field** `Target` (`map` or empty); `Object/RoomEvent` 32 packages | a row in `DT_LogicParameter` and a room-event BP placed in the room; the behaviour lives in the BP graph | row = **A**; behaviour = **B** |
+
+**The shape of that table is the plan.** Six of the eight kinds take a **table row**, and a row is cheap. The expensive kinds are the ones that need a **class**: player, and the things that move or act (enemy motion, weapon animation, ability object, logic event). Custom *instances* of existing classes are reachable. Custom *classes* are not, until a cook or a game-side loader.
+
+## 5. Research question three: the map format, read completely
+
+Three files, one format. **`.cvr` is not a container and not a package: it is a flat list of room records, uncompressed and unencrypted.**
+
+```
+CVRMAP                                   6 bytes, ASCII magic
+then, repeated to the end of the file:
+  u8   nameLength                        3 … 12
+  char name[nameLength]                  ASCII, e.g. "DAC_000", "Transition.3"
+  i32  x                                 room grid column
+  i32  z                                 room grid row
+  u8   flag                              0 or 1
+```
+
+| File | Bytes | Records | Rooms | Transitions | flags = 1 |
+| --- | --- | --- | --- | --- | --- |
+| `MAP_000.cvr` | 2,040 | **118** | 112 (STR 1, DAC 27, UMZ 32, MET 49, END 3) | 6 (`Transition`, `.1` … `.5`) | 11 |
+| `MAP_001.cvr` | 2,128 | 118 | the same 112 names | the same 6 | 11 |
+| `MAP_Base.cvr` | 6 | 0 | — | — | — |
+
+The two maps hold the **same 112 room names at different coordinates**: `DAC_000` sits at `(-10, 2)` in `MAP_000` and at `(14, 3)` in `MAP_001`. So the pair is two layouts of one castle, most likely the normal and the inverted castle. The whole map is **10 bytes per room plus its name**, and the toolkit can read and write it with no decoder, no Oodle and no editor.
+
+**What the `.cvr` is not.** It does **not** hold room interiors. It says which room is where on the map screen. A room's inside is a cooked `.umap`.
+
+**The room inside, from `DAC_000.umap` (68,461 bytes, UE 5.4, 390 names, 133 imports, 109 exports):**
+
+| Part | What it holds |
+| --- | --- |
+| Actors | **16 placeable actors in 9 classes**: `BP_CandleSmall_DAC` 4, `BP_EnemyPlaceholder` 3, `BP_RoomLayer` 3, `BP_CandleLarge_DAC` 1, `BP_ItemChest` 1, `BP_MovingPlatform_DAC` 1, `BP_PlayerStart` 1, `BP_SaveStation` 1, `Brush` 1 |
+| Actor fields | `RootComponent` → a component export; the transform lives on the root (`RelativeLocation`, `RelativeRotation`); plus per-class fields: `DefaultSpawn` "Skeleton", `DefaultWeight` 2, `EventFlag` "DAC_000_Item_0", `MimicChance`, `DetectionOffset` z −65, `FinalScale`, `Distance` |
+| Layers | 3 layer actors, in order **FG** (map `DAC_000_FG`, scale 1), **BG1** (`DAC_000_BG1`, scale 1.260417, distance 200), **BG2** (`DAC_000_BG2`, scale 1.520833, distance 400) |
+| Tile map | FG 48 × 28, BG1 43 × 23, BG2 40 × 23; tiles 16 × 16 px; `PixelsPerUnrealUnit` 0.25; `CollisionThickness` 64 |
+| A cell | two fields: `TileSet` (object index) and `PackedTileIndex` (int; low 30 bits tile number, top 2 bits flip) |
+| Collision | the FG body setup holds **321 box elements and 6 convex elements**; the first box is 448 × 64 × 448 cm. `TS_Collision` gives **51 of 64** tiles a shape; `TS_DAC` gives **0** |
+| Extra geometry | one BSP `Brush_0` → `Model` + `Polys_1` (1,073 bytes) + `Polys_2` (17 bytes), marked `bNotForClientOrServer`: editor blocking data, not art |
+
+**Verdict on geometry: the room is parameters and a tile grid, not a mesh.** There is no StaticMesh or SkeletalMesh for any wall; the walking surface is a 48 × 28 grid of `(TileSet, PackedTileIndex)` pairs plus 321 boxes in a body setup. That is good news for an editor: a platform is a cell with a collision tile, a ledge is a cell on `TS_Collision`, and a picture is a tile from the sheet. It is bad news for custom art, because the picture of every tile is the Oodle sheet.
+
+---
+
+## 6. The two tracks, and what they mean for the brief
+
+**Track A — no cook, no game change.** Reachable now:
+
+1. the castle map (`.cvr`): move, remove, add room records; two layouts;
+2. table rows for items, enemies, weapons, abilities and logic, when they name a class that already exists;
+3. saves (already built);
+4. the 27 whole PNG textures, replaced at the same size;
+5. room tile grids in the **source** project (the editor's own files), which the toolkit can write and read back, and which he can cook in the editor;
+6. a "bring your cook" handoff: the toolkit writes the changed source assets, he cooks, the toolkit packs the result into a version 11 pak.
+
+**Track B — needs a cook or a game change**:
+
+1. any new class: character, enemy, weapon, ability object, room event, animation graph;
+2. any new art: character sheets, enemy sheets, tile sheets, item icons (all in the 656 blobs);
+3. any new music;
+4. any new room interior that the game can load (it lives in a cooked `.umap`).
+
+**The path that does not need a game change** is the editor cook: he owns the project, so a cook is a button press for him, and the toolkit can hand him exactly the changed files and pack the output. **The path that avoids the editor** is a game-side loader: a small mod that mounts a mod folder and loads cooked content the game did not ship, or reads a second `AssetRegistry.bin`. That is a game change, and it is his call.
+
+---
+
+## 7. The two faces: one layer, one name, one proof
+
+Every phase below is built **once, in `Cvr.Core`**, and given **two faces in the same commit**:
+
+| Rule | How it is enforced |
+| --- | --- |
+| One shared layer | every action is a `ModAction`: `Name`, `Button`, `DryRun()`, `Apply()`, `Undo()`. The page and the MCP server call the same object; neither holds logic of its own |
+| One name | the tool name and the button label differ only in case and spaces (`map_room_move` ⇄ **Move room**). A table in `docs/AGENTS.md` holds the pairs |
+| Dry run everywhere | `DryRun()` returns exactly what `Apply()` would change, as JSON: files, bytes, rows, before and after |
+| No orphan screens | a test enumerates `ModAction`s and fails when a button has no tool or a tool has no button |
+| Undo names its act | `Undo()` returns one sentence with the file and the byte count it put back |
+| Empty state | each panel says what to do when there is nothing to show, in one sentence |
+
+---
+
+## 8. Part three, in build order: phases 68 to 81
+
+Each row: what it builds, what proves it, and whether it needs him. **A** = works without a cook; **B** = needs a cook or a loader.
+
+| Phase | What it builds | Proof | Needs him | Buttons ⇄ tools |
+| --- | --- | --- | --- | --- |
+| **68** | Castle map reader and writer: the `.cvr` format above, both maps, 118 records, flag preserved | read `MAP_000` and `MAP_001`, write a copy, read it back byte for byte; move one room and prove only its 8 bytes changed | no | **Castle map** / **Move room** / **Write map copy** ⇄ `map_read`, `map_room_move`, `map_write` |
+| **69** | Castle map page: the 112 rooms on their grid, per area colour, transitions named, zoom to fit | the page shows `DAC_000` at (−10, 2) and `MAP_001`'s at (14, 3), with the same 112 names | no | **Castle layout** / **Switch layout** ⇄ `map_layout_show`, `map_layout_pick` |
+| **70** | Room grid editor: draw and erase cells on FG, BG1, BG2 of a **source** room, choose tile set and tile | write `DAC_000_BG1` with 3 cells changed, read back, prove all other bytes equal | no | **Room grid** / **Paint tile** / **Erase tile** / **Save room copy** ⇄ `room_grid_read`, `room_tile_paint`, `room_tile_erase`, `room_grid_write` |
+| **71** | Platform and ledge tools: a platform writes `TS_Collision` cells; a ledge paints the FG collision layer; a slope is refused with a sentence | paint a 6-cell platform, read the body setup back and count the boxes (+6), prove the 321 → 327 change | no | **Platform** / **Ledge** / **Collision check** ⇄ `room_platform_add`, `room_ledge_paint`, `room_collision_check` |
+| **72** | Placeable palette: clone a real actor from a room as a template (enemy placeholder, chest, candle, save station, moving platform, player start) and place it | place a Skeleton placeholder at (1024, 0, 448), read the room back: 17 actors, new actor's fields equal the template's | no | **Place object** / **Place enemy** / **Clone from room** ⇄ `room_actor_place`, `room_enemy_place`, `room_actor_clone` |
+| **73** | Custom enemy, weapon and ability rows: a wizard that copies an existing row, changes the values, and names an existing class | add enemy row `MySkeleton` naming `BP_Skeleton_C`, read it back; show the row's bytes changed and the count 73 → 74 | no | **New enemy** / **New weapon** / **New ability** ⇄ `row_enemy_new`, `row_weapon_new`, `row_ability_new` |
+| **74** | Custom item and equipment rows, with an icon slot: a row in `DT_ItemParameter` plus the kind row; icon index must be a free slot in the 745-row atlas | add item `MyPotion` (Consumable), read back; a used icon index is refused with the name that holds it | no | **New item** / **New equipment** / **Check icon** ⇄ `row_item_new`, `row_equipment_new`, `row_icon_check` |
+| **75** | Cook handoff: collect every changed source asset into one folder, write a one-page cook list (asset paths in order), then take the cooked output and pack it | pack a real cooked file the user brings, read the pak back, show its entry count and hash | **yes**: one cook, one file back | **Prepare cook** / **Pack cooked files** ⇄ `cook_prepare`, `cook_pack` |
+| **76** | The pak mount proof: install the pak from 75 beside `CVR-Windows.pak`, list containers before and after, undo | one game run with the pak in place; the toolkit reports the game's own mount lines or absence of them | **yes**: one game run | **Install test pak** / **Remove test pak** ⇄ `pak_install_test`, `pak_remove_test` |
+| **77** | Cooked-package writer probe: try to write one cooked `DataTable` package by hand (no editor), and stop at the first fact it cannot make | a written package either opens in the game or says which field it cannot build; the probe has a stop rule and records it | no | **Cooked writer probe** ⇄ `cooked_writer_probe` |
+| **78** | Texture path: replace the 27 whole PNGs at the same size; then a BC1 block writer, so a cooked texture's pixels can be replaced at the same size | replace one 32 × 6 texture and read it back; then encode 6 blocks of BC1 from a PNG and decode them back to 3 colours each | no | **Replace texture** / **Encode block** ⇄ `texture_replace`, `texture_block_encode` |
+| **79** | Custom music: measure whether any wav the game reads can be built without its codec, and either build a track swap or refuse with the numbers | a track whose declared size and stored size both fit, or a refusal that names the codec gap | no | **New track** / **Track check** ⇄ `music_track_new`, `music_track_check` |
+| **80** | Logic: a `.cvr` room flag and a `DT_LogicParameter` row as the two editable halves, with the BP event named but not written | set a room's flag and a logic row, read both back; the panel says the event itself needs a cook | no | **Room logic** / **Logic row** ⇄ `room_logic_set`, `row_logic_new` |
+| **81** | Mods manager: every pack, save and asset change in one list, with install, undo, and an audit line each; the last screen that ties parts one to three together | install 3 changes, remove them in reverse, prove the game folder's SHA-256 is back to its first value | no | **Mods** / **Install** / **Undo** ⇄ `mods_list`, `mods_install`, `mods_undo` |
+
+**Order why.** 68–69 come first because the map file is the only layout the shipped game reads without a cook, so it is the one custom-layout feature that can be proved end to end. 70–72 build the inside of a room. 73–74 are the cheapest custom content and land before any cook. 75–77 are the cook wall, in the order "bring a cook", "prove a pak mounts", "try to avoid the cook". 78–80 are the remaining kinds. 81 closes the loop with one undo.
+
+**What each phase refuses.** A phase that cannot reach the game says so on its own screen, with the file it wrote and the sentence "the game loads cooked packages only; this file needs a cook". No panel claims a result the game has not shown.
+
+---
+
+## 9. Phase count
+
+| Count | Meaning |
+| --- | --- |
+| **34 of 39** | parts one and two, built and pushed |
+| 49, 50 | built in part: 27 of 744 textures show, and those can be replaced at the same size in a copy |
+| 33 | not built: 0 of 112 rooms, all 11 tile sheets keep no PNG |
+| 48 | not built: the music codec |
+| 62 | built in part: the pak is written; the mount needs one run |
+| **+14** | part three, phases 68 to 81: **4 reach the game without a cook** (68, 69, 73, 74), **10 need a cook, a run, or research** |
+| **53** | the total after part three |
+
+Of the 14, **11 need nothing from him**; **2 need one cook and one game run** (75, 76); **1 waits on his decision** (the loader).
+
+---
+
+## 10. The one decision
+
+**Does the custom content path go through the Unreal editor's cook, or through a change in the game?**
+
+- **Cook path**: he cooks the changed source project (a folder the toolkit prepares), and the toolkit packs the cooked output into a pak. No game change. Slower for him, but everything on the brief's list becomes possible, including new classes and new art.
+- **Loader path**: the game gains a mod loader — a mod folder it mounts, and a registry that accepts new asset paths. Faster for a person, but it is a game change, and it needs his agreement and a build.
+
+Until he chooses, phases 68–74 and 78–81 go ahead on track A, and 75–77 stay behind that decision.
