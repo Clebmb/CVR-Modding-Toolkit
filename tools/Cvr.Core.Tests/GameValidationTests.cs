@@ -300,7 +300,10 @@ public class GameValidationTests
             KnownStringKeys,
             Rooms,
             Assets,
-            new[] { new ChestFact("DAC_000", "BP_ItemChest_C_1", "DAC_000_Item_0") });
+            new[] { new ChestFact("DAC_000", "BP_ItemChest_C_1", "DAC_000_Item_0") })
+        {
+            ChestPackagesRead = 1,
+        };
     }
 
     private static string? Game()

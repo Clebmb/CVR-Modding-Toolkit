@@ -257,6 +257,16 @@ try {
   await page.locator('[data-table-field="CommonDrop"]').waitFor();
   await shot("22-containers.png");
 
+  // Phase 30: the layers of one room, with the place of each tile-map part.
+  await page.locator('[data-game-view="layers"]').click();
+  await page.locator('[data-layers-panel] select').selectOption("DAC_000");
+  await page.locator('[data-layer="BP_RoomLayer_C_1"]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-table-dry]').check();
+  await page.locator('[data-layer-move="BP_RoomLayer_C_1"]').click();
+  await page.locator('[data-layer-written="BP_RoomLayer_C_1"]').waitFor({ timeout: 30_000 });
+  await shot("23-layers.png");
+  await page.locator('[data-table-dry]').uncheck();
+
   /* ---------- a temp game copy: Mods with Undo ---------- */
 
   const stateB = join(root, "state-b");

@@ -2,6 +2,8 @@ import type {
   ActorPropertyReport,
   AppState,
   ChestsResult,
+  LayersResult,
+  LayerWriteResult,
   ChestWriteResult,
   DropWriteResult,
   DropsResult,
@@ -110,6 +112,9 @@ export const api = {
   tableSet: (key: string, row: string, field: string, value: string, dryRun: boolean) =>
     call<TableWriteResult>("/api/table/set", { key, row, field, value, dryRun }),
   gate: () => call<GateResult>("/api/gate"),
+  layers: (room?: string) => call<LayersResult>(`/api/layers${room ? `?room=${encodeURIComponent(room)}` : ""}`),
+  layerMove: (room: string, actor: string, x: number, y: number, z: number, dryRun: boolean) =>
+    call<LayerWriteResult>("/api/layer/move", { room, actor, x, y, z, dryRun }),
   chests: (room?: string) => call<ChestsResult>(`/api/chests${room ? `?room=${encodeURIComponent(room)}` : ""}`),
   chestSet: (room: string, actor: string, field: string, value: string, dryRun: boolean) =>
     call<ChestWriteResult>("/api/chest/set", { room, actor, field, value, dryRun }),

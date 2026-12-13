@@ -87,6 +87,20 @@ public static class RoomEditor
         });
 
     /// <summary>
+    /// Move one part of an actor to a place, and turn it when a rotation is given.
+    /// A layer holds its place on its PaperTileMap part, not on its root, so this
+    /// asks for the part by name.
+    /// </summary>
+    public static RoomEditResult MovePart(string room, string path, string actor, string part, ActorPlace place, string output, bool rotate = false) =>
+        Apply(room, path, output, "move part", actor, asset =>
+        {
+            NormalExport export = Actor(asset, actor);
+            int component = PartOf(asset, export, part);
+            SetPlace(asset, component, place, rotate);
+            return null;
+        });
+
+    /// <summary>
     /// Put an edited copy into the game folder, as its own step. The package that is
     /// there is kept as <c>.bak</c>. Nothing in this editor calls this; the caller
     /// has to ask for it.
@@ -524,6 +538,20 @@ public static class RoomEditor
                 && export.Data.Any(property => property.Name.ToString() == "RootComponent"));
 
         return found ?? throw new RoomEditException($"no actor named '{name}' in this package, so nothing was written");
+    }
+
+    private static int PartOf(UAsset asset, NormalExport actor, string part)
+    {
+        ObjectPropertyData? property = actor.Data?
+            .OfType<ObjectPropertyData>()
+            .FirstOrDefault(item => item.Name.ToString() == part);
+
+        if (property is null || property.Value.Index <= 0 || property.Value.Index > asset.Exports.Count)
+        {
+            throw new RoomEditException($"{actor.ObjectName} holds no part named '{part}', so nothing was moved");
+        }
+
+        return property.Value.Index;
     }
 
     private static int RootComponent(UAsset asset, NormalExport actor)

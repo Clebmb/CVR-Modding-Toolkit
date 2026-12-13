@@ -64,8 +64,15 @@ public static class ChestSheet
         ArgumentException.ThrowIfNullOrWhiteSpace(gameFolder);
         ArgumentException.ThrowIfNullOrWhiteSpace(room);
 
+        return ReadPackage(room, RoomPackage.PathOf(gameFolder, room));
+    }
+
+    /// <summary>Read the chests of one package that is already named.</summary>
+    public static ChestReport ReadPackage(string room, string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        string path = RoomPackage.PathOf(gameFolder, room);
         RoomActorReport actors = RoomPackage.Read(room, path);
         var chests = new List<ChestRow>();
 

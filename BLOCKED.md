@@ -123,14 +123,16 @@ the file was read back.
   toolkit's own edits folder, with a `.bak` first.
 ## Part two, 13 December 2026
 
-**10 of 39 new phases are built**: 29 (room sheet), 34 (enemy sheet), 38 (item
-sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules), 55 (save reader),
-63 (validation rules), 64 (install gate) and 65 (MCP tools for the panels that
-exist). The other 29 are planned in `docs/ROADMAP.md` and are not claimed here.
+**11 of 39 new phases are built**: 29 (room sheet), 30 (layers), 34 (enemy
+sheet), 38 (item sheets), 39 (drop grid), 41 (chest sheet), 42 (container rules),
+55 (save reader), 63 (validation rules), 64 (install gate) and 65 (MCP tools for
+the panels that exist). The other 28 are planned in `docs/ROADMAP.md` and are not
+claimed here.
 
 | Phase | What it is | State | The number that proves it |
 | --- | --- | --- | --- |
 | 29 | Room sheet | built, 3 things marked | 119 rows; `DAC_000` holds 5 values; `RoomWidth` 2 → 3 in a copy, every other value unchanged |
+| 30 | Layers | built, 1 thing marked | 3 layers in `DAC_000`; `BP_RoomLayer_C_1` x 32 → 48 in a copy, the other two stay put; the gate now reads 113 room packages for chests, so `CHEST_FLAG_EMPTY` is a real answer |
 | 34 | Enemy sheet | built, 1 thing marked | 73 rows, 1,027 writable values; `Skeleton` holds 18, `MaxHealth` 500 |
 | 38 | Item sheets | built | 9 sheets; 745 catalogue rows and 944 kind rows with 0 missing; `LeatherWhip.AttackValue` 22 → 30 in a copy, 153 rows and every other value equal; `strong` refused |
 | 39 | Drop grid | built | 13/11/6 rows; a check names `Potion.DropRatio` 27 → 30 and keeps nothing; 3 enemy rows have no ratio and show no cell value |
@@ -141,13 +143,14 @@ exist). The other 29 are planned in `docs/ROADMAP.md` and are not claimed here.
 | 64 | Install gate | built, 2 things marked | a pending save flag write proved by a temp copy; a bad `MusicId` blocks with 1 error naming `DT_RoomParameter.uasset`, `DAC_000`, `MusicId`; a missing layout leaves the write unproven |
 | 65 | MCP tools | built, 1 thing marked | 25 tools, each matched to its CLI route; `table_set` with no `dryRun` returns `dryRun: true`, `written: false` and leaves no file |
 
-**399 tests pass, 0 fail** (328 core, 59 HTTP, 12 MCP). **26 things are marked**
+**403 tests pass, 0 fail** (332 core, 59 HTTP, 12 MCP). **27 things are marked**
 rather than claimed. The page has a **Game data** tab, and these shots show it:
 `docs/shots/11-game-data-rooms.png`, `12-game-data-enemies.png`,
 `13-game-data-saves.png`, `14-game-data-save-items.png`,
 `15-game-data-save-system.png`, `17-game-data-gate.png`,
 `18-game-data-gate-blocked.png`, `19-items-weapons.png` and
-`20-drops-grid.png`, `21-chests.png` and `22-containers.png`.
+`20-drops-grid.png`, `21-chests.png`, `22-containers.png` and
+`23-layers.png`.
 
 ### The marks (13 to 26)
 
@@ -179,6 +182,6 @@ rather than claimed. The page has a **Game data** tab, and these shots show it:
 25. **The gate proves a temporary layout, not an install.** No install step exists yet (phases 60 and 62), so the gate says what would be written and proves the copy; it does not put anything in the game folder.
 26. **An MCP set keeps nothing unless asked.** `table_set` is a dry run by default; a kept copy needs `dryRun: false` and an `output` outside the table folder.
 27. **`MimicChance` is not read.** A chest's mimic chance is a shape UAssetAPI reports as `other` with no value. The chest card says so and never writes it; no rule guesses at it.
-28. **The gate opens no room package.** `CHEST_FLAG_EMPTY` is unproven because the open layout names 118 rooms and reading every package would add seconds to every gate run. The Chests panel reads one room at a time.
+28. **The gate reads room packages, and says when it cannot.** Phase 30 made the gate read the packages of the layout for chest flags, side by side, so the rule is a real answer. A layout with a package it cannot read, or no layout at all, keeps `CHEST_FLAG_EMPTY` unproven with the count and the first names in the sentence. A layer can be moved but not added, deleted or turned.
 
 `C:\Games\CVR` was not written to. Every write went to a temp folder.

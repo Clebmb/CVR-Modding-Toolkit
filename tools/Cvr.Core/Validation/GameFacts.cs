@@ -1,4 +1,6 @@
+using Cvr.Core.Chests;
 using Cvr.Core.Drops;
+using Cvr.Core.Rooms;
 using Cvr.Core.Saves;
 using Cvr.Core.Tables;
 
@@ -112,8 +114,14 @@ public sealed class GameFacts
     /// <summary>The package path of an asset value, such as an enemy class.</summary>
     public IReadOnlyList<AssetReference> Assets { get; }
 
-    /// <summary>Chest actors the loader read. Empty until a caller reads a room's chests.</summary>
+    /// <summary>Chest actors the loader read from the rooms of the layout.</summary>
     public IReadOnlyList<ChestFact> Chests { get; }
+
+    /// <summary>How many packages the layout points at were read for chests.</summary>
+    public int ChestPackagesRead { get; init; }
+
+    /// <summary>Rooms of the layout whose package could not be read, so the chest rule cannot tell.</summary>
+    public IReadOnlyList<string> ChestRoomsUnread { get; init; } = Array.Empty<string>();
 
     /// <summary>A facts set with nothing read, for a test that asks one rule a question.</summary>
     public static GameFacts Empty(string source) => new(
@@ -271,6 +279,69 @@ public static class GameFactsLoader
             }
         }
 
+        var chests = new List<ChestFact>();
+        var unread = new List<string>();
+        int read = 0;
+
+        if (rooms is { Count: > 0 } && Directory.Exists(System.IO.Path.Combine(gameFolder, "Content", "Level")))
+        {
+            // A transition room shares one package, so the same file is read once for
+            // every name that points at it. The reads run side by side: 114 small
+            // packages take about two seconds that way, and about twelve one by one.
+            var byPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (RoomSize room in rooms)
+            {
+                try
+                {
+                    byPath.TryAdd(RoomPackage.PathOf(gameFolder, room.Name), room.Name);
+                }
+                catch (ArgumentException)
+                {
+                    unread.Add(room.Name);
+                }
+            }
+
+            var found = new System.Collections.Concurrent.ConcurrentBag<(string Path, string Room, ChestReport? Report, bool Missing)>();
+
+            Parallel.ForEach(byPath, pair =>
+            {
+                try
+                {
+                    found.Add((pair.Key, pair.Value, ChestSheet.ReadPackage(pair.Value, pair.Key), false));
+                }
+                catch (FileNotFoundException)
+                {
+                    found.Add((pair.Key, pair.Value, null, true));
+                }
+                catch (IOException)
+                {
+                    found.Add((pair.Key, pair.Value, null, true));
+                }
+                catch (RoomEditException)
+                {
+                    found.Add((pair.Key, pair.Value, null, true));
+                }
+            });
+
+            foreach ((string _, string room, ChestReport? report, bool missing) in found)
+            {
+                if (missing || report is null)
+                {
+                    unread.Add(room);
+                    continue;
+                }
+
+                read++;
+
+                foreach (ChestRow chest in report.Chests)
+                {
+                    chests.Add(new ChestFact(room, chest.Actor, chest.EventFlag));
+                }
+            }
+
+        }
+
         var assets = new List<AssetReference>();
 
         try
@@ -297,6 +368,11 @@ public static class GameFactsLoader
             Array.Empty<StringKeyReference>(),
             new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             rooms ?? Array.Empty<RoomSize>(),
-            assets);
+            assets,
+            chests)
+        {
+            ChestPackagesRead = read,
+            ChestRoomsUnread = unread.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+        };
     }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { ChestsPanel } from "./ChestsPanel";
+import { LayersPanel } from "./LayersPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
 import { SavesPanel } from "./SavesPanel";
@@ -18,7 +19,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -140,6 +141,11 @@ export function TablesPage({ onNotice }: Props) {
               <>
                 The drop tables as a grid. A row is an item or a pickup effect, a column is a value, and a set writes a copy and reads it back.
               </>
+            ) : view === "layers" ? (
+              <>
+                The layers of one room: each BP_RoomLayer actor, the tile map it holds and the place of its tile-map part. A move writes a
+                copy of the room package and reads it back.
+              </>
             ) : view === "chests" ? (
               <>
                 The chests of one room: the flag a chest sets when it opens, which way it faces, and the chance it is a mimic. A value is written
@@ -198,6 +204,15 @@ export function TablesPage({ onNotice }: Props) {
               Chests
             </button>
             <button
+              className={`game-view${view === "layers" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "layers"}
+              onClick={() => setView("layers")}
+              data-game-view="layers"
+            >
+              Layers
+            </button>
+            <button
               className={`game-view${view === "drops" ? " is-active" : ""}`}
               role="tab"
               aria-selected={view === "drops"}
@@ -208,7 +223,7 @@ export function TablesPage({ onNotice }: Props) {
             </button>
           </div>
 
-          {(view === "tables" || view === "drops" || view === "chests") && (
+          {(view === "tables" || view === "drops" || view === "chests" || view === "layers") && (
             <>
               <label className="switch" title="Run every check and write nothing">
                 <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} data-table-dry="true" />
@@ -229,6 +244,8 @@ export function TablesPage({ onNotice }: Props) {
       {view === "drops" && <DropsPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "chests" && <ChestsPanel onNotice={onNotice} dryRun={dryRun} />}
+
+      {view === "layers" && <LayersPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "tables" && (
         <>

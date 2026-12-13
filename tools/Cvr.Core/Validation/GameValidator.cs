@@ -286,14 +286,24 @@ public static class GameValidator
 
     /// <summary>
     /// A chest actor sets a flag when it opens; a chest with no flag gives nothing.
-    /// The gate reads no room package, so with no chest fact it says it cannot tell.
+    /// The rule is proved when every room of the layout was read, and says so when
+    /// a package is missing or no layout was named.
     /// </summary>
     private static void CheckChestActors(GameFacts facts, List<Finding> findings)
     {
-        if (facts.Chests.Count == 0)
+        if (facts.ChestPackagesRead == 0)
         {
             findings.Add(Unproven(FindingCodes.ChestFlagEmpty, string.Empty, string.Empty, "EventFlag",
-                "the gate does not open room packages, so it read no chest; the Chests panel reads one room at a time."));
+                facts.Rooms.Count == 0
+                    ? "no layout was named, so the gate read no room package and no chest could be checked."
+                    : "no room package of the layout was read, so no chest could be checked."));
+            return;
+        }
+
+        if (facts.ChestRoomsUnread.Count > 0)
+        {
+            findings.Add(Unproven(FindingCodes.ChestFlagEmpty, string.Empty, string.Empty, "EventFlag",
+                $"{facts.ChestRoomsUnread.Count} room package(s) of the layout could not be read ({string.Join(", ", facts.ChestRoomsUnread.Take(5))}), so a chest flag in those rooms is unproven."));
             return;
         }
 

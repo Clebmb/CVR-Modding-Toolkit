@@ -1527,7 +1527,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | Phase | Tool | File or format | Test | UE | State |
 | --- | --- | --- | --- | --- | --- |
 | 29 | Room sheet | `DT_RoomParameter` (SRoomParameter) | real `DAC_000` row, edit and read back | no | **Built** |
-| 30 | Layers | room `.umap`, `BP_RoomLayer` (3 in `DAC_000`) | real room, move a layer | no | Plan |
+| 30 | Layers | room `.umap`, `BP_RoomLayer` (3 in `DAC_000`) | real room, move a layer | no | **Built** |
 | 31 | Starts and doors | `.umap` `BP_PlayerStart` and door actors, `DT_LogicParameter` | `DAC_000`: add a start, link a door | no | Plan |
 | 32 | Collision | room tile map, `TS_Collision` | read first, fixture after | no | Plan |
 | 33 | Room art | `*_BG1..BG4`, `*_FG` packages | real `DAC_000_BG1`; view needs oo2core 2.9.12 | no | Plan |
@@ -1578,6 +1578,20 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 
 **Read only.** `RoomType` is an enum, and `DoorList` is an array: this build reads both and writes neither. A row that does not hold a value cannot have one added.
 
+## Phase 30 — Layers [BUILT]
+
+**What a person does.** Opens **Game data → Layers**, picks a room of the open layout, and sees one card per layer: the tile map it holds and the place of its tile-map part in x, y and z. A place is written to a copy of the room package, read back, and compared with the other two layers; **Check only** deletes the copy.
+
+**What a layer is, measured 13 December 2026.** `DAC_000` holds three: `BP_RoomLayer_C_1` with `DAC_000_FG` at (32, 0.01, 1760), `_C_3` with `DAC_000_BG1` at (−159.667, −200, 1698.333) and `_C_4` with `DAC_000_BG2` at (−351.333, −400, 1956.667). The layer actor holds no place of its own: its `PaperTileMap` part does. The panel shows the part's place, not a zero from the actor root, and moves that part.
+
+**The engine learns one small step.** `RoomEditor.MovePart` moves a named part of an actor: it finds the part through the actor's own property, then uses the same place write, copy, read-back and comparison every other room edit uses. `RoomLayers` reads and calls it. No new writer.
+
+**The gate learns no rule from layers, and the unproven list shrinks by one.** A layer is art, and this build reads no rule about where art sits. The chest flag rule is the change here: the gate now reads the room packages of the layout for chests, 113 packages for 118 room names because the five `Transition` names share one package. It reads them side by side in about two seconds, so a gate run on his install takes about 2.3 seconds. `CHEST_FLAG_EMPTY` is now a real answer rather than unproven: every chest it read has a flag, so the untouched install reports **0 errors, 5 unproven, 0 warnings**. If a package of the layout cannot be read, or no layout is named, the rule says that in its own words instead of passing.
+
+**Test.** `LayerTests`: the real room holds the three layers named above with a tile map each and a place off the zero point; `BP_RoomLayer_C_1` x 32 → 48 is written to a copy, the copy reads back 48 while the other two keep their places, and the game's own package still reads 32; a dry run keeps no file; `BP_ItemChest_C_1` and a name that is not there are both refused with a sentence. `ChestTests` changes too: a fixture with no package read is unproven, and a fixture chest with no flag is an error. Shot: `docs/shots/23-layers.png`.
+
+**Not built.** A layer cannot be added, deleted or turned by this panel, and a tile map cannot be swapped; the room editor has no move for a whole room's art. The panel says what it does and does nothing else.
+
 ## Phase 34 — Enemy sheet [BUILT]
 
 **What a person does.** Picks **Enemies**, picks an enemy, and changes health, attack, defence, experience, weight or flags. The sheet groups them as Life, Attack, Defence, Experience and weight, Kind, and Resistance.
@@ -1614,7 +1628,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 
 **What the real chest holds.** `DAC_000` holds one chest, `BP_ItemChest_C_1`: `EventFlag` `DAC_000_Item_0`, `IsFacingLeft` true, sprite `Sprite`. `MimicChance` is a shape this build does not read (kind `other`, no value), so the card says so and never writes it; `MimicChance` and `MimicStream` are listed as read only.
 
-**The gate learns one rule, and the unproven list grows by one.** `CHEST_FLAG_EMPTY` is an error for a chest with no flag, because nothing says what opening it gives. The gate reads no room package: the open layout names 118 rooms, and opening every package would add about 15 seconds to every gate run, so it reports the rule as **unproven** with the reason, and the Chests panel reads one room at a time. `CHEST_FLAG_NO_LOGIC` stays unproven for a stronger reason now: `DT_LogicParameter` has no `_Item` row at all (its `DAC_000` rows are `DAC_000_0_0_Left`, `DAC_000_1_0_Right` and `DAC_000_1_1_Right`), so a chest flag cannot be paired with a logic row by name. The untouched install now reports **0 errors, 6 unproven, 0 warnings**.
+**The gate learns one rule.** `CHEST_FLAG_EMPTY` is an error for a chest with no flag, because nothing says what opening it gives. When this phase was built the gate read no room package, so the rule was **unproven** and the list went from 5 to 6. Phase 30 fixed that: the gate now reads every room package of the layout, so the rule is an error or a pass. `CHEST_FLAG_NO_LOGIC` stays unproven: `DT_LogicParameter` has no `_Item` row at all (its `DAC_000` rows are `DAC_000_0_0_Left`, `DAC_000_1_0_Right` and `DAC_000_1_1_Right`), so a chest flag cannot be paired with a logic row by name. The untouched install reports **0 errors, 5 unproven, 0 warnings**.
 
 **Test.** `ChestTests`: the real chest reads its flag and sprite and says the mimic chance is unread; `EventFlag` `DAC_000_Item_0` → `DAC_000_Item_9` is written to a copy, the copy reads back the new flag, the room still reads the old one, and every other property is compared by the room editor; a dry run keeps no file; `MimicChance` is refused with a sentence that names it; a fixture chest with no flag fails the rule with `DAC_000.umap` and the actor, and a fixture with no chest read is unproven. Shot: `docs/shots/21-chests.png`.
 

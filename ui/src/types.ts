@@ -134,6 +134,38 @@ export type DropsResult = {
   milliseconds: number;
 };
 
+export type Layer = {
+  actor: string;
+  tileMap: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+};
+
+export type LayersResult = {
+  game: string;
+  rooms: string[];
+  room: string | null;
+  path?: string;
+  bytes?: number;
+  layers: Layer[];
+  note?: string;
+  milliseconds?: number;
+};
+
+export type LayerWriteResult = {
+  room: string;
+  actor: string;
+  output: string;
+  dryRun: boolean;
+  proved: boolean;
+  x: number;
+  y: number;
+  z: number;
+  summary: string;
+};
+
 export type Chest = {
   actor: string;
   eventFlag: string;

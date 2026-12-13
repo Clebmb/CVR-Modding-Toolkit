@@ -103,7 +103,7 @@ public class ChestTests
         Finding unproven = ValidationReportOf(empty, FindingCodes.ChestFlagEmpty);
 
         Assert.True(unproven.IsUnproven);
-        Assert.Contains("does not open room packages", unproven.Message, StringComparison.Ordinal);
+        Assert.Contains("no room package of the layout was read", unproven.Message, StringComparison.Ordinal);
 
         var withChest = new GameFacts(
             "fixture",
@@ -118,7 +118,10 @@ public class ChestTests
             new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             rooms,
             Array.Empty<AssetReference>(),
-            new[] { new ChestFact("DAC_000", "BP_ItemChest_C_1", string.Empty) });
+            new[] { new ChestFact("DAC_000", "BP_ItemChest_C_1", string.Empty) })
+        {
+            ChestPackagesRead = 1,
+        };
 
         Finding error = ValidationReportOf(withChest, FindingCodes.ChestFlagEmpty);
 
