@@ -276,6 +276,18 @@ try {
   await page.locator('[data-start-written]').waitFor({ timeout: 30_000 });
   await page.locator('[data-door-links]').scrollIntoViewIfNeeded();
   await shot("24-starts.png");
+
+  // Phase 35: the enemy placeholders. A Ghoul placed on a copy of the room.
+  await page.locator('[data-game-view="placements"]').click();
+  await page.locator('[data-placements-panel] select').first().selectOption("DAC_000");
+  await page.locator('[data-placement="BP_EnemyPlaceholder_C_6"]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-placement-enemy]').selectOption("Ghoul");
+  await page.locator('[data-placement-place="x"] input').fill("100");
+  await page.locator('[data-placement-place="z"] input').fill("200");
+  await page.locator('[data-placement-add-move]').click();
+  await page.locator('[data-placement-written]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-placement-written]').scrollIntoViewIfNeeded();
+  await shot("25-placements.png");
   await page.locator('[data-table-dry]').uncheck();
 
   /* ---------- a temp game copy: Mods with Undo ---------- */

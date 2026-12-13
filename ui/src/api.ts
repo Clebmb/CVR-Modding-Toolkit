@@ -3,6 +3,8 @@ import type {
   AppState,
   ChestsResult,
   LayersResult,
+  PlacementsResult,
+  PlacementWriteResult,
   StartsResult,
   StartWriteResult,
   LayerWriteResult,
@@ -114,6 +116,9 @@ export const api = {
   tableSet: (key: string, row: string, field: string, value: string, dryRun: boolean) =>
     call<TableWriteResult>("/api/table/set", { key, row, field, value, dryRun }),
   gate: () => call<GateResult>("/api/gate"),
+  placements: (room?: string) => call<PlacementsResult>(`/api/placements${room ? `?room=${encodeURIComponent(room)}` : ""}`),
+  placementAdd: (room: string, actor: string, spawn: string, weight: number, x: number, y: number, z: number, dryRun: boolean) =>
+    call<PlacementWriteResult>("/api/placement/add", { room, actor, spawn, weight, x, y, z, dryRun }),
   starts: (room?: string) => call<StartsResult>(`/api/starts${room ? `?room=${encodeURIComponent(room)}` : ""}`),
   startAdd: (room: string, actor: string, x: number, y: number, z: number, dryRun: boolean) =>
     call<StartWriteResult>("/api/start/add", { room, actor, x, y, z, dryRun }),

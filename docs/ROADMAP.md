@@ -1532,7 +1532,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 32 | Collision | room tile map, `TS_Collision` | read first, fixture after | no | Plan |
 | 33 | Room art | `*_BG1..BG4`, `*_FG` packages | real `DAC_000_BG1`; view needs oo2core 2.9.12 | no | Plan |
 | 34 | Enemy sheet | `DT_EnemyParameter` (SEnemyParameter) | real `Skeleton` row | no | **Built** |
-| 35 | Placement palette | `.umap` `BP_EnemyPlaceholder` (`DefaultSpawn`, `DefaultWeight`) | `DAC_000`: add a Skeleton | no | Plan |
+| 35 | Placement palette | `.umap` `BP_EnemyPlaceholder` (`DefaultSpawn`, `DefaultWeight`) | `DAC_000`: add a Skeleton | no | **Built** |
 | 36 | Spawner rules | `DT_SpawnerParameter` | real `Zombie` and `MedusaHead` rows | no | Plan |
 | 37 | Patrol | nothing found on the placeholder yet | read enemy assets first | no | Plan, unread |
 | 38 | Item sheets | 8 item tables and `DT_ItemParameter` | real `Potion` and weapon rows | no | **Built** |
@@ -1577,6 +1577,20 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 **Test.** `TableTests` reads the real row and writes `RoomWidth` 2 → 3 into a copy. The copy reads back 3, the 119 row names are unchanged, the game's own file still reads 2, and every other value compares equal. The page shot `docs/shots/11-game-data-rooms.png` shows the same write and its note.
 
 **Read only.** `RoomType` is an enum, and `DoorList` is an array: this build reads both and writes neither. A row that does not hold a value cannot have one added.
+
+## Phase 35 — Placement palette [BUILT]
+
+**What a person does.** Opens **Game data → Place**, picks a room of the open layout, and sees its enemy placeholders: the enemy each spawns, its weight and its place. The palette is the 73 rows of `DT_EnemyParameter`. A placement copies a placeholder that is already in the room to a typed place, sets `DefaultSpawn` to the enemy picked, sets `DefaultWeight` when a weight is typed, and reads the copy back. **Check only** deletes the copies.
+
+**What the real room holds, measured 13 December 2026.** `DAC_000` has three placeholders: `BP_EnemyPlaceholder_C_6` spawning `Skeleton` at (864, 0, 608), `_C_7` spawning `Valkyrie` at (288, 0, 1408) and `_C_8` spawning `Skeleton` at (1984, 0, 1312), each with weight 2.
+
+**The engine is used twice, not copied.** `RoomEditor.Place` copies the placeholder into a temporary package, and `RoomEditor.SetProperty` writes the enemy and the weight in the next copy. Both are the writers every room edit uses. `Place` gained a rotation switch: a start's capsule has no rotation, and a placement needs the copy without a turn.
+
+**The gate learns no rule here, and the unproven list does not move.** The enemy a placeholder names is checkable, but not in the pass the gate already makes: reading one placeholder's `DefaultSpawn` opens its package again, and the rooms hold one to four placeholders each, so the check would add about ten seconds to every gate run. The panel checks the name against `DT_EnemyParameter` before it writes, and refuses a name the table does not hold. The roadmap row says this rather than hiding it. The untouched install still reports **0 errors, 5 unproven, 0 warnings**.
+
+**Test.** `PlacementTests`: the real room reads its three placeholders and the palette holds `Skeleton` and `Ghoul`; `Ghoul` with weight 3 at (100, 0, 200) is placed in a copy, the copy reads four placeholders with the new one spawning `Ghoul` at that place, the other three keep their spawn, weight and place, and the game's room still reads three; a dry run keeps no file and no temporary copy; `NoSuchEnemy` is refused with "no row named" and a chest is refused with "not an enemy placeholder". Shot: `docs/shots/25-placements.png`.
+
+**Not built.** A room with no placeholder cannot get its first one here; the panel says so. A placeholder cannot be deleted or turned, and its sprite scale is shown read only.
 
 ## Phase 31 — Starts and doors [BUILT]
 

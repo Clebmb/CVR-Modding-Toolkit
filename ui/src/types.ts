@@ -134,6 +134,43 @@ export type DropsResult = {
   milliseconds: number;
 };
 
+export type Placement = {
+  actor: string;
+  spawn: string;
+  weight: number;
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+};
+
+export type PlacementsResult = {
+  game: string;
+  rooms: string[];
+  room: string | null;
+  path?: string;
+  bytes?: number;
+  placements: Placement[];
+  enemies: string[];
+  note?: string;
+  milliseconds?: number;
+};
+
+export type PlacementWriteResult = {
+  room: string;
+  source: string;
+  placed: string;
+  spawn: string;
+  weight: number;
+  output: string;
+  dryRun: boolean;
+  proved: boolean;
+  x: number;
+  y: number;
+  z: number;
+  summary: string;
+};
+
 export type Start = {
   actor: string;
   x: number;
