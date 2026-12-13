@@ -21,6 +21,9 @@ using Cvr.Core.Rooms;
 using Cvr.Core.Validation;
 using Cvr.Server;
 using Microsoft.Extensions.Hosting;
+using PakInstall = Cvr.Core.Deploy.PakInstall;
+using PakInstallReport = Cvr.Core.Deploy.PakInstallReport;
+using PakUndoReport = Cvr.Core.Deploy.PakUndoReport;
 
 namespace Cvr.Cli;
 
@@ -51,6 +54,7 @@ internal static class Program
             "seed" => SeedCommand(args[1..]),
             "install" => InstallCommand(args[1..]),
             "mod" => ModCommand(args[1..]),
+            "paks" => PaksCommand(args[1..]),
             "hook" => HookCommand(args[1..]),
             "content" => ContentCommand(args[1..]),
             "drop" => DropCommand(args[1..]),
@@ -2525,6 +2529,152 @@ internal static class Program
 
     private static bool IsModError(Exception error) => error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or InvalidOperationException or DirectoryNotFoundException;
 
+    /// <summary>
+    /// Choice B of the install: the pack a mod ships goes into the game's Content/Paks as
+    /// one new file, and comes out again the same way. Nothing of the game's own is
+    /// written or removed, and CVR-Windows.pak is never rebuilt.
+    /// </summary>
+    private static int PaksCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: paks needs a word: install or undo.");
+            return Usage(2);
+        }
+
+        return args[0] switch
+        {
+            "install" => PaksInstallCommand(args[1..]),
+            "undo" => PaksUndoCommand(args[1..]),
+            _ => Unknown($"paks {args[0]}"),
+        };
+    }
+
+    private static int PaksInstallCommand(string[] args)
+    {
+        string? game = null;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return Unknown($"paks install {args[index]}");
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1 || string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: paks install takes one pack and --game <folder>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            PakInstallReport report = PakInstall.Install(operands[0], game);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    game = report.GameFolder,
+                    paks = report.PaksFolder,
+                    name = report.Name,
+                    path = report.Path,
+                    pack = report.Pack,
+                    bytes = report.Bytes,
+                    sha256 = report.Sha256,
+                    unchanged = report.Unchanged,
+                    summary = report.Summary(),
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(report.Summary());
+            Console.WriteLine($"game       : {report.GameFolder}");
+            Console.WriteLine($"paks       : {report.PaksFolder}");
+            Console.WriteLine($"file       : {report.Path}");
+            Console.WriteLine($"bytes      : {report.Bytes}");
+            Console.WriteLine($"sha256     : {report.Sha256}");
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    private static int PaksUndoCommand(string[] args)
+    {
+        string? game = null;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return Unknown($"paks undo {args[index]}");
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1 || string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: paks undo takes one file name and --game <folder>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            PakUndoReport report = PakInstall.Undo(game, operands[0]);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    game = report.GameFolder,
+                    paks = report.PaksFolder,
+                    name = report.Name,
+                    path = report.Path,
+                    bytes = report.Bytes,
+                    filesBefore = report.FilesBefore,
+                    filesAfter = report.FilesAfter,
+                    summary = report.Summary(),
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(report.Summary());
+            Console.WriteLine($"removed    : {report.Path}");
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
     private static int ModOption(string command, string option)
     {
         Console.Error.WriteLine($"{ToolName}: unknown mod {command} option '{option}'.");
@@ -4214,6 +4364,8 @@ internal static class Program
               {{ToolName}} mod install <file.cvrmod> --game <folder> [--force] [--json]
               {{ToolName}} mod list --game <folder> [--json]
               {{ToolName}} mod uninstall <name> --game <folder> [--json]
+              {{ToolName}} paks install <file.cvrmod> --game <folder> [--json]
+              {{ToolName}} paks undo <file name> --game <folder> [--json]
               {{ToolName}} hook list|test <mod-folder> [--json]
               {{ToolName}} hook fire <mod-folder> --event <name> [--room R] [--subject S] [--item I] [--amount N] [--json]
               {{ToolName}} editor layouts --game <folder> [--out <file.json>] [--json]

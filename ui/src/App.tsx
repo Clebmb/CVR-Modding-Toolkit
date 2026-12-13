@@ -22,6 +22,8 @@ import type {
   ModPackResult,
   ModUndoResult,
   ModsResult,
+  PakInstallResult,
+  PakUndoResult,
   Room,
   RoomActorsResult,
   RoomEditResult,
@@ -99,6 +101,9 @@ export function App() {
   const [modForce, setModForce] = useState(false);
   const [modCheck, setModCheck] = useState<ModCheckResult | null>(null);
   const [lastMod, setLastMod] = useState<ModPackResult | ModInstallResult | null>(null);
+  // Choice B: one new file in the game's Content/Paks, and the undo of that one file.
+  const [pakInstall, setPakInstall] = useState<PakInstallResult | null>(null);
+  const [pakUndo, setPakUndo] = useState<PakUndoResult | null>(null);
 
   const layout = state?.layout ?? null;
   const history = state?.history ?? null;
@@ -389,6 +394,60 @@ export function App() {
       setLastMod(result);
       await refreshMods();
       await refreshLayouts();
+      setNotice({ kind: "ok", text: result.summary });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * Choice B: the pack goes into Content/Paks as one new file. Nothing the game ships
+   * is written over, and no package of the game's is rebuilt.
+   */
+  async function installPak() {
+    if (!state?.game) return;
+
+    if (modArchive.trim().length === 0) {
+      setNotice({ kind: "error", text: "Pack or name an archive first." });
+      return;
+    }
+
+    if (!window.confirm(`Install ${fileName(modArchive.trim())} into ${state.game}\\Content\\Paks?\n\nIt goes in as one new file. Nothing of the game's own is touched.`)) {
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.pakInstall(modArchive.trim());
+      setPakInstall(result);
+      setPakUndo(null);
+      setNotice({ kind: "ok", text: result.summary });
+    } catch (error) {
+      setNotice({ kind: "error", text: describe(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Take away the one file the install added. Nothing else is touched. */
+  async function undoPak(name: string) {
+    if (!state?.game) return;
+
+    if (!window.confirm(`Remove ${name} from ${state.game}\\Content\\Paks?\n\nThat one file goes, and nothing else.`)) {
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await api.pakUndo(name);
+      setPakUndo(result);
+      setPakInstall(null);
       setNotice({ kind: "ok", text: result.summary });
     } catch (error) {
       setNotice({ kind: "error", text: describe(error) });
@@ -2062,6 +2121,66 @@ export function App() {
                 <div className="note">
                   This build installs layout mods only: a .cvr under Maps. A path outside Maps, a path with .., and a file
                   that is not a layout are refused. Rooms, sprites, items, audio and text wait for the loader.
+                </div>
+
+                <div className="section" data-paks-choice="B">
+                  <div className="section__title">
+                    <span>Install into the game's Content/Paks</span>
+                    {pakInstall && <span className="mono" data-pak-name={pakInstall.name}>{pakInstall.name}</span>}
+                  </div>
+
+                  <div className="note">
+                    A mod goes in as one new file in <span className="mono">{state.game}\Content\Paks</span>, beside
+                    CVR-Windows.pak. The file is called <span className="mono">~~toolkit-name-version.cvrmod</span>, so it
+                    cannot take the name of a game file. Nothing the game shipped is written over, and CVR-Windows.pak is
+                    never rebuilt.
+                  </div>
+
+                  <div className="note">
+                    To remove it, press Remove. That takes away the one file and nothing else. The file is read back after
+                    the write; if it does not hold the same bytes, the install says so and takes it away again.
+                  </div>
+
+                  <div className="field-row">
+                    <button
+                      className="btn btn--primary btn--sm"
+                      data-pak-install="true"
+                      onClick={() => void installPak()}
+                      disabled={busy || modArchive.trim().length === 0}
+                    >
+                      Install into Content/Paks
+                    </button>
+                    {pakInstall && (
+                      <button
+                        className="btn btn--danger btn--sm"
+                        data-pak-remove={pakInstall.name}
+                        onClick={() => void undoPak(pakInstall.name)}
+                        disabled={busy}
+                      >
+                        Remove {pakInstall.name}
+                      </button>
+                    )}
+                  </div>
+
+                  {pakInstall && (
+                    <div className="note note--ok" data-pak-result={pakInstall.name}>
+                      <div>{pakInstall.summary}</div>
+                      <div className="mono">{pakInstall.path}</div>
+                      <div className="mono">
+                        {pakInstall.bytes} bytes · sha256 {pakInstall.sha256.slice(0, 16)}…
+                        {pakInstall.unchanged ? " · nothing was written" : " · read back the same"}
+                      </div>
+                    </div>
+                  )}
+
+                  {pakUndo && (
+                    <div className="note note--ok" data-pak-undo={pakUndo.name}>
+                      <div>{pakUndo.summary}</div>
+                      <div className="mono">
+                        {pakUndo.filesBefore} file(s) before · {pakUndo.filesAfter} after · removed {pakUndo.path}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </>
             )}

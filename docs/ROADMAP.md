@@ -1559,7 +1559,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 59 | Pack v2 | layout, table rows, strings and art, with hashes | a temp pack, read back with the file list compared | no | **Built** (writer and reader; no panel) |
 | 60 | Install to source | copy with `.bak`, then undo | a real 3-file pack on a temp project copy: 2 replaced, 1 added, every hash back after the undo | no | **Built** (no panel) |
 | 61 | Pak and utoc | `CVR-Windows.utoc` and `.ucas` | read: version 6, 13,844 entries, 32,786 blocks, directory index 508,709 bytes with 1,621 plain `.uasset` names | no | **Read, not written** (D needs the encoder and a container writer) |
-| 62 | Install into `C:\Games\CVR` | backup folder and restore | one file in the installed game, put back with the 5 packages unchanged | no | **Built in part**: backup and restore; the install step waits on the loader choice |
+| 62 | Install into `C:\Games\CVR` | a pack in `Content/Paks` (choice B), backup folder and restore | choice B on his install: one 482-byte file in, read back, removed again, the 5 packages unchanged | no | **Built** (choice B) |
 | 63 | Validation rules | music id, enemy class, item row, chest flag, door logic, duplicate room, room size, requirement, string, texture size | 0 errors on the untouched install; fixtures fail | no | **Built** |
 | 64 | Install gate | dry-run every write, read back, list what stays unproven | same | no | **Built** |
 | 65 | MCP tools | one tool per panel, same core calls | tests mirror the CLI | no | **Built** (for the panels that exist) |
@@ -1869,7 +1869,7 @@ So D is not a copy: it is a rebuild of two files, 628 MB beside them, and it wai
 
 **Test.** None: a read is all this phase can do without a writer, and no byte of these files was changed. The numbers above were read from the two headers and the directory index.
 
-## Phase 62 — Install into the installed game [BUILT IN PART]
+## Phase 62 — Install into the installed game [BUILT: CHOICE B]
 
 **The backup and the restore are built, and were proved on the installed game with one file.**
 
@@ -1884,22 +1884,45 @@ So D is not a copy: it is a rebuild of two files, 628 MB beside them, and it wai
 
 The five hashes before and after are the same: `49a8ed3a…` `.pak`, `6f74713e…` `.ucas`, `d693a348…` `.utoc`, `63e2225d…` `global.ucas`, `46a7db3e…` `global.utoc`. Nothing else was installed, and the folder holds its 5 files again.
 
-**The install step waits on the loader choice.** This folder can take a mod in four places, and each changes something different.
+**Choice B is the answer, so B is the install path.** Clebmb chose it on 13 December 2026: the pack a mod ships goes into `C:\Games\CVR\CVR\Content\Paks` as **one new file** beside `CVR-Windows.pak`. Nothing the game shipped is written over, and `CVR-Windows.pak` is never rebuilt on any path.
 
-| Choice | Where the files go | What it changes |
-| --- | --- | --- |
-| A | a new `~mods` folder inside `CVR/Content/Paks`, holding a `.pak` | one new folder and one new file; nothing that exists is touched |
-| B | `CVR/Content/Paks`, beside `CVR-Windows.pak` | one new file; the game's own packages stay as they are |
-| C | loose cooked files under `CVR/Content/...` | new files beside the assets; a file whose name the game already uses would be replaced, so that one needs the backup first |
-| D | inside `CVR-Windows.pak` and its `.ucas`/`.utoc` | the game's own containers are rewritten, so all 5 packages must be backed up first |
+| What B does | How |
+| --- | --- |
+| Where | `CVR/Content/Paks`, beside `CVR-Windows.pak` |
+| The name | `~~toolkit-<name>-<version>.cvrmod`, made from the pack's own manifest |
+| A name cannot collide | the prefix `~~toolkit-` and the `.cvrmod` extension are both checked; an existing file under that name whose bytes differ is a refusal, so a game file can never be written |
+| Hash before | the pack is checked against its own manifest, then read and hashed |
+| Write | one file, written beside the target and moved into place in one step |
+| Read back | the written file is read again and hashed; a difference removes it and says so |
+| The same bytes twice | the second install writes nothing, and says nothing was written |
+| Undo | removes that one file and only that one: a name without the prefix, or without the `.cvrmod` extension, is refused before anything is deleted |
+| The game's own files | not opened for writing, not rebuilt; the other four packages keep their bytes and their dates |
+| The backup | the backup and restore of this phase still stand beside it, and neither runs on its own |
 
-A, B and C need only the copy the toolkit already makes and the backup above. D needs a writer for the game's own container, which phase 61 has not read. Until the choice is made, no install runs.
+**Proof on his own install, 13 December 2026.** One small harmless file of the toolkit's own: a pack of 482 bytes, holding one 38-byte layout.
 
-**Refusals, each with a sentence.** No folder: `there is no folder at '…', so nothing was backed up.` A name that is not a file: `'…' is not a file in '…', so it was not backed up.` A path outside the game: `'…' is outside '…', so it was not touched.` No backup manifest: `there is no backup.json at '…', so nothing was restored.` A backup whose copy is gone: 1 missing, and the restore says it is not ok.
+| Step | The number |
+| --- | --- |
+| Before | `C:\Games\CVR\CVR\Content\Paks` held 5 files: `.pak` 10,611,629, `.ucas` 617,695,360, `.utoc` 1,691,425, `global.ucas` 2,191,648, `global.utoc` 611 |
+| Install | `cvr paks install proof-62.cvrmod --game C:\Games\CVR\CVR` wrote `C:\Games\CVR\CVR\Content\Paks\~~toolkit-proof-62-1.0.0.cvrmod`, **482 bytes** |
+| The two hashes | the pack and the installed file both read `da214c0d2fd1633efe2950d404e8418343c190b0f4f8399dd238231a79700388` |
+| Then | the folder held 6 files, and the five of the game's own kept their exact bytes and their 29 Oct 14:39 dates |
+| Undo | `cvr paks undo ~~toolkit-proof-62-1.0.0.cvrmod --game C:\Games\CVR\CVR` removed that one file: 6 files before, 5 after |
+| After | a diff of the folder listing and the five sha256 values before and after shows no change at all |
+
+**A sentence for each refusal of the B path.** No pack: `there is no pack at '…', so nothing was installed.` A pack that fails its own check: `… failed its own check: N file(s) are missing or changed, so nothing was installed.` A game folder with no pak folder: `… holds no Content/Paks folder, so a mod has nowhere to go.` A name that is already there with other bytes: `Content/Paks already holds '…', and its bytes are not this pack's, so it was not written over. Nothing was written.` A write that does not read back: `'…' was written with sha256 …, and not the … it holds, so it was removed. The folder holds what it held before.` A name this build did not write: `'…' does not start with ~~toolkit-, so this build did not write it and will not touch it.` A name without the extension: `'…' does not end in .cvrmod, so it is not a file this build put in Content/Paks.` A file that is not there: `'…' is not in Content/Paks, so there is nothing to remove.`
+
+**Panel.** The Mods panel holds a block, **Install into the game's Content/Paks**. It says where a mod goes, that the file is called `~~toolkit-name-version.cvrmod`, that nothing the game shipped is written over, and that **Remove** takes away the one file and nothing else. After a write it shows the path, the size and the hash, and the read back; after a remove it shows the two file counts.
+
+**What it does not do.** The game does not read this file. `CVR-Windows.pak` is the only package of the game's own the game mounts, and no loader mounts a mod's pack yet. So the file waits for that loader (the one in `LOADER.md`), and nothing here claims that a mod runs in the game.
+
+**Test.** `PakInstallTests` (5) on a temp game folder: a pack goes in as one file and reads back the same; a file of the game's own under the name is refused, with nothing written; the same pack twice writes nothing the second time; undo removes the one file and the folder holds exactly what it held; three names this build did not write are refused before anything is deleted.
+
+**Refusals of the backup and the restore, each with a sentence.** No folder: `there is no folder at '…', so nothing was backed up.` A name that is not a file: `'…' is not a file in '…', so it was not backed up.` A path outside the game: `'…' is outside '…', so it was not touched.` No backup manifest: `there is no backup.json at '…', so nothing was restored.` A backup whose copy is gone: 1 missing, and the restore says it is not ok.
 
 **Test.** `GameBackupTests` (7) on a temp game folder: a saved file is put back and its neighbour is not touched, a file already the same says `same`, and five refusals. `GameFolderProofTests` (1, runs only when `CVR_PROOF_GAMES=1`): the one-file proof above on `C:\Games\CVR`.
 
-**Not built.** The install into the installed game, the `.utoc` and `.ucas` reader of phase 61, and stages A to D. No panel.
+**Not built.** A mount point for the pack (that is the game-side loader), the `.utoc` and `.ucas` reader of phase 61, and choices C and D. C and D stay in `BLOCKED.md` as they are: not chosen, here if B fails.
 
 ## Phase 60 — Install to source [BUILT]
 

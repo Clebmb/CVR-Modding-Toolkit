@@ -1,3 +1,4 @@
+using Cvr.Core.Deploy;
 using Cvr.Core.Install;
 using Cvr.Core.Mods;
 
@@ -109,6 +110,57 @@ public sealed partial class ServerSession
             manifest = report.Manifest,
             summary = report.Summary(),
             changes = report.Changes,
+        };
+    }
+
+    /// <summary>
+    /// Choice B: write the pack into the game's <c>Content/Paks</c> as one new file, and
+    /// read it back. Nothing the game shipped is written over, and no package is rebuilt.
+    /// </summary>
+    public object InstallPak(string? file)
+    {
+        string game = RequireGame();
+        string archive = RequireFile(file);
+
+        PakInstallReport report = PakInstall.Install(archive, game);
+
+        return new
+        {
+            game = report.GameFolder,
+            paks = report.PaksFolder,
+            name = report.Name,
+            path = report.Path,
+            pack = report.Pack,
+            bytes = report.Bytes,
+            sha256 = report.Sha256,
+            unchanged = report.Unchanged,
+            summary = report.Summary(),
+        };
+    }
+
+    /// <summary>Choice B, undone: take away the one file an install added.</summary>
+    public object UndoPak(string? name)
+    {
+        string game = RequireGame();
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new SessionException("pak_name_missing", "name the file to remove.");
+        }
+
+        PakUndoReport report = PakInstall.Undo(game, name);
+
+        return new
+        {
+            game = report.GameFolder,
+            paks = report.PaksFolder,
+            name = report.Name,
+            path = report.Path,
+            removed = 1,
+            bytes = report.Bytes,
+            filesBefore = report.FilesBefore,
+            filesAfter = report.FilesAfter,
+            summary = report.Summary(),
         };
     }
 

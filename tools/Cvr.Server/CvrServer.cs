@@ -322,6 +322,12 @@ public static class CvrServer
         app.MapPost("/api/mods/undo", (HttpContext context, ModNameRequest body, ServerSession s) =>
             ModHandle(context, () => s.UndoMod(body.Name)));
 
+        app.MapPost("/api/mods/pak-install", (HttpContext context, ModFileRequest body, ServerSession s) =>
+            ModHandle(context, () => s.InstallPak(body.File)));
+
+        app.MapPost("/api/mods/pak-undo", (HttpContext context, ModNameRequest body, ServerSession s) =>
+            ModHandle(context, () => s.UndoPak(body.Name)));
+
         app.MapGet("/api/content", (HttpContext context, ServerSession s) =>
             ModHandle(context, () => s.Library(context.Request.Query["kind"])));
 

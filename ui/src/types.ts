@@ -999,6 +999,31 @@ export type ModUninstallResult = {
   changes: { path: string; action: string; bytes: number; sha256: string }[];
 };
 
+// The B install: one new file in the game's Content/Paks, and the undo of it.
+export type PakInstallResult = {
+  game: string;
+  paks: string;
+  name: string;
+  path: string;
+  pack: string;
+  bytes: number;
+  sha256: string;
+  unchanged: boolean;
+  summary: string;
+};
+
+export type PakUndoResult = {
+  game: string;
+  paks: string;
+  name: string;
+  path: string;
+  removed: number;
+  bytes: number;
+  filesBefore: number;
+  filesAfter: number;
+  summary: string;
+};
+
 export type WriteResult = {
   path: string;
   bytes: number;
