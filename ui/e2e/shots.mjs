@@ -375,6 +375,10 @@ try {
   await page.locator('[data-unlock="DoubleJump"]').waitFor({ timeout: 60_000 });
   await shot("37-unlocks.png");
 
+  await page.locator('[data-game-view="items"]').click();
+  await page.locator('[data-item-card="Potion"]').waitFor({ timeout: 60_000 });
+  await shot("38-items.png");
+
   await page.locator('[data-game-view="collision"]').click();
   await page.locator('[data-table-dry]').uncheck();
 

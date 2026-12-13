@@ -26,6 +26,61 @@ export type FlagResult = {
   milliseconds: number;
 };
 
+export type ItemField = {
+  name: string;
+  value: string;
+};
+
+export type ItemKind = {
+  table: string;
+  fields: ItemField[];
+};
+
+export type ItemPoint = {
+  row: string;
+  field: string;
+  asset: string;
+  class: string;
+  package: string;
+  found: boolean;
+};
+
+export type ItemDrop = {
+  pool: string;
+  ratio: string;
+  share: number;
+};
+
+export type ItemHolder = {
+  list: string;
+  count: number;
+};
+
+export type ItemCard = {
+  name: string;
+  hasRow: boolean;
+  base: ItemField[];
+  kinds: ItemKind[];
+  points: ItemPoint[];
+  drops: ItemDrop[];
+  lists: ItemHolder[];
+  faults: string[];
+};
+
+export type ItemResult = {
+  rows: number;
+  poolNames: number;
+  saveNames: number;
+  referenced: number;
+  missingRows: number;
+  sum: string;
+  card: ItemCard;
+  missing: string[];
+  brokenPoints: ItemPoint[];
+  notes: string[];
+  milliseconds: number;
+};
+
 export type UnlockGate = {
   name: string;
   state: "open" | "closed" | "unproven";

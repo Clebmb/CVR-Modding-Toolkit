@@ -1542,7 +1542,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 42 | Container rules | candle and crate drop groups | real tables | no | **Built** |
 | 43 | Flag browser | save `EventFlags`, `Object/RoomEvent`, `DT_LogicParameter` | 3 flags in `Data0.sav`, paired with 5 event assets | no | **Built** (read only; pairs, no write) |
 | 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter`, `ProgressionList` of `Data0.sav` | 10 unlocks, 23 gates, 10 of 10 in the save | no | **Built** (read only; a map, no write) |
-| 45 | Logic editor | `DT_LogicParameter` rows (`DAC_000_0_0_Left`, `DAC_000_Item`) | real row after a read | no | Plan, unread; owns the array entries a door link needs (phase 31 shows the link and writes none) |
+| 45 | Item graph | `DT_ItemParameter`, its 7 kind tables, `DT_EnemyDropParameter`, save lists | real `Potion` and `Knife` rows | no | **Built** (read only; one card per item) |
 | 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
 | 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | **Built** |
 | 48 | Track replacement | Ogg and PCM inside `DOS_DarkChapel.uasset` (13.3 MB) | proof on a copy; else marked | optional | Plan, unproven |
@@ -1727,6 +1727,41 @@ The panel says this in one line above the cards: "The save holds 3 flag(s); 5 ev
 **Test.** `FlagPairTests` (7): the save holds 3 flags and is 101,292 bytes; `STR_000_Intro` pairs with `BP_STR_000_Intro` and `GM_Main`; `FIRST_GAME_START` is in the save with no asset; `END_002_Dracula` is named by an asset and not in the save; `DraculaStone` pairs only with its own asset; the logic table is 229 rows with 0 flag fields; a game with no save is refused with a sentence. `FlagApiTests` (2): the route pairs the real save with the real assets, and a game with no save is a typed error. Shot: `docs/shots/36-flags.png`.
 
 **Not built.** No flag can be set, cleared or added here, and no event asset is changed.
+
+## Phase 45 — Item graph [BUILT, READ ONLY]
+
+**The phase was asked for as an item graph, and that is what it is.** The roadmap row here said "Logic editor" over `DT_LogicParameter`. That table is read (229 rows, one field `Target`, every target `map` or empty), but it holds no door link to edit, so no editor was built and none is claimed.
+
+**The four questions, answered from the files before any panel.**
+
+| Question | Answer |
+| --- | --- |
+| What does an item's use point at? | A weapon or a special row holds a `SpawnClass`, a soft object path. `Knife` names `/Game/Character/Player/Soma/Weapon/Knife/BP_Knife`, so the class is `BP_Knife_C` and its package is `Content/Character/Player/Soma/Weapon/Knife/BP_Knife.uasset`, which is there. 103 weapon rows and 76 special rows name a class this way. A consumable row holds `EffectValue` and `TimeLimit`, and its `SpecialEffect` is empty in all 119 rows. |
+| Does the save hold it? | Yes: the save has eight item lists and they hold **745** names between them, the same count as `DT_ItemParameter`. `Potion` sits in `ConsumableList`, which holds 119 names. The panel says "the save's list", not "you own it": a list holds every row of its kind. |
+| What does an item name that has no row? | Nothing: every class a kind row names has a package. 0 of them is broken. |
+| **A pool or a save list that names an item with no row** | **0** here: the 13 pool rows are all `DT_ItemParameter` rows, and every name a save list holds is a row. The fault is still a fault on the card, with its own sentence, so a mod that names an item it does not ship shows there. |
+
+**The shape: one card answers "what is this and what uses it".** Five parts in one card:
+
+1. **What it is** — the base row: `IconIndex`, `ItemLimit`, `ItemType`, tier and exclusivity.
+2. **Its kind row** — which of the 7 kind tables holds it, and what that row says.
+3. **What it points at** — the class of a weapon or a special, with "package found" or "no package".
+4. **Where it can drop** — the pool rows named after it, each with its weight and its share of the pool. `Potion` is 27 of 114, so 23.7%.
+5. **What holds it** — the save lists that hold the name, with their counts.
+
+**The fault is on the card, in the panel's own words.** A name a pool holds with no row says: *"A drop pool names this item and DT_ItemParameter holds no row for it. A run that rolls this drop has nothing to give, which is the fault that breaks a run."* A name a save list holds with no row says which list. A class with no package says the class and the path. The head line also counts every such name for the whole game.
+
+**A candle drop is a pickup, not an item**, and the card says so rather than leaving a reader to wonder: `HeartSmall` is a `DT_CandleDropParameter` row, no kind table holds it, and `DT_ItemParameter` does not.
+
+**A file that does not fit is refused with a sentence.** No `Content` folder: `the game has no Content folder at '…', so no item was read.` A missing table names itself: `the item graph needs DT_ItemParameter, and no table at '…'` — the tool's own sentence is kept as it is.
+
+**The gate learns no rule, and the row says why.** The fault lives on the card. The gate's facts hold room packages and save flags, not the item tables; a rule there would widen a record that ten test files build by hand, and his tables have no such name to catch. A mod that ships a pool row naming a missing item is the case to watch, and that is a table, not an install the gate proves.
+
+**Not tested.** `IconIndex` is a number into an icon atlas; this build does not resolve which picture it is. Only the first `.sav` is read. A chest holds an `EventFlag`, not an item name, so a chest's item is not in this graph; nothing in a chest names an item row, which is why the chest half of the fourth question has no row to show.
+
+**Test.** `ItemGraphTests` (8): `Potion` gives its base row (limit 9), one kind row, the pool at 27 (23.7%) and `ConsumableList`; `Knife` names `BP_Knife_C` and its package is found; no name a pool or a save list holds is without a row; a candle name is a pickup; a name nothing uses is a card with no fault; the fault rule names a reference with no row; a game with no table and a game with no `Content` are each refused with a sentence. `ItemApiTests` (3): the route gives `Potion` with its pool and list, a name with no row is a card and not an error, and a call with no name is a typed error. Shot: `docs/shots/38-items.png`.
+
+**Not built.** No item is given, taken or changed, no pool row is written, and no save is written.
 
 ## Phase 44 — Progression graph [BUILT, READ ONLY]
 

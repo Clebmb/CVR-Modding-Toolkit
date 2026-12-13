@@ -180,6 +180,8 @@ public static class CvrServer
 
         app.MapGet("/api/flags", (HttpContext context, string? save, ServerSession s) => Handle(context, () => s.Flags(save)));
 
+        app.MapGet("/api/item", (HttpContext context, string? name, string? save, ServerSession s) => Handle(context, () => s.ItemGraph(name, save)));
+
         app.MapGet("/api/progression", (HttpContext context, string? save, ServerSession s) => Handle(context, () => s.Progression(save)));
 
         app.MapGet("/api/text-shows", (HttpContext context, string? key, ServerSession s) => Handle(context, () => s.WhereTextShows(key)));

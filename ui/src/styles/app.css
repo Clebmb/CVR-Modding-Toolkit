@@ -3000,3 +3000,46 @@ input[type="number"] {
   color: var(--muted, #8a93a6);
   font-size: 11px;
 }
+
+/* One item's card: a grid of parts, so a name, its pointers, its drops and the lists
+   that hold it are in one place. */
+.item__card {
+  border: 1px solid var(--line, #2b3242);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+  background: var(--panel, #151a24);
+}
+
+.item__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+}
+
+.item__head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.item__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.item__part {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.item__part h4 {
+  margin: 0 0 2px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #8a93a6);
+}

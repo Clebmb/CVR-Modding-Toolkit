@@ -12,6 +12,7 @@ import { FlipbooksPanel } from "./FlipbooksPanel";
 import { TextShowsPanel } from "./TextShowsPanel";
 import { FlagsPanel } from "./FlagsPanel";
 import { ProgressionPanel } from "./ProgressionPanel";
+import { ItemPanel } from "./ItemPanel";
 import { StartsPanel } from "./StartsPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
@@ -30,7 +31,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol" | "dropPool" | "flipbooks" | "textShows" | "flags" | "progression">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol" | "dropPool" | "flipbooks" | "textShows" | "flags" | "progression" | "items">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -162,6 +163,11 @@ export function TablesPage({ onNotice }: Props) {
                 One row per event flag: what the save says, and the room event assets that name it. A flag in the save with no asset, and an
                 asset whose flag the save never set, are marked. The logic table is read too, and says why it pairs with no flag. Nothing is
                 written here.
+              </>
+            ) : view === "items" ? (
+              <>
+                One item&apos;s card: what it is, what its use points at, where it can drop, and what holds it. A name a pool or a save list
+                uses with no row shows on the card as the fault that breaks a run. This view writes nothing.
               </>
             ) : view === "progression" ? (
               <>
@@ -296,6 +302,15 @@ export function TablesPage({ onNotice }: Props) {
               Flags
             </button>
             <button
+              className={`game-view${view === "items" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "items"}
+              onClick={() => setView("items")}
+              data-game-view="items"
+            >
+              Items
+            </button>
+            <button
               className={`game-view${view === "progression" ? " is-active" : ""}`}
               role="tab"
               aria-selected={view === "progression"}
@@ -426,6 +441,7 @@ export function TablesPage({ onNotice }: Props) {
       {view === "textShows" && <TextShowsPanel onNotice={onNotice} />}
       {view === "flags" && <FlagsPanel onNotice={onNotice} />}
       {view === "progression" && <ProgressionPanel onNotice={onNotice} />}
+      {view === "items" && <ItemPanel onNotice={onNotice} />}
 
       {view === "tables" && (
         <>
