@@ -1553,7 +1553,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | **Built** |
 | 54 | Where text shows | `UW_*` widgets, `DT_RichTextStyle`, `DT_RichTextImage` | `MenuText_Save` in two widgets | no | **Built** (read only) |
 | 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | [BUILT] tag: name, complete type name (name, count, inner types), size, flag byte (0x01 index, 0x02 GUID, 0x10 true), optional index, optional GUID, value; save 3, packages 522/1012, engine 5.4.4, 76 custom versions; both files round-trip |
-| 56 | Save editor | items, flags, counts, upgrades | a real save copy | no | Plan |
+| 56 | Save editor | items, flags, counts, upgrades | a copy of `Data0.sav`: same hash, and `DeathCount` 5 → 7 with 27 properties compared | no | **Part built**: copy and `DeathCount`; a flag and a list entry need a length-changing splice |
 | 57 | Seed test run | seed, scratch install, matching save | real maps plus a copy | no | Plan |
 | 58 | Seed diff | two seeds side by side | fixtures and real | no | Plan |
 | 59 | Pack v2 | layout, table rows, strings and art, with hashes | a temp pack, read back with the file list compared | no | **Built** (writer and reader; no panel) |
@@ -1932,6 +1932,32 @@ A, B and C need only the copy the toolkit already makes and the backup above. D 
 **Not built.** No panel: the Packs page lists pack v1 mods, and a v2 pack installs through the same reader, so a page of its own would show nothing new. No install, and no unpack to a folder.
 
 **Test.** `PackV2Tests` (6): the round trip with both lists equal, a changed byte named, and four refusals.
+
+## Phase 56 — Save editor [PART BUILT]
+
+**What was read before any write.** `Data0.sav` is 101,292 bytes with 28 properties. The four the row asks about are not alike, and that changes what a write can be.
+
+| Property | Type | Bytes of value | What it holds |
+| --- | --- | --- | --- |
+| `DeathCount` | `IntProperty` | 4 | `5` |
+| `EventFlags` | `SetProperty(NameProperty)` | 66 | 4 unknown bytes, then a count of **3**, then names: `STR_000_Intro`, `FIRST_GAME_START`, `END_000_Item_2` |
+| `ConsumableList` | `ArrayProperty(StructProperty(SInventoryParameter))` | 11,684 | 119 entries, each one `ItemName` with a name such as `ItemName_2_35C06986…` |
+| `ProgressionList` | the same array shape | — | 10 names, one `ItemName` each |
+
+**An item has no count here.** Each entry of a list is one name, and nothing in the entry holds a number: the save says an item is in the list, not how many. So "an item's count" cannot be written, and the honest change is whether the item is in the list. The panel will say that in its own words when it ships.
+
+**What is built.** Two writes, both on a copy:
+
+1. **A copy that proves itself.** `SaveEdit.Copy` writes the copy and reads it back: same length (101,292), same SHA-256, and `Gvas.Read` parses it. That is the no-change round trip this toolkit starts every writer with.
+2. **`DeathCount` in place.** `SaveEdit.SetDeaths` replaces the 4 value bytes without moving anything, then reads the copy back: `DeathCount` holds the new number, and all **27** other properties have the same value bytes as before. The file is 101,292 bytes before and after.
+
+**A value out of range is refused with the range named.** `-1` gives *"a death count of -1 is out of range: this build writes 0 to 999999."* `1,000,000` gives the same sentence with its number. The same path for source and output gives *"the output is the same file as the source, and this build writes a copy: give another path."* A save that is not there gives *"there is no save at '…', so nothing was written."* In every case no file is written.
+
+**What is not built, and why.** A flag, an item and a progression entry change the **length** of the save: a set of 3 names becomes 4, and 11,684 bytes become more or fewer. That needs the property header written again — name, type, size, index — and every byte after it moved, with the new size field, and the file's own reader checked afterwards. The value of `DeathCount` sits at an offset this build can place exactly (the next property's offset minus its length), and a set's value cannot be placed that way, so the splice is the next step, not a guess.
+
+**No panel yet, and none claimed.** The panel must say that it writes a copy and that the game reads its own file, and it will not ship until the flag and the list writes are proved; a panel with one working control and three that refuse would say less than the row does.
+
+**Test.** `SaveEditTests` (6): the copy with the same hash; `DeathCount` 5 → 7 with 27 properties compared; −1 refused with the range; 1,000,000 refused with the range; source and output the same refused; a missing save refused.
 
 ## Phase 54 — Where text shows [BUILT, READ ONLY]
 
