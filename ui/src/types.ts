@@ -551,3 +551,76 @@ export type WriteResult = {
   warnings: number;
   writtenIntoGameFolder: boolean;
 };
+
+// The game's own tables, read without an editor: a row is a room or an enemy.
+export type TableCatalogEntry = {
+  key: string;
+  title: string;
+  file: string;
+  bytes: number;
+  isSheet: boolean;
+};
+
+export type TableGroup = {
+  title: string;
+  fields: string[];
+};
+
+export type TableSheet = {
+  key: string;
+  title: string;
+  blurb: string;
+  groups: TableGroup[];
+};
+
+export type TablesResult = {
+  game: string;
+  root: string;
+  count: number;
+  sheets: TableSheet[];
+  tables: TableCatalogEntry[];
+  summary: string;
+};
+
+export type GameTableField = {
+  column: string;
+  name: string;
+  label: string;
+  kind: string;
+  value: string;
+  editable: boolean;
+};
+
+export type GameTableRow = {
+  name: string;
+  fields: GameTableField[];
+};
+
+export type GameTableReport = {
+  key: string;
+  title: string;
+  path: string;
+  rowStruct: string;
+  sheet: TableSheet | null;
+  rows: GameTableRow[];
+  editable: number;
+  bytes: number;
+  milliseconds: number;
+};
+
+export type TableWriteResult = {
+  table: string;
+  row: string;
+  field: string;
+  value: string;
+  output: string;
+  backup: string | null;
+  dryRun: boolean;
+  bytesBefore: number;
+  bytesAfter: number;
+  rowsBefore: number;
+  rowsAfter: number;
+  otherValuesUnchanged: boolean;
+  summary: string;
+  report: GameTableReport;
+};

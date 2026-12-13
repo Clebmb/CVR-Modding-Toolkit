@@ -4,6 +4,7 @@ import { shortcutFor } from "./keyboard";
 import { ChangesPage } from "./ChangesPage";
 import { ContentPage } from "./ContentPage";
 import { SeedsPage } from "./SeedsPage";
+import { TablesPage } from "./TablesPage";
 import { MapView } from "./MapView";
 import type {
   ActorPropertyReport,
@@ -47,7 +48,7 @@ export function App() {
   const [installName, setInstallName] = useState("MAP_000.cvr");
   const [lastInstall, setLastInstall] = useState<InstallResult | null>(null);
   const [lastUndo, setLastUndo] = useState<ModUndoResult | null>(null);
-  const [tab, setTab] = useState<"map" | "packs" | "textures" | "scripts" | "changes" | "seeds">("map");
+  const [tab, setTab] = useState<"map" | "tables" | "packs" | "textures" | "scripts" | "changes" | "seeds">("map");
   const [pos, setPos] = useState({ x: 0, z: 0 });
   const [addArea, setAddArea] = useState("DAC");
   // A room made here can have an entered size and one door on a side chosen, so a
@@ -988,6 +989,7 @@ export function App() {
         {(
           [
             ["map", "Map editor", "rooms, actors and drops"],
+            ["tables", "Game data", "rooms, enemies, every table"],
             ["packs", "Packs", "your own content packs"],
             ["textures", "Textures", "art, one file each"],
             ["scripts", "Scripts", "hook mods and scripts"],
@@ -1014,7 +1016,8 @@ export function App() {
 
       {tab === "changes" && <ChangesPage onNotice={setNotice} onChanged={refreshState} />}
       {tab === "seeds" && <SeedsPage onNotice={setNotice} onOpenMap={() => setTab("map")} refresh={refreshState} />}
-      {tab !== "map" && tab !== "changes" && tab !== "seeds" && <ContentPage shelf={tab} onNotice={setNotice} />}
+      {tab === "tables" && <TablesPage onNotice={setNotice} />}
+      {tab !== "map" && tab !== "changes" && tab !== "seeds" && tab !== "tables" && <ContentPage shelf={tab} onNotice={setNotice} />}
 
       <div className={`main${tab === "map" ? "" : " is-hidden"}`}>
         <aside className="panel panel--scroll">

@@ -183,6 +183,22 @@ try {
   await page.locator("[data-seed-row]").first().waitFor();
   await shot("09-seeds.png");
 
+  // The game's own tables: the room sheet on a real room, with one value written to
+  // a copy, and the enemy sheet on a real enemy.
+  await page.locator('[data-tab="tables"]').click();
+  await page.locator("[data-tables-page]").waitFor();
+  await page.locator('[data-table-row="DAC_000"]').click();
+  await page.locator('[data-table-field="RoomWidth"]').waitFor();
+  await page.locator('[data-table-field="RoomWidth"] input').fill("3");
+  await page.locator('[data-set-field="RoomWidth"]').click();
+  await page.locator("[data-table-written]").waitFor();
+  await shot("11-game-data-rooms.png");
+
+  await page.locator('[data-sheet="Enemies"]').click();
+  await page.locator('[data-table-row="Skeleton"]').click();
+  await page.locator('[data-table-field="MaxHealth"]').waitFor();
+  await shot("12-game-data-enemies.png");
+
   /* ---------- a temp game copy: Mods with Undo ---------- */
 
   const stateB = join(root, "state-b");

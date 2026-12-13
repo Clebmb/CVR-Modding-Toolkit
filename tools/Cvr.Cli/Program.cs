@@ -8,6 +8,7 @@ using Cvr.Core.Content;
 using Cvr.Core.Drops;
 using Cvr.Core.Editor;
 using Cvr.Core.Seeding;
+using Cvr.Core.Tables;
 using Cvr.Core.Editing;
 using Cvr.Core.Formats;
 using Cvr.Core.Hooks;
@@ -52,6 +53,7 @@ internal static class Program
             "hook" => HookCommand(args[1..]),
             "content" => ContentCommand(args[1..]),
             "drop" => DropCommand(args[1..]),
+            "table" => TableCommand(args[1..]),
             "editor" => EditorCommand(args[1..]),
             _ => Unknown(args[0]),
         };
@@ -586,6 +588,180 @@ internal static class Program
             return 0;
         }
         catch (Exception error) when (error is RoomEditException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// The game's tables: every DataTable, the room sheet and the enemy sheet, and
+    /// one value written to a copy. The same engine the page calls.
+    /// </summary>
+    private static int TableCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: table needs a word: list, show or set.");
+            return Usage(2);
+        }
+
+        string action = args[0];
+        string? game = null;
+        string? key = null;
+        string? row = null;
+        string? field = null;
+        string? value = null;
+        string? output = null;
+        bool json = false;
+        bool dryRun = false;
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--table":
+                    if (!TryValue(args, ref index, "--table", out key)) return Usage(2);
+                    break;
+                case "--row":
+                    if (!TryValue(args, ref index, "--row", out row)) return Usage(2);
+                    break;
+                case "--field":
+                    if (!TryValue(args, ref index, "--field", out field)) return Usage(2);
+                    break;
+                case "--value":
+                    if (!TryValue(args, ref index, "--value", out value)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--dry-run":
+                    dryRun = true;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown table {action} option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            Console.Error.WriteLine($"{ToolName}: table {action} needs --game <folder>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            if (action == "list")
+            {
+                IReadOnlyList<TableCatalogEntry> catalog = GameTables.Catalog(game!);
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(catalog, JsonOptions));
+                    return 0;
+                }
+
+                foreach (TableCatalogEntry entry in catalog)
+                {
+                    Console.WriteLine($"{entry.Key,-32} {(entry.IsSheet ? "sheet" : "     ")} {entry.Bytes,10} bytes  {entry.Title}");
+                }
+
+                Console.WriteLine();
+                Console.WriteLine($"tables     : {catalog.Count}");
+                Console.WriteLine($"sheets     : {catalog.Count(entry => entry.IsSheet)}");
+
+                return 0;
+            }
+
+            if (action == "show")
+            {
+                if (string.IsNullOrWhiteSpace(key))
+                {
+                    Console.Error.WriteLine($"{ToolName}: table show needs --table <key>, such as DT_RoomParameter.");
+                    return Usage(2);
+                }
+
+                GameTableReport report = GameTables.Read(game!, key!);
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+                    return 0;
+                }
+
+                Console.WriteLine($"table      : {report.Title} ({report.Key})");
+                Console.WriteLine($"file       : {report.Path}");
+                Console.WriteLine($"row struct : {report.RowStruct}");
+                Console.WriteLine($"rows       : {report.Rows.Count}");
+                Console.WriteLine($"writable   : {report.Editable} value(s)");
+
+                if (report.Sheet is not null)
+                {
+                    Console.WriteLine($"sheet      : {report.Sheet.Title} - {report.Sheet.Blurb}");
+                }
+
+                IEnumerable<GameTableRow> shown = string.IsNullOrWhiteSpace(row)
+                    ? report.Rows
+                    : report.Rows.Where(item => string.Equals(item.Name, row, StringComparison.OrdinalIgnoreCase));
+
+                foreach (GameTableRow item in shown)
+                {
+                    Console.WriteLine();
+                    Console.WriteLine(item.Name);
+
+                    if (string.IsNullOrWhiteSpace(row))
+                    {
+                        Console.WriteLine("  " + string.Join(" · ", item.Fields.Select(fieldValue => $"{fieldValue.Name} {fieldValue.Value}")));
+                        continue;
+                    }
+
+                    foreach (GameTableField fieldValue in item.Fields)
+                    {
+                        Console.WriteLine($"  {fieldValue.Name,-22} {fieldValue.Value,-28} {(fieldValue.Editable ? string.Empty : "(read only)")}");
+                    }
+                }
+
+                return 0;
+            }
+
+            if (action == "set")
+            {
+                if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(row)
+                    || string.IsNullOrWhiteSpace(field) || value is null || string.IsNullOrWhiteSpace(output))
+                {
+                    Console.Error.WriteLine($"{ToolName}: table set needs --table, --row, --field, --value and --out.");
+                    return Usage(2);
+                }
+
+                TableWriteResult result = GameTables.Set(game!, key!, row!, field!, value, output!, dryRun);
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+                    return 0;
+                }
+
+                Console.WriteLine($"table      : {result.Table}");
+                Console.WriteLine($"change     : {result.Summary}");
+                Console.WriteLine($"rows       : {result.RowsBefore} -> {result.RowsAfter}");
+                Console.WriteLine($"bytes      : {result.BytesBefore} -> {result.BytesAfter}");
+                Console.WriteLine($"output     : {result.Output}");
+                Console.WriteLine($"checks     : other values unchanged {result.OtherValuesUnchanged}{(result.DryRun ? ", dry run" : string.Empty)}");
+
+                return 0;
+            }
+
+            Console.Error.WriteLine($"{ToolName}: unknown table action '{action}'. Use list, show or set.");
+            return 2;
+        }
+        catch (TableException error)
         {
             Console.Error.WriteLine($"{ToolName}: {error.Message}");
             return 1;
@@ -3757,6 +3933,9 @@ internal static class Program
               {{ToolName}} room place --game <folder> --room <name> --actor <name> --at <x>,<y>,<z> [--rotate p,y,r] --out <file.umap>
               {{ToolName}} drop list --game <folder> [--table enemy|candle|candle-group] [--json]
               {{ToolName}} drop set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset>
+              {{ToolName}} table list --game <folder> [--json]
+              {{ToolName}} table show --game <folder> --table <key> [--row <name>] [--json]
+              {{ToolName}} table set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset> [--dry-run]
               {{ToolName}} seed <text> --game <folder> [--json]
               {{ToolName}} seed save <text> --game <folder> --save <Data0.sav> [--json]
               {{ToolName}} install <file.cvr> --game <folder> [--as <name>] [--maps <folder>] [--dry-run] [--json]
@@ -3798,6 +3977,9 @@ internal static class Program
               room place     put a copy of an actor at a place, for placing by a click
               drop list      read the drop tables: one row per item, with its values
               drop set       set one value of one drop row, in a copy of the table
+              table list     every DataTable in the game folder, and which have a sheet
+              table show     one table, or one row of it, with plain names and the sheet groups
+              table set      set one value of one table row, read it back, and compare every other value
               seed           the layout a seed picks from Maps, and the index of the one draw
               seed save      compare what a save names with what the seed picks
               install        put a layout in the game's Maps folder, keeping what was there

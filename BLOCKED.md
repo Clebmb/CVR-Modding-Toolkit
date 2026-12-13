@@ -121,3 +121,37 @@ the file was read back.
 - Nothing was tagged, released or published.
 - `C:\Games\CVR` was never written to. Every write went to a temp folder or to the
   toolkit's own edits folder, with a `.bak` first.
+## Part two, 13 December 2026
+
+**2 of 39 new phases are built**: 29 (room sheet) and 34 (enemy sheet), both on the
+shared table engine. The other 37 are planned in `docs/ROADMAP.md` and are not
+claimed here.
+
+| Phase | What it is | State | The number that proves it |
+| --- | --- | --- | --- |
+| 29 | Room sheet | built, 3 things marked | 119 rows; `DAC_000` holds 5 values; `RoomWidth` 2 → 3 in a copy, every other value unchanged |
+| 34 | Enemy sheet | built, 1 thing marked | 73 rows, 1,027 writable values; `Skeleton` holds 18, `MaxHealth` 500 |
+
+**355 tests pass, 0 fail** (285 core, 59 HTTP, 11 MCP). **18 things are marked**
+rather than claimed. The page has a **Game data** tab, and two new shots show it:
+`docs/shots/11-game-data-rooms.png` and `12-game-data-enemies.png`.
+
+### The six new marks (13 to 18)
+
+13. **A value a row does not hold cannot be added.** A room row holds only the
+    values it sets: `DAC_000` has no `RoomType`, and `Transition` has no
+    `RoomWidth`. The sheet hides a name the row does not hold. The panel says so.
+14. **An enum and an array are read only.** `RoomType` is an enum and `DoorList`
+    is an array; this build reads both and writes neither.
+15. **No install for a table copy.** A set writes a copy in the toolkit's edits
+    folder. There is no install step for a `.uasset` table yet (phase 60).
+16. **Whether `DT_RoomParameter` is read at runtime is unproven.** The table is
+    read and written, but no game run has shown the engine using the changed row.
+    That needs a development build and your mouse.
+17. **A row cannot be added or deleted.** Only a value of a row that is already
+    there can change.
+18. **The other 37 phases are planned, not built.** Layers, starts, collision,
+    art, items, chests, flags, audio, text, saves, packing, validation and the MCP
+    tools are named in the roadmap with a test each.
+
+`C:\Games\CVR` was not written to. Every write went to a temp folder.

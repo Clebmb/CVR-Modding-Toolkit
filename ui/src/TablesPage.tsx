@@ -1,0 +1,374 @@
+import { useEffect, useMemo, useState } from "react";
+import { api } from "./api";
+import type { GameTableField, GameTableReport, GameTableRow, TableWriteResult, TablesResult } from "./types";
+
+type Notice = { kind: "ok" | "error"; text: string };
+
+type Props = {
+  onNotice: (notice: Notice | null) => void;
+};
+
+/// <summary>
+/// The game's own tables, as sheets. A table is a package, a row is a room or an
+/// enemy, and a value is written to a copy and read back before the page says it
+/// worked. Nothing here writes in the game folder.
+/// </summary>
+export function TablesPage({ onNotice }: Props) {
+  const [catalog, setCatalog] = useState<TablesResult | null>(null);
+  const [key, setKey] = useState<string | null>(null);
+  const [report, setReport] = useState<GameTableReport | null>(null);
+  const [rowName, setRowName] = useState<string | null>(null);
+  const [tableFilter, setTableFilter] = useState("");
+  const [rowFilter, setRowFilter] = useState("");
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [dryRun, setDryRun] = useState(false);
+  const [last, setLast] = useState<TableWriteResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadCatalog() {
+    setBusy(true);
+
+    try {
+      const result = await api.tables();
+      setCatalog(result);
+      setError(null);
+
+      if (key === null) {
+        const first = result.sheets[0]?.key ?? result.tables[0]?.key ?? null;
+        if (first) await open(first);
+      }
+    } catch (problem) {
+      setError(describe(problem));
+      setCatalog(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function open(next: string) {
+    setKey(next);
+    setReport(null);
+    setRowName(null);
+    setLast(null);
+    setDraft({});
+    setBusy(true);
+
+    try {
+      const table = await api.table(next);
+      setReport(table);
+      setRowName(firstRow(table));
+      setError(null);
+    } catch (problem) {
+      const text = describe(problem);
+      setError(text);
+      onNotice({ kind: "error", text });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadCatalog();
+    // One read when the page opens; every later read is a button.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const tables = useMemo(() => {
+    const search = tableFilter.trim().toLowerCase();
+
+    return (catalog?.tables ?? []).filter((entry) => search.length === 0 || entry.key.toLowerCase().includes(search) || entry.title.toLowerCase().includes(search));
+  }, [catalog, tableFilter]);
+
+  const rows = useMemo(() => {
+    const search = rowFilter.trim().toLowerCase();
+
+    return (report?.rows ?? [])
+      .filter((row) => search.length === 0 || row.name.toLowerCase().includes(search))
+      .slice()
+      .sort((left, right) => left.name.localeCompare(right.name));
+  }, [report, rowFilter]);
+
+  const row = useMemo(() => report?.rows.find((item) => item.name === rowName) ?? null, [report, rowName]);
+
+  const groups = useMemo(() => groupFields(report, row), [report, row]);
+
+  async function save(field: GameTableField) {
+    if (!key || !row) return;
+
+    const id = `${row.name}.${field.name}`;
+    const value = draft[id] ?? field.value;
+
+    setBusy(true);
+
+    try {
+      const result = await api.tableSet(key, row.name, field.name, value, dryRun);
+      setLast(result);
+      setReport(result.report);
+      setDraft((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+      setError(null);
+      onNotice({ kind: "ok", text: result.summary });
+    } catch (problem) {
+      const text = describe(problem);
+      setError(text);
+      onNotice({ kind: "error", text });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="content-page tables-page" data-tables-page="true">
+      <header className="content-page__head">
+        <div>
+          <h2>Game data</h2>
+          <p className="content-page__blurb">
+            Every table under <span className="mono">Content/DataTable</span>, with a sheet for rooms and one for enemies. Pick a row,
+            change a value, and the toolkit writes a copy and reads it back.
+          </p>
+        </div>
+
+        <div className="shelf-row__actions">
+          <label className="switch" title="Run every check and write nothing">
+            <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} data-table-dry="true" />
+            <span>Check only</span>
+          </label>
+          <button className="btn btn--ghost btn--sm" onClick={() => void loadCatalog()} disabled={busy}>
+            Read again
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="note note--error" data-tables-error="true">
+          {error}
+        </div>
+      )}
+
+      {!catalog && !error && <div className="note">Reading the tables…</div>}
+
+      {catalog && (
+        <div className="tables" data-tables={catalog.count}>
+          <aside className="tables__rail">
+            <div className="tables__rail-title">Sheets</div>
+
+            <div className="tables__sheets">
+              {catalog.sheets.map((sheet) => (
+                <button
+                  key={sheet.key}
+                  className={`sheet-card${key === sheet.key ? " is-active" : ""}`}
+                  data-sheet={sheet.title}
+                  onClick={() => void open(sheet.key)}
+                  disabled={busy}
+                >
+                  <strong>{sheet.title}</strong>
+                  <span>{sheet.blurb.split(".")[0]}.</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="tables__rail-title">All tables</div>
+
+            <input
+              className="tables__search"
+              type="search"
+              value={tableFilter}
+              placeholder="Find a table"
+              spellCheck={false}
+              onChange={(event) => setTableFilter(event.target.value)}
+            />
+
+            <div className="tables__list">
+              {tables.map((entry) => (
+                <button
+                  key={entry.key}
+                  className={`table-link${key === entry.key ? " is-active" : ""}`}
+                  data-table-link={entry.key}
+                  onClick={() => void open(entry.key)}
+                  disabled={busy}
+                  title={entry.file}
+                >
+                  <span>{catalog.sheets.find((sheet) => sheet.key === entry.key)?.title ?? entry.title}</span>
+                  <span className="mono">{entry.isSheet ? "sheet" : `${Math.round(entry.bytes / 1024)} kB`}</span>
+                </button>
+              ))}
+
+              {tables.length === 0 && <div className="tables__empty">No table matches that.</div>}
+            </div>
+          </aside>
+
+          <div className="tables__rows">
+            <div className="tables__rows-head">
+              <strong>{report?.title ?? "—"}</strong>
+              <span className="mono">{report ? `${report.rows.length} rows` : ""}</span>
+            </div>
+
+            <input
+              className="tables__search"
+              type="search"
+              value={rowFilter}
+              placeholder={report?.sheet?.title === "Rooms" ? "Find a room" : "Find a row"}
+              spellCheck={false}
+              onChange={(event) => setRowFilter(event.target.value)}
+            />
+
+            <div className="tables__rowlist">
+              {rows.map((item) => (
+                <button
+                  key={item.name}
+                  className={`row-link${item.name === rowName ? " is-active" : ""}`}
+                  data-table-row={item.name}
+                  onClick={() => {
+                    setRowName(item.name);
+                    setDraft({});
+                    setLast(null);
+                  }}
+                >
+                  <span>{item.name}</span>
+                  <span className="mono">{item.fields.length}</span>
+                </button>
+              ))}
+
+              {rows.length === 0 && <div className="tables__empty">{report ? "No row matches that." : "Pick a table."}</div>}
+            </div>
+
+            {report && (
+              <div className="tables__meta mono" title={report.path}>
+                <span>
+                  {report.rowStruct} · {Math.round(report.bytes / 1024)} kB
+                </span>
+                <span>{report.editable} writable value(s)</span>
+              </div>
+            )}
+          </div>
+
+          <div className="tables__sheet">
+            {!report && <div className="note">Pick a table on the left.</div>}
+
+            {report && row && (
+              <>
+                <div className="sheet-head">
+                  <div>
+                    <h3>{row.name}</h3>
+                    <p className="sheet-head__note">{report.sheet?.blurb ?? "Every value this row holds."}</p>
+                  </div>
+                  <span className="chip">
+                    <strong>{row.fields.length}</strong> value{row.fields.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+
+                <div className="sheet-groups">
+                {groups.map((group) => (
+                  <div className="sheet-group" key={group.title} data-sheet-group={group.title}>
+                    <div className="sheet-group__title">{group.title}</div>
+
+                    <div className="sheet-fields">
+                      {group.fields.map((field) => {
+                        const id = `${row.name}.${field.name}`;
+                        const value = draft[id] ?? field.value;
+                        const changed = value !== field.value;
+
+                        return (
+                          <div className={`sheet-field${field.editable ? "" : " is-read"}`} key={field.name} data-table-field={field.name}>
+                            <div className="sheet-field__head">
+                              <span className="sheet-field__label">{field.label}</span>
+                              <span className="sheet-field__name mono">{field.name}</span>
+                              <span className={`kind kind--${field.kind}`}>{field.kind}</span>
+                            </div>
+
+                            <div className="sheet-field__value">
+                              {field.editable ? (
+                                <>
+                                  <input
+                                    className={changed ? "is-changed" : ""}
+                                    value={value}
+                                    spellCheck={false}
+                                    onChange={(event) => setDraft({ ...draft, [id]: event.target.value })}
+                                    onKeyDown={(event) => {
+                                      if (event.key === "Enter" && changed) void save(field);
+                                    }}
+                                  />
+                                  <button
+                                    className={`btn btn--sm${changed ? "" : " btn--ghost"}`}
+                                    onClick={() => void save(field)}
+                                    disabled={busy}
+                                    data-set-field={field.name}
+                                  >
+                                    {dryRun ? "Check" : "Set"}
+                                  </button>
+                                </>
+                              ) : (
+                                <span className="sheet-field__read mono">{field.value || "not set in this row"}</span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                </div>
+
+                {last && (
+                  <div className="note note--ok" data-table-written={last.field}>
+                    <div>
+                      <strong>{last.summary}</strong>
+                    </div>
+                    <div className="mono">
+                      {last.rowsBefore} rows · {last.bytesBefore} → {last.bytesAfter} bytes · every other value unchanged{" "}
+                      {String(last.otherValuesUnchanged)}
+                    </div>
+                    <div className="mono">copy {last.output}</div>
+                  </div>
+                )}
+
+                <div className="note">
+                  A row holds only the values it sets, so a room can show fewer values than the sheet lists. The game's own table is never
+                  opened for writing: a set writes a copy in the toolkit's edits folder, and there is no install button for a table yet.
+                </div>
+              </>
+            )}
+
+            {report && !row && <div className="note">Pick a row in the middle column.</div>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/// <summary>The row's values in sheet groups, then anything the sheet does not name.</summary>
+function groupFields(report: GameTableReport | null, row: GameTableRow | null): { title: string; fields: GameTableField[] }[] {
+  if (!row) return [];
+
+  const known = new Set<string>();
+  const groups: { title: string; fields: GameTableField[] }[] = [];
+
+  for (const group of report?.sheet?.groups ?? []) {
+    const fields = group.fields
+      .map((name) => row.fields.find((field) => field.name === name))
+      .filter((field): field is GameTableField => field !== undefined);
+
+    fields.forEach((field) => known.add(field.name));
+
+    if (fields.length > 0) groups.push({ title: group.title, fields });
+  }
+
+  const other = row.fields.filter((field) => !known.has(field.name));
+
+  if (other.length > 0) groups.push({ title: report?.sheet ? "Other values" : "All values", fields: other });
+
+  return groups;
+}
+
+function firstRow(table: GameTableReport): string | null {
+  return table.rows.slice().sort((left, right) => left.name.localeCompare(right.name))[0]?.name ?? null;
+}
+
+function describe(problem: unknown): string {
+  return problem instanceof Error ? problem.message : String(problem);
+}

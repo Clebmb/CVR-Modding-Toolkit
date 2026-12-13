@@ -153,6 +153,14 @@ public static class CvrServer
 
         app.MapGet("/api/drops", (HttpContext context, ServerSession s) => Handle(context, () => s.Drops()));
 
+        app.MapGet("/api/tables", (HttpContext context, ServerSession s) => Handle(context, () => s.Tables()));
+
+        app.MapGet("/api/table", (HttpContext context, ServerSession s) =>
+            Handle(context, () => s.Table(context.Request.Query["key"])));
+
+        app.MapPost("/api/table/set", (HttpContext context, TableSetRequest body, ServerSession s) =>
+            Handle(context, () => s.TableSet(body.Key, body.Row, body.Field, body.Value, body.DryRun, body.Output)));
+
         app.MapPost("/api/drop", (HttpContext context, DropRequest body, ServerSession s) =>
             Handle(context, () => s.DropSet(body.Table ?? string.Empty, body.Row ?? string.Empty, body.Field ?? string.Empty, body.Value ?? string.Empty, body.Output)));
 
@@ -401,6 +409,9 @@ public static class CvrServer
             ["/api/room/place"] = Post("Put a copy of an actor at a place, in its room or in another room that holds the same class.", "room", "actor", "target", "x", "y", "z", "output"),
             ["/api/drops"] = Get("The game's drop tables: enemy drops, candle and crate drops, and the drop groups."),
             ["/api/drop"] = Post("Set one value of one drop row, in a copy of the table.", "table", "row", "field", "value", "output"),
+            ["/api/tables"] = Get("Every DataTable in the game folder, with the room sheet and the enemy sheet."),
+            ["/api/table"] = Get("One table: every row and value, grouped by its sheet when it has one. ?key=DT_RoomParameter"),
+            ["/api/table/set"] = Post("Set one value of one table row in a copy, read it back, and compare every other value.", "key", "row", "field", "value", "dryRun", "output"),
             ["/api/room/move"] = Post("Move an actor in a copy of the room package, and turn it when a rotation is given.", "room", "actor", "x", "y", "z", "pitch", "yaw", "roll", "output"),
             ["/api/room/duplicate"] = Post("Copy an actor and its parts into a copy of the room package.", "room", "actor", "dx", "dy", "dz", "output"),
             ["/api/room/delete"] = Post("Delete an actor from a copy of the room package.", "room", "actor", "output"),
@@ -482,7 +493,9 @@ public static class CvrServer
 
     public sealed record RoomPlaceRequest(string? Room, string? Actor, string? Target, double X, double Y, double Z, double? Pitch = null, double? Yaw = null, double? Roll = null, string? Output = null);
 
-    public sealed record DropRequest(string? Table, string? Row, string? Field, string? Value, string? Output);
+            public sealed record DropRequest(string? Table, string? Row, string? Field, string? Value, string? Output);
+
+    public sealed record TableSetRequest(string? Key, string? Row, string? Field, string? Value, bool DryRun = false, string? Output = null);
 
     public sealed record SeedRequest(string? Text);
 

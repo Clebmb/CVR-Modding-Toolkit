@@ -1504,3 +1504,112 @@ each one. `npm run shots` takes them again; they are in `docs/shots/`.
   comes with room art, which waits for `oo2core_win64.dll` 2.9.12. The two click
   buttons are off with that reason in words, the typed **Copy actor** works, and
   the shot shows it. This raised the marks from 11 to 12.
+
+---
+
+# Part two — the rest of the game
+
+Written 13 December 2026, from the plan approved on this day. Part one (phases 1 to 28) is built. This part covers the game beyond the layout: rooms, enemies, items, chests, flags, audio, text, saves, packaging, validation and the agent surface.
+
+**Rules for every phase.** No Unreal Engine. Every panel works from files. Every write makes a copy, reads it back, compares it with what was there, and keeps a `.bak`. The source project comes first; `C:\Games\CVR` stays read-only until the loader and the pak work are proven. A test uses a real file from his game where one exists, and a small fixture otherwise.
+
+## The shared base
+
+| Piece | What it is | State |
+| --- | --- | --- |
+| Table engine | Any DataTable read through the property writer; one value set in a copy; read back; every other value compared; dry run | **Built** (phase 29). `Cvr.Core/Tables` |
+| Package writer | Room, table and string copies, written and read back | Built for rooms and tables. Sound and string writers are not |
+| Reference check | Music id, enemy class, item row, flag and string key looked up before a write | Plan (phase 63) |
+| Edits folder and gate | Every copy lands in the toolkit's edits folder; install only after checks | Copies: built. Gate: plan (phase 64) |
+
+## Phases 29 to 67
+
+| Phase | Tool | File or format | Test | UE | State |
+| --- | --- | --- | --- | --- | --- |
+| 29 | Room sheet | `DT_RoomParameter` (SRoomParameter) | real `DAC_000` row, edit and read back | no | **Built** |
+| 30 | Layers | room `.umap`, `BP_RoomLayer` (3 in `DAC_000`) | real room, move a layer | no | Plan |
+| 31 | Starts and doors | `.umap` `BP_PlayerStart` and door actors, `DT_LogicParameter` | `DAC_000`: add a start, link a door | no | Plan |
+| 32 | Collision | room tile map, `TS_Collision` | read first, fixture after | no | Plan |
+| 33 | Room art | `*_BG1..BG4`, `*_FG` packages | real `DAC_000_BG1`; view needs oo2core 2.9.12 | no | Plan |
+| 34 | Enemy sheet | `DT_EnemyParameter` (SEnemyParameter) | real `Skeleton` row | no | **Built** |
+| 35 | Placement palette | `.umap` `BP_EnemyPlaceholder` (`DefaultSpawn`, `DefaultWeight`) | `DAC_000`: add a Skeleton | no | Plan |
+| 36 | Spawner rules | `DT_SpawnerParameter` | real `Zombie` and `MedusaHead` rows | no | Plan |
+| 37 | Patrol | nothing found on the placeholder yet | read enemy assets first | no | Plan, unread |
+| 38 | Item sheets | 8 item tables and `DT_ItemParameter` | real `Potion` and weapon rows | no | Plan |
+| 39 | Drop grid | `DT_EnemyDrop`, `DT_CandleDrop`, `DT_CandleDropGroup` | real rows, 13/11/6 | no | Plan (single values built in 23) |
+| 40 | Enemy to item link | not in any table read yet | read the enemy and rando Blueprints | no | Plan, unread |
+| 41 | Chest sheet | `.umap` `BP_ItemChest`: `EventFlag` into its logic row, `MimicChance`, sprite | real `DAC_000` chest | no | Plan |
+| 42 | Container rules | candle and crate drop groups | real tables | no | Plan |
+| 43 | Flag browser | save `EventFlags` plus room logic rows | `Data0.sav` | no | Plan |
+| 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter` | real `DoubleJump` and `ThreeStones` rows | no | Plan |
+| 45 | Logic editor | `DT_LogicParameter` rows (`DAC_000_0_0_Left`, `DAC_000_Item`) | real row after a read | no | Plan, unread |
+| 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | Plan |
+| 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | Plan |
+| 48 | Track replacement | Ogg and PCM inside `DOS_DarkChapel.uasset` (13.3 MB) | proof on a copy; else marked | optional | Plan, unproven |
+| 49 | Art browser | Texture2D decode to a PNG cache | real `TEX_EnemySpawn`; needs oo2core 2.9.12 | no | Plan, blocked |
+| 50 | Sprite replace | same-size PNG into a texture | proof on a copy | optional | Plan, blocked |
+| 51 | Flipbooks | PaperZD assets | editor plugin only | yes | Plan, optional |
+| 52 | String editor | `ST_GameText`, `ST_SystemText`, `ST_ScenarioText` | real keys, edit and read back | no | Plan |
+| 53 | Locres | `en/Game.locres` (83,758 bytes) | byte round-trip on a copy | no | Plan, unproven |
+| 54 | Where text shows | rich-text tables and UI references | preview panel | no | Plan |
+| 55 | Save reader | GVAS (`Data0.sav` 101,292; `System.sav` 1,787) | byte round-trip | no | Plan |
+| 56 | Save editor | items, flags, counts, upgrades | a real save copy | no | Plan |
+| 57 | Seed test run | seed, scratch install, matching save | real maps plus a copy | no | Plan |
+| 58 | Seed diff | two seeds side by side | fixtures and real | no | Plan |
+| 59 | Pack v2 | layout, table rows, strings and art, with hashes | round-trip a pack | no | Plan |
+| 60 | Install to source | copy with `.bak`, then undo | temp project copy | no | Plan |
+| 61 | Pak and utoc | `CVR-Windows.utoc` and `.ucas` | read first, proof on a copy | no | Plan, unread |
+| 62 | Install into `C:\Games\CVR` | backup folder and restore | temp build copy | no | Plan, waits on the loader |
+| 63 | Validation rules | music id, enemy class, item row, chest flag, door logic, duplicate room, room size, requirement, string, texture size | 0 errors on the untouched install; fixtures fail | no | Plan |
+| 64 | Install gate | dry-run every write, read back, list what stays unproven | same | no | Plan |
+| 65 | MCP tools | one tool per panel, same core calls | tests mirror the CLI | no | Plan |
+| 66 | Resources and prompts | rooms, tables and saves as resources | agent calls | no | Plan |
+| 67 | Write safety | edits folder only, explicit confirm, audit log | tests | no | Plan |
+
+## Phase 29 — Room sheet [BUILT]
+
+**What a person does.** Opens **Game data**, picks **Rooms**, picks a room, and changes its width, height, music, time limit or doors in place. Each value has the game's own name beside it and a word for its kind.
+
+**File.** `Content/DataTable/DT_RoomParameter.uasset`, row struct `SRoomParameter`. A value keeps a build suffix in the package, so `RoomWidth_11_71F1…` shows as `RoomWidth`.
+
+**What the table really holds.** The file has 119 rows, and a row holds only the values it sets. `DAC_000` holds five: `RoomWidth` 2, `RoomHeight` 2, `DoorList`, `MusicId` `BGM_DarkChapel`, `TimeLimit` 15. `Transition` holds `RoomOffsetX`, `RoomType` and `DoorList`. A row with no value for a sheet name simply does not show that name; nothing is invented.
+
+**Test.** `TableTests` reads the real row and writes `RoomWidth` 2 → 3 into a copy. The copy reads back 3, the 119 row names are unchanged, the game's own file still reads 2, and every other value compares equal. The page shot `docs/shots/11-game-data-rooms.png` shows the same write and its note.
+
+**Read only.** `RoomType` is an enum, and `DoorList` is an array: this build reads both and writes neither. A row that does not hold a value cannot have one added.
+
+## Phase 34 — Enemy sheet [BUILT]
+
+**What a person does.** Picks **Enemies**, picks an enemy, and changes health, attack, defence, experience, weight or flags. The sheet groups them as Life, Attack, Defence, Experience and weight, Kind, and Resistance.
+
+**File.** `Content/DataTable/DT_EnemyParameter.uasset`, row struct `SEnemyParameter`, 73 rows, 1,027 writable values. `Skeleton` holds 18 values: `MaxHealth` 500, `MaxPhysicalAttack` 230, `Weight` 2, `IsRandom` true, and `SpawnClass` as an asset reference this build reads only.
+
+**Test.** `TableTests` reads the real `Skeleton` row and checks a writable health and a read-only spawn class. The page shot `docs/shots/12-game-data-enemies.png` shows the row.
+
+**Not built yet.** A new row cannot be added, a value cannot be deleted, and a table copy cannot be installed in the game. The panel says all three.
+
+## What the plan does not know
+
+- Whether `DT_RoomParameter` is read at runtime, or only by the map pipeline. Read `CVR_Instance` and `BP_RoomManager`, then test one row in a development build.
+- How a chest's `EventFlag` becomes its item: read `BP_ItemChest` and the `DT_LogicParameter` fields.
+- What `DropRatio` weighs against: read `BP_RandoManager`.
+- Whether patrol data exists at all: read the enemy Blueprints.
+- The collision shape of a room: read room exports.
+- The GVAS tag layout: write the reader and compare `System.sav`.
+- Whether the game reads StringTables or `.locres`: read `DefaultGame.ini` and the UI assets.
+- The sound package layout: read `DOS_DarkChapel.uasset` with UAssetAPI, try extraction on a copy.
+- Texture compression: blocked without `oo2core_win64.dll` 2.9.12.
+- The shipped build container: read the `.utoc` header and its encryption flag.
+- The loader: A, B, C or D is still the owner's call.
+
+## Part two, seen
+
+The new page was looked at on 13 December 2026. A headless run took `docs/shots/11-game-data-rooms.png` and `12-game-data-enemies.png` with Playwright's own Chromium; your Edge was not opened, and the run reported no page errors. The shots showed the table rail and the sheet cut at the bottom edge, a word split in the row column, and a read-only value showing a C# type name. All three are fixed: the columns scroll inside the card, the meta line breaks between values, and a shape this build only reads now shows its kind.
+
+## First three builds, in this order
+
+1. **Table engine and phase 29.** One primitive opens room, enemy, item, music, spawner and logic rows. Built.
+2. **Save reader (55).** The riskiest unknown. Read-only first, then a copy. It unlocks flags and the seed test run.
+3. **Validation gate (63 and 64).** Every later write depends on it, so a mod that would break the game is caught before install.
+
+UE is needed for none of the first three.

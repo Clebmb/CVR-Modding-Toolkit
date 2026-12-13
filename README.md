@@ -6,8 +6,8 @@ One set of tools, three ways in: a browser UI for people, a command line for
 scripts, and an MCP server for agents. All of them call the same commands, so
 they validate the same way and produce the same files.
 
-The plan is in [docs/ROADMAP.md](docs/ROADMAP.md), which ends with the next eight
-items. The file format is written down in [docs/FORMATS.md](docs/FORMATS.md), and
+The plan is in [docs/ROADMAP.md](docs/ROADMAP.md): part one is built, and part two
+lists the next tools, phases 29 to 67. The file format is written down in [docs/FORMATS.md](docs/FORMATS.md), and
 C# mods that react to the game are in [docs/HOOKS.md](docs/HOOKS.md).
 
 **No Unreal Engine install is needed.** The toolkit reads and writes layouts and
@@ -52,7 +52,9 @@ Read a run layout file, print its rooms, write it back, turn it into a project
 you can read and edit as JSON, check any of it for problems, edit it in a
 browser, and give an agent the same commands over MCP. Make a map from nothing.
 Read the actors in a room package, and move, copy or delete one in a copy of the
-package, without the editor. Load a C# mod and fire the five game events through
+package, without the editor. Read the game's own tables, with a sheet for rooms
+and one for enemies, and set a value in a copy that is read back before the page
+says it worked. Load a C# mod and fire the five game events through
 it, so a mod can change damage, a pickup, a door, a chest or a death.
 
 The game folder in these examples is the **shipped build**, `C:\Games\CVR\CVR`: the
@@ -69,6 +71,9 @@ cvr layout import "C:/work/MAP_000.json" --out "C:/work/MAP_000.cvr"
 cvr layout move "C:/work/MAP_000.json" --room STR_000 --to 0,40 --out "C:/work/MAP_000.json"
 cvr layout add "C:/work/MAP_000.json" --area DAC --at 40,40 --out "C:/work/MAP_000.json"
 cvr room actors --game "C:/Games/CVR/CVR" --room DAC_000
+cvr table list --game "C:/Games/CVR/CVR"
+cvr table show --game "C:/Games/CVR/CVR" --table DT_RoomParameter --row DAC_000
+cvr table set --game "C:/Games/CVR/CVR" --table DT_RoomParameter --row DAC_000 --field RoomWidth --value 3 --out "C:/work/DT_RoomParameter.uasset"
 cvr room move --game "C:/Games/CVR/CVR" --room DAC_000 --actor BP_CandleSmall_DarkChapel_C_1 --to 682,0.0075,128 --out "C:/work/DAC_000.umap"
 cvr seed "MAP_000.CVR" --game "C:/Games/CVR/CVR"
 cvr layout duplicate "C:/work/MAP_000.json" --room DAC_005 --out "C:/work/MAP_000.json"
