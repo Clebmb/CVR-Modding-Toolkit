@@ -62,6 +62,8 @@ internal static class Program
             "content" => ContentCommand(args[1..]),
             "drop" => DropCommand(args[1..]),
             "table" => TableCommand(args[1..]),
+            "exe" => ExeCommand(args[1..]),
+            "iostore" => IoStoreCommand(args[1..]),
             "save" => SaveCommand(args[1..]),
             "gate" => GateCommand(args[1..]),
             "editor" => EditorCommand(args[1..]),
@@ -2533,6 +2535,188 @@ internal static class Program
     private static bool IsModError(Exception error) => error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or InvalidOperationException or DirectoryNotFoundException;
 
     /// <summary>
+    /// What one executable asks a DLL for, and which DLLs it names. A library linked into
+    /// the file shows no library, which is how linked-in Oodle is told from a shipped DLL.
+    /// </summary>
+    private static int ExeCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine($"{ToolName}: exe needs a word: imports.");
+            return Usage(2);
+        }
+
+        if (args[0] != "imports")
+        {
+            return Unknown($"exe {args[0]}");
+        }
+
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return Unknown($"exe imports {args[index]}");
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: exe imports takes one file.");
+            return Usage(2);
+        }
+
+        try
+        {
+            PeImportReport report = PeImports.Read(operands[0]);
+            string[] oodle = report.Imports
+                .Where(item => item.Name.Contains("oodle", StringComparison.OrdinalIgnoreCase) || item.Library.Contains("oo2core", StringComparison.OrdinalIgnoreCase))
+                .Select(item => $"{item.Library}!{item.Name}")
+                .ToArray();
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    path = report.Path,
+                    is64Bit = report.Is64Bit,
+                    libraries = report.Libraries,
+                    imports = report.Imports,
+                    oodle,
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(report.Summary());
+            Console.WriteLine($"file       : {report.Path}");
+            Console.WriteLine($"64 bit     : {report.Is64Bit}");
+
+            foreach (string library in report.Libraries)
+            {
+                Console.WriteLine($"  {library}: {report.Imports.Count(item => item.Library.Equals(library, StringComparison.OrdinalIgnoreCase))} name(s)");
+            }
+
+            Console.WriteLine(oodle.Length == 0
+                ? "Oodle      : no import from an Oodle library, and no library whose name holds oo2core"
+                : $"Oodle      : {oodle.Length} import(s): {string.Join(", ", oodle.Take(10))}");
+
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// What the game's own container holds: every file with its offset, its compressed and
+    /// uncompressed size and its codec, read from the table and no block decoded.
+    /// </summary>
+    private static int IoStoreCommand(string[] args)
+    {
+        string? find = null;
+        string? output = null;
+        bool json = false;
+        var operands = new List<string>();
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--find":
+                    if (!TryValue(args, ref index, "--find", out find)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    if (args[index].StartsWith('-')) return Unknown($"iostore {args[index]}");
+                    operands.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (operands.Count != 1)
+        {
+            Console.Error.WriteLine($"{ToolName}: iostore takes one .utoc file.");
+            return Usage(2);
+        }
+
+        try
+        {
+            IoStoreReport report = IoStore.Read(operands[0]);
+
+            if (!string.IsNullOrWhiteSpace(find) && !string.IsNullOrWhiteSpace(output))
+            {
+                byte[] bytes = IoStore.ReadFile(report, find);
+                File.WriteAllBytes(output, bytes);
+
+                Console.WriteLine($"pak        : {report.Path}");
+                Console.WriteLine($"entry      : {find}");
+                Console.WriteLine($"bytes      : {bytes.Length}");
+                Console.WriteLine($"sha256     : {Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()}");
+                Console.WriteLine($"first 32   : {Convert.ToHexString(bytes.AsSpan(0, Math.Min(32, bytes.Length))).ToLowerInvariant()}");
+                Console.WriteLine($"out        : {System.IO.Path.GetFullPath(output)}");
+                return 0;
+            }
+
+            IoStoreEntry[] found = string.IsNullOrWhiteSpace(find)
+                ? report.Entries.ToArray()
+                : report.Entries.Where(item => item.Path.Contains(find, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    path = report.Path,
+                    container = report.ContainerPath,
+                    containerBytes = report.ContainerBytes,
+                    version = report.Version,
+                    mountPoint = report.MountPoint,
+                    chunks = report.Chunks,
+                    blocks = report.Blocks,
+                    methods = report.MethodNames,
+                    entries = found,
+                }, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine(report.Summary());
+            Console.WriteLine($"file       : {report.Path}");
+            Console.WriteLine($"container  : {report.ContainerPath} ({report.ContainerBytes} bytes)");
+            Console.WriteLine($"mount      : {report.MountPoint}");
+            Console.WriteLine($"files      : {report.Entries.Count}");
+            Console.WriteLine($"found      : {found.Length}");
+
+            foreach (IoStoreEntry entry in found.Take(20))
+            {
+                Console.WriteLine(
+                    $"  {entry.Path} chunk {entry.Chunk}, at {entry.Offset}, {entry.Length} bytes, {entry.Compressed} stored, " +
+                    $"{(entry.Codec.Length == 0 ? "stored" : entry.Codec)}, blocks {entry.FirstBlock}..{entry.FirstBlock + entry.BlockCount - 1}");
+            }
+
+            return 0;
+        }
+        catch (Exception error) when (IsModError(error))
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
     /// Choice B of the install: the pack a mod ships goes into the game's Content/Paks as
     /// one new file, and comes out again the same way. Nothing of the game's own is
     /// written or removed, and CVR-Windows.pak is never rebuilt.
@@ -4572,6 +4756,8 @@ internal static class Program
               {{ToolName}} table list --game <folder> [--json]
               {{ToolName}} table show --game <folder> --table <key> [--row <name>] [--json]
               {{ToolName}} table set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset> [--dry-run]
+              {{ToolName}} exe imports <file.exe> [--json]
+              {{ToolName}} iostore <file.utoc> [--find <text>] [--out <file>] [--json]
               {{ToolName}} save info --file <Data0.sav> [--json]
               {{ToolName}} seed <text> --game <folder> [--json]
               {{ToolName}} seed save <text> --game <folder> --save <Data0.sav> [--json]
