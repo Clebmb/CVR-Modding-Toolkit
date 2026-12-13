@@ -1,5 +1,6 @@
 using Cvr.Core.Drops;
 using Cvr.Core.Rooms;
+using Cvr.Core.Validation;
 using Xunit;
 
 namespace Cvr.Core.Tests;
@@ -72,6 +73,49 @@ public class DropTests : IDisposable
         Assert.Equal("DropRatio", ratio.Name);
         Assert.True(ratio.Editable);
         Assert.True(int.TryParse(ratio.Value, out int value) && value > 0, $"the ratio was '{ratio.Value}'");
+    }
+
+    [Fact]
+    public void A_dry_run_names_the_value_and_keeps_nothing()
+    {
+        string? game = Game();
+
+        if (game is null) return;
+
+        int before = int.Parse(DropTables.Read(game, "enemy").Rows.Single(row => row.Name == "Potion").Fields.Single().Value);
+        string output = Path.Combine(_root, "enemy.uasset");
+        DropWriteResult result = DropTables.Set(game, "enemy", "Potion", "DropRatio", "30", output, dryRun: true);
+
+        Assert.True(result.DryRun);
+        Assert.False(File.Exists(output));
+        Assert.Equal("30", result.Value);
+        Assert.True(result.SameRows);
+        Assert.Contains("nothing was written", result.Summary, StringComparison.Ordinal);
+        Assert.Equal(before, int.Parse(DropTables.Read(game, "enemy").Rows.Single(row => row.Name == "Potion").Fields.Single().Value));
+    }
+
+    [Fact]
+    public void A_drop_row_that_names_no_item_fails_the_gate_rule()
+    {
+        var facts = new GameFacts(
+            "fixture",
+            new[] { new GameRow("DT_ItemParameter", "Potion", new Dictionary<string, string>()) },
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            new[] { new DropReference("DT_EnemyDropParameter", "NoSuchItem", "NoSuchItem") },
+            Array.Empty<SaveItemReference>(),
+            Array.Empty<ChestFlagReference>(),
+            Array.Empty<TextureFact>(),
+            Array.Empty<RequirementReference>(),
+            Array.Empty<StringKeyReference>(),
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            Array.Empty<RoomSize>(),
+            Array.Empty<AssetReference>());
+
+        Finding finding = GameValidator.Validate(facts).Findings.Single(item => item.Code == FindingCodes.ItemRowMissing);
+
+        Assert.True(finding.IsError);
+        Assert.Equal("DT_EnemyDropParameter.uasset", finding.File);
+        Assert.Equal("NoSuchItem", finding.Row);
     }
 
     [Fact]

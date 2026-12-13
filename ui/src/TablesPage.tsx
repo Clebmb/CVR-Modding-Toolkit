@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
 import { SavesPanel } from "./SavesPanel";
 import type { GameTableField, GameTableReport, GameTableRow, TableWriteResult, TablesResult } from "./types";
@@ -16,7 +17,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -134,6 +135,10 @@ export function TablesPage({ onNotice }: Props) {
               <>
                 Your own save files, read without Unreal: flags, item lists, counts and names. This view is read only and writes nothing.
               </>
+            ) : view === "drops" ? (
+              <>
+                The drop tables as a grid. A row is an item or a pickup effect, a column is a value, and a set writes a copy and reads it back.
+              </>
             ) : view === "gate" ? (
               <>
                 The install gate: the game&apos;s own names checked against the tables that define them, the layout rules, and a dry run of
@@ -177,9 +182,18 @@ export function TablesPage({ onNotice }: Props) {
             >
               Tables
             </button>
+            <button
+              className={`game-view${view === "drops" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "drops"}
+              onClick={() => setView("drops")}
+              data-game-view="drops"
+            >
+              Drops
+            </button>
           </div>
 
-          {view === "tables" && (
+          {(view === "tables" || view === "drops") && (
             <>
               <label className="switch" title="Run every check and write nothing">
                 <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} data-table-dry="true" />
@@ -196,6 +210,8 @@ export function TablesPage({ onNotice }: Props) {
       {view === "saves" && <SavesPanel />}
 
       {view === "gate" && <GatePanel />}
+
+      {view === "drops" && <DropsPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "tables" && (
         <>

@@ -2593,3 +2593,91 @@ input[type="number"] {
   color: var(--text-dim);
   font-size: 11px;
 }
+
+/* Game data: the Drops grid. A row is an item, a column is a value. --------- */
+.drops {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.drops__rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drops__grid-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.drops__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.drops__grid {
+  display: flex;
+  flex-direction: column;
+  max-height: 58vh;
+  overflow: auto;
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.drops__row {
+  display: flex;
+  min-width: max-content;
+  border-top: 1px solid var(--line);
+}
+
+.drops__row.is-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ink-2);
+  border-top: 0;
+  color: var(--text-faint);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.drops__row > * {
+  flex: 0 0 auto;
+}
+
+.drops__name {
+  width: 190px;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+
+.drops__cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 170px;
+  padding: 4px 8px;
+}
+
+.drops__cell input {
+  width: 76px;
+  min-width: 0;
+}
+
+.drops__cell.is-empty {
+  opacity: 0.35;
+}
+
+.drops__read {
+  color: var(--text-faint);
+  font-size: 12px;
+}

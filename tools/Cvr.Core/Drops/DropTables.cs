@@ -70,6 +70,7 @@ public sealed record DropWriteResult(
     int RowsBefore,
     int RowsAfter,
     bool SameRows,
+    bool DryRun,
     string Summary);
 
 /// <summary>
@@ -145,7 +146,7 @@ public static class DropTables
     /// Set one value of one row in a copy of a drop table. The copy is read back and
     /// must hold the value asked for, and every other row must be unchanged.
     /// </summary>
-    public static DropWriteResult Set(string gameFolder, string table, string row, string field, string value, string output)
+    public static DropWriteResult Set(string gameFolder, string table, string row, string field, string value, string output, bool dryRun = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(row);
         ArgumentException.ThrowIfNullOrWhiteSpace(field);
@@ -206,6 +207,24 @@ public static class DropTables
                 throw new DropException("a row other than the edited one changed on write, so nothing was written");
             }
 
+            if (dryRun)
+            {
+                return new DropWriteResult(
+                    table,
+                    row,
+                    Clean(column.Name.ToString()),
+                    expected,
+                    target,
+                    null,
+                    new FileInfo(path).Length,
+                    new FileInfo(temp).Length,
+                    before.Count,
+                    after.Count,
+                    same,
+                    true,
+                    $"dry run: {table}: {row}.{Clean(column.Name.ToString())} would be {expected}; nothing was written");
+            }
+
             string? backup = null;
 
             if (File.Exists(target))
@@ -228,6 +247,7 @@ public static class DropTables
                 before.Count,
                 after.Count,
                 same,
+                false,
                 $"{table}: {row}.{Clean(column.Name.ToString())} set to {expected}");
         }
         finally

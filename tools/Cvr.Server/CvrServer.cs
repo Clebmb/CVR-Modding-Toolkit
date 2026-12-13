@@ -169,7 +169,7 @@ public static class CvrServer
             Handle(context, () => s.SaveFileReport(context.Request.Query["name"])));
 
         app.MapPost("/api/drop", (HttpContext context, DropRequest body, ServerSession s) =>
-            Handle(context, () => s.DropSet(body.Table ?? string.Empty, body.Row ?? string.Empty, body.Field ?? string.Empty, body.Value ?? string.Empty, body.Output)));
+            Handle(context, () => s.DropSet(body.Table ?? string.Empty, body.Row ?? string.Empty, body.Field ?? string.Empty, body.Value ?? string.Empty, body.Output, body.DryRun)));
 
         app.MapPost("/api/room/move", (HttpContext context, RoomMoveRequest body, ServerSession s) =>
             Handle(context, () => s.RoomMove(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.X, body.Y, body.Z, body.Pitch, body.Yaw, body.Roll, body.Output)));
@@ -500,7 +500,7 @@ public static class CvrServer
 
     public sealed record RoomPlaceRequest(string? Room, string? Actor, string? Target, double X, double Y, double Z, double? Pitch = null, double? Yaw = null, double? Roll = null, string? Output = null);
 
-            public sealed record DropRequest(string? Table, string? Row, string? Field, string? Value, string? Output);
+            public sealed record DropRequest(string? Table, string? Row, string? Field, string? Value, string? Output, bool DryRun = false);
 
     public sealed record TableSetRequest(string? Key, string? Row, string? Field, string? Value, bool DryRun = false, string? Output = null);
 

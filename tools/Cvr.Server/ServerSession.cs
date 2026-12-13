@@ -1099,14 +1099,16 @@ public sealed partial class ServerSession
     }
 
     /// <summary>Set one value of one drop row, in a copy of the table.</summary>
-    public object DropSet(string table, string row, string field, string value, string? output)
+    public object DropSet(string table, string row, string field, string value, string? output, bool dryRun = false)
     {
         string game = GameFolder ?? throw new SessionException("no_game", "connect a game folder first.");
-        string target = output ?? DropPath(table);
+        string target = output ?? (dryRun
+            ? System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"cvr-drop-{Guid.NewGuid().ToString("n")[..8]}.uasset")
+            : DropPath(table));
 
         try
         {
-            return DropTables.Set(game, table, row, field, value, target);
+            return DropTables.Set(game, table, row, field, value, target, dryRun);
         }
         catch (DropException error)
         {

@@ -1536,7 +1536,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 36 | Spawner rules | `DT_SpawnerParameter` | real `Zombie` and `MedusaHead` rows | no | Plan |
 | 37 | Patrol | nothing found on the placeholder yet | read enemy assets first | no | Plan, unread |
 | 38 | Item sheets | 8 item tables and `DT_ItemParameter` | real `Potion` and weapon rows | no | **Built** |
-| 39 | Drop grid | `DT_EnemyDrop`, `DT_CandleDrop`, `DT_CandleDropGroup` | real rows, 13/11/6 | no | Plan (single values built in 23) |
+| 39 | Drop grid | `DT_EnemyDrop`, `DT_CandleDrop`, `DT_CandleDropGroup` | real rows, 13/11/6 | no | **Built** (single values built in 23) |
 | 40 | Enemy to item link | not in any table read yet | read the enemy and rando Blueprints | no | Plan, unread |
 | 41 | Chest sheet | `.umap` `BP_ItemChest`: `EventFlag` into its logic row, `MimicChance`, sprite | real `DAC_000` chest | no | Plan |
 | 42 | Container rules | candle and crate drop groups | real tables | no | Plan |
@@ -1597,6 +1597,16 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 **The gate learns one rule.** `ITEM_KIND_ROW_MISSING`: a row of a kind table with no row of the same name in `DT_ItemParameter` is an error, and the message names the kind file, the row and that the catalogue is what the game lists an item from. On his install it finds nothing, so the list of unproven things does not grow or shrink from this phase. A kind table the loader could not read says so as unproven instead of passing.
 
 **Test.** `ItemSheetTests`: every item table has a sheet; the real `LeatherWhip.AttackValue` 22 → 30 is written to a copy, the copy reads back 30 with all 153 rows and every other value equal, and the game's own table still reads 22; `AttackValue` `strong` is refused with a sentence that contains the value and "nothing was written"; a fixture whose weapon row is not in the catalogue fails the rule with the file and row; the real tables raise no `ITEM_KIND_ROW_MISSING`. Shot: `docs/shots/19-items-weapons.png`.
+
+## Phase 39 — Drop grid [BUILT]
+
+**What a person does.** Opens **Game data → Drops**, picks one of the three tables in the rail, and edits a cell in a grid: a row is an item or a pickup effect, a column is a value. Each cell has Set, and the panel has **Check only**. The writer is `DropTables.Set`, the phase 23 reader, with a dry run added now: the copy is written to a temporary file, read back and compared, then deleted when the check is on.
+
+**What the tables hold, measured 13 December 2026.** Enemy drops 13 rows, one `DropRatio` each; 10 rows have a ratio and 3 (`GreatElixir`, `MiracleCure`, `MedicineJar`) have none, so their cell is empty and not invented. Candle and crate drops 11 rows with `Sprite` and `SpecialEffect` read only, `EffectValue`, `TimeLimit` and `LowGravity` writable. Drop groups 6 rows with `CommonDrop`, `RareDrop` and `DropRatio`.
+
+**The gate learns nothing new, and the list does not change.** The enemy table's items were already checked by `ITEM_ROW_MISSING` since phase 63. The candle table names pickup effects (`HeartSmall`, `OneUp`), which have no item row, so checking them as items would report 11 false errors; they are not checked, and the grid says why. A drop row that names no item still fails the gate: nothing about this phase made a new name checkable, so no unproven rule was resolved.
+
+**Test.** `DropTests` adds a dry run that names the value, keeps nothing and leaves the game's table at 27, and a fixture whose drop row is `NoSuchItem` fails `ITEM_ROW_MISSING` naming `DT_EnemyDropParameter.uasset` and the row. The phase 23 tests still edit a real row and read it back, refuse a value that is not a number, and cover the unknown table, row and value. Shot: `docs/shots/20-drops-grid.png`.
 
 ## Phase 55 — Save reader [BUILT]
 

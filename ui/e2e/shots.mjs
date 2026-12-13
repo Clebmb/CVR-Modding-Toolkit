@@ -231,6 +231,17 @@ try {
   await page.locator('[data-table-field="AttackValue"]').waitFor();
   await shot("19-items-weapons.png");
 
+  // Phase 39: the drop grid. A weight checked with "Check only", so the shot shows
+  // the grid and the sentence a check gives without writing anything.
+  await page.locator('[data-game-view="drops"]').click();
+  await page.locator('[data-drops-panel] [data-drop-row="Potion"]').waitFor();
+  await page.locator('[data-table-dry]').check();
+  await page.locator('[data-drops-panel] [data-drop-field="Potion.DropRatio"] input').fill("30");
+  await page.locator('[data-drops-panel] [data-drop-set="Potion.DropRatio"]').click();
+  await page.locator('[data-drops-panel] [data-drop-written="Potion"]').waitFor();
+  await shot("20-drops-grid.png");
+  await page.locator('[data-table-dry]').uncheck();
+
   /* ---------- a temp game copy: Mods with Undo ---------- */
 
   const stateB = join(root, "state-b");

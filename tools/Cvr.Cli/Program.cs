@@ -1049,6 +1049,7 @@ internal static class Program
         string? value = null;
         string? output = null;
         bool json = false;
+        bool dryRun = false;
 
         for (int index = 1; index < args.Length; index++)
         {
@@ -1071,6 +1072,9 @@ internal static class Program
                     break;
                 case "--out":
                     if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--dry-run":
+                    dryRun = true;
                     break;
                 case "--json":
                     json = true;
@@ -1124,13 +1128,15 @@ internal static class Program
 
             if (action == "set")
             {
-                if (string.IsNullOrWhiteSpace(table) || string.IsNullOrWhiteSpace(row) || string.IsNullOrWhiteSpace(field) || value is null || string.IsNullOrWhiteSpace(output))
+                if (string.IsNullOrWhiteSpace(table) || string.IsNullOrWhiteSpace(row) || string.IsNullOrWhiteSpace(field) || value is null
+                    || (!dryRun && string.IsNullOrWhiteSpace(output)))
                 {
-                    Console.Error.WriteLine($"{ToolName}: drop set needs --table, --row, --field, --value and --out.");
+                    Console.Error.WriteLine($"{ToolName}: drop set needs --table, --row, --field, --value and --out, or --dry-run.");
                     return Usage(2);
                 }
 
-                DropWriteResult result = DropTables.Set(game!, table!, row!, field!, value, output!);
+                string dropTarget = output ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"cvr-drop-{Guid.NewGuid().ToString("n")[..8]}.uasset");
+                DropWriteResult result = DropTables.Set(game!, table!, row!, field!, value, dropTarget, dryRun);
 
                 if (json)
                 {
@@ -1144,6 +1150,8 @@ internal static class Program
                 Console.WriteLine($"bytes      : {result.BytesBefore} -> {result.BytesAfter}");
                 Console.WriteLine($"output     : {result.Output}");
                 Console.WriteLine($"checks     : other rows unchanged {result.SameRows}");
+
+                if (result.DryRun) Console.WriteLine("nothing was written; the copy was deleted");
 
                 return 0;
             }

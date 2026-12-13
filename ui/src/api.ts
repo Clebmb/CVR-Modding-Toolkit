@@ -101,8 +101,8 @@ export const api = {
   roomPlace: (room: string, actor: string, target: string | null, x: number, y: number, z: number) =>
     call<RoomEditResult>("/api/room/place", { room, actor, target, x, y, z }),
   drops: () => call<DropsResult>("/api/drops"),
-  dropSet: (table: string, row: string, field: string, value: string) =>
-    call<DropWriteResult>("/api/drop", { table, row, field, value }),
+  dropSet: (table: string, row: string, field: string, value: string, dryRun = false) =>
+    call<DropWriteResult>("/api/drop", { table, row, field, value, dryRun }),
   tables: () => call<TablesResult>("/api/tables"),
   table: (key: string) => call<GameTableReport>(`/api/table?key=${encodeURIComponent(key)}`),
   tableSet: (key: string, row: string, field: string, value: string, dryRun: boolean) =>

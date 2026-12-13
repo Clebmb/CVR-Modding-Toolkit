@@ -146,6 +146,7 @@ export type DropWriteResult = {
   rowsBefore: number;
   rowsAfter: number;
   sameRows: boolean;
+  dryRun: boolean;
   summary: string;
 };
 
