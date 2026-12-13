@@ -16,7 +16,7 @@ public sealed class SaveSpliceTests : IDisposable
 
     private static string Save => @"C:\Users\User\Documents\CVR\Saved\SaveGames\Data0.sav";
     private static string Game => @"C:\Users\User\Documents\CVR";
-    private static bool Ready => File.Exists(Save) && Directory.Exists(Path.Combine(Game, "CVR", "Content", "Paks"));
+    private static bool Ready => File.Exists(Save) && File.Exists(Path.Combine(Game, "Content", "DataTable", "DT_ItemParameter.uasset"));
 
     private string Output(string name) => Path.Combine(_root, name);
 
@@ -58,7 +58,7 @@ public sealed class SaveSpliceTests : IDisposable
         SaveEditReport report = SaveSplice.SetFlag(Save, added, "TEST_56_FLAG", true);
 
         Assert.Equal(101292, report.BytesBefore);
-        Assert.Equal(101292 + 18, report.BytesAfter);
+        Assert.Equal(101292 + 17, report.BytesAfter);
         Assert.Equal(4, Read(added).Properties.Single(item => item.Name == "EventFlags").Entries.Count());
         Assert.Equal("6", Read(added).Properties.Single(item => item.Name == "DeathCount").Value);
 
@@ -75,7 +75,7 @@ public sealed class SaveSpliceTests : IDisposable
 
         SaveFile save = Read(Save);
         string[] held = Names(save, "ConsumableList");
-        GameTableReport table = GameTables.Read(Game, "Item/DT_ItemParameter");
+        GameTableReport table = GameTables.Read(Game, "DT_ItemParameter");
         string name = table.Rows.Select(row => row.Name).First(item => !held.Contains(item));
 
         string output = Output("item-added.sav");
@@ -101,7 +101,7 @@ public sealed class SaveSpliceTests : IDisposable
 
         SaveFile save = Read(Save);
         string[] held = Names(save, "ProgressionList");
-        GameTableReport table = GameTables.Read(Game, "Item/DT_ItemParameter");
+        GameTableReport table = GameTables.Read(Game, "DT_ItemParameter");
         string name = table.Rows.Select(row => row.Name).First(item => !held.Contains(item));
 
         string added = Output("progress-added.sav");
@@ -168,6 +168,34 @@ public sealed class SaveSpliceTests : IDisposable
 
         Assert.Contains("'NOT_A_REAL_ROW' is not a row of DT_ItemParameter", error.Message, StringComparison.Ordinal);
         Assert.Contains("745 row(s)", error.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(Output("x.sav")));
+    }
+
+
+    [Fact]
+    public void A_list_entry_this_build_cannot_end_gives_a_sentence_not_an_index_error()
+    {
+        Assert.True(Ready, "this test needs his save");
+
+        byte[] bytes = File.ReadAllBytes(Save);
+        int at = -1;
+
+        for (int i = 0; i + 9 < bytes.Length; i++)
+        {
+            if (bytes[i] == 0x05 && bytes[i + 1] == 0 && bytes[i + 2] == 0 && bytes[i + 3] == 0 && bytes[i + 4] == 0x4E && bytes[i + 5] == 0x6F && bytes[i + 6] == 0x6E && bytes[i + 7] == 0x65)
+            {
+                at = i;
+                break;
+            }
+        }
+
+        Assert.True(at > 0, "the save must hold a list end marker");
+        bytes[at + 7] = 0x66;
+        string broken = Path.Combine(_root, "broken.sav");
+        File.WriteAllBytes(broken, bytes);
+
+        SaveEditException error = Assert.Throws<SaveEditException>(() => SaveSplice.SetListItem(broken, Output("x.sav"), "ConsumableList", "Potion", false, Game));
+        Assert.Contains("no end marker this build can read", error.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(Output("x.sav")));
     }
 

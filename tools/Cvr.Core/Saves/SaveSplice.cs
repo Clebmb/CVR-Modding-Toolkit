@@ -56,8 +56,10 @@ public static class SaveSplice
 
         (byte[] bytes, SaveFile save, string from) = Open(source);
         SaveProperty property = Property(save, from, list);
-        (List<byte[]> entries, byte[] head) = Array(property.ValueBytes);
-        List<string> names = entries.Select(EntryName).ToList();
+        byte[] value = property.ValueBytes;
+        List<Cvr.Core.Saves.SaveEntryWalk.Walk> walks = SaveEntryWalk.Entries(value, list);
+        List<byte[]> entries = walks.Select(walk => value[walk.Start..walk.End]).ToList();
+        List<string> names = walks.Select(walk => walk.Name).ToList();
         int at = names.FindIndex(item => string.Equals(item, name, StringComparison.Ordinal));
 
         if (present && at >= 0)
@@ -87,14 +89,14 @@ public static class SaveSplice
                 throw new SaveEditException($"{list} is empty in this save, so this build has no entry to model a new one on.");
             }
 
-            entries.Add(EntryWith(entries[^1], name));
+            entries.Add(SaveEntryWalk.With(walks[^1], entries[^1], name));
         }
         else
         {
             entries.RemoveAt(at);
         }
 
-        byte[] rebuilt = BuildArray(head, entries);
+        byte[] rebuilt = BuildArray(value[..4], entries);
 
         return Write(bytes, save, from, output, property, rebuilt,
             present ? $"{name} added to {list}" : $"{name} removed from {list}",
@@ -200,90 +202,12 @@ public static class SaveSplice
         return output.ToArray();
     }
 
-    private static (List<byte[]>, byte[]) Array(byte[] value)
-    {
-        byte[] head = value[..4];
-        int count = BitConverter.ToInt32(value, 0);
-        var entries = new List<byte[]>();
-        int at = 4;
-
-        for (int i = 0; i < count; i++) entries.Add(Entry(value, ref at));
-
-        return (entries, head);
-    }
-
     private static byte[] BuildArray(byte[] head, List<byte[]> entries)
     {
         var output = new List<byte>(head);
         output.AddRange(BitConverter.GetBytes(entries.Count));
 
         foreach (byte[] entry in entries) output.AddRange(entry);
-
-        return output.ToArray();
-    }
-
-    /// <summary>One struct property, from its tag name to the end of its value.</summary>
-    private static byte[] Entry(byte[] value, ref int at)
-    {
-        int start = at;
-        int nameLength = BitConverter.ToInt32(value, at);
-        at += 4 + nameLength;
-        int typeLength = BitConverter.ToInt32(value, at);
-        at += 4 + typeLength;
-        int size = BitConverter.ToInt32(value, at);
-        at += 4;
-        byte flags = value[at];
-        at += 1;
-
-        if ((flags & 0x01) != 0) at += 4;
-        if ((flags & 0x02) != 0) at += 16;
-
-        at += size;
-
-        if (at > value.Length)
-        {
-            throw new SaveEditException("a list entry runs past the end of its property, so this build cannot read the list.");
-        }
-
-        return value[start..at];
-    }
-
-    /// <summary>The name a struct property holds: the last text in the entry.</summary>
-    private static string EntryName(byte[] entry)
-    {
-        int at = 0;
-        int nameLength = BitConverter.ToInt32(entry, at);
-        int start = at + 4 + nameLength;
-        int typeLength = BitConverter.ToInt32(entry, start);
-        int sizeAt = start + 4 + typeLength;
-        int size = BitConverter.ToInt32(entry, sizeAt);
-        byte flags = entry[sizeAt + 4];
-        int valueStart = sizeAt + 5 + ((flags & 0x01) != 0 ? 4 : 0) + ((flags & 0x02) != 0 ? 16 : 0);
-        int text = valueStart;
-
-        return Text(entry, ref text);
-    }
-
-    /// <summary>The same entry, with the name it holds replaced.</summary>
-    private static byte[] EntryWith(byte[] entry, string name)
-    {
-        int start = 0;
-        int nameLength = BitConverter.ToInt32(entry, start);
-        int typeAt = start + 4 + nameLength;
-        int typeLength = BitConverter.ToInt32(entry, typeAt);
-        int sizeAt = typeAt + 4 + typeLength;
-        int header = sizeAt + 4;
-        byte flags = entry[header];
-        int valueStart = header + 1 + ((flags & 0x01) != 0 ? 4 : 0) + ((flags & 0x02) != 0 ? 16 : 0);
-        byte[] text = Encoding.UTF8.GetBytes(name);
-
-        var output = new List<byte>();
-        output.AddRange(entry[..sizeAt]);
-        output.AddRange(BitConverter.GetBytes(text.Length + 1));
-        output.AddRange(entry[(sizeAt + 4)..valueStart]);
-        output.AddRange(BitConverter.GetBytes(text.Length + 1));
-        output.AddRange(text);
-        output.Add(0);
 
         return output.ToArray();
     }
