@@ -361,74 +361,70 @@ public static class GameFactsLoader
 
         }
 
-        // The string tables are read now, so a key a table names can be told. Nothing
-        // this build reads names a string key yet, so the reason stays unproven, but
-        // the reason is now the references, not the reader.
+        // The string tables and the locres file hold the same keys. Both are read once,
+        // side by side, because each file takes about a second. This build cannot tell
+        // which one the UI reads, so the gate holds them against each other and reports
+        // a key that differs instead of picking a winner. Nothing this build reads names
+        // a string key yet, so the reason STRING_KEY_MISSING gives is the references.
         var knownKeys = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (string name in Strings.StringTables.Names)
-        {
-            try
-            {
-                foreach (Strings.StringEntry entry in Strings.StringTables.Read(gameFolder, name).Entries)
-                {
-                    knownKeys.Add(entry.Key);
-                }
-            }
-            catch (Strings.StringTableException)
-            {
-                // A table that is not readable leaves its keys unknown.
-            }
-        }
-
-        // The locres file and the string tables hold the same keys. This build cannot
-        // tell which one the UI reads, so the gate holds them against each other and
-        // reports a key that differs instead of picking a winner.
-        var locresDiffs = new List<LocresDiff>();
-        int locresCompared = 0;
+        var tableTexts = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? tablesUnread = null;
+        Locres.LocresReport? locres = null;
         string? locresUnread = null;
 
-        try
-        {
-            Locres.LocresReport? locres = null;
-
-            try
+        Parallel.Invoke(
+            () =>
             {
-                locres = Locres.LocresFile.Read(gameFolder);
-            }
-            catch (Locres.LocresException error)
-            {
-                locresUnread = error.Message;
-            }
-
-            if (locres is not null && knownKeys.Count > 0)
-            {
-                var texts = new Dictionary<string, string>(StringComparer.Ordinal);
-
                 foreach (string name in Strings.StringTables.Names)
                 {
-                    foreach (Strings.StringEntry entry in Strings.StringTables.Read(gameFolder, name).Entries)
+                    try
                     {
-                        texts[entry.Key] = entry.Value;
+                        foreach (Strings.StringEntry entry in Strings.StringTables.Read(gameFolder, name).Entries)
+                        {
+                            lock (tableTexts)
+                            {
+                                tableTexts[entry.Key] = entry.Value;
+                            }
+                        }
+                    }
+                    catch (Strings.StringTableException error)
+                    {
+                        tablesUnread = error.Message;
                     }
                 }
-
-                foreach (Locres.LocresEntry entry in locres.Entries)
+            },
+            () =>
+            {
+                try
                 {
-                    if (!texts.TryGetValue(entry.Key, out string? text)) continue;
+                    locres = Locres.LocresFile.Read(gameFolder);
+                }
+                catch (Locres.LocresException error)
+                {
+                    locresUnread = error.Message;
+                }
+            });
 
-                    locresCompared++;
+        foreach (string key in tableTexts.Keys) knownKeys.Add(key);
 
-                    if (!string.Equals(text, entry.Value, StringComparison.Ordinal))
-                    {
-                        locresDiffs.Add(new LocresDiff(entry.Namespace, entry.Key, text, entry.Value));
-                    }
+        var locresDiffs = new List<LocresDiff>();
+        int locresCompared = 0;
+
+        if (tablesUnread is not null) locresUnread ??= tablesUnread;
+
+        if (locres is not null && knownKeys.Count > 0)
+        {
+            foreach (Locres.LocresEntry entry in locres.Entries)
+            {
+                if (!tableTexts.TryGetValue(entry.Key, out string? text)) continue;
+
+                locresCompared++;
+
+                if (!string.Equals(text, entry.Value, StringComparison.Ordinal))
+                {
+                    locresDiffs.Add(new LocresDiff(entry.Namespace, entry.Key, text, entry.Value));
                 }
             }
-        }
-        catch (Strings.StringTableException error)
-        {
-            locresUnread = error.Message;
         }
 
         var assets = new List<AssetReference>();

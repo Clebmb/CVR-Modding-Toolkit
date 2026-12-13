@@ -1529,7 +1529,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 29 | Room sheet | `DT_RoomParameter` (SRoomParameter) | real `DAC_000` row, edit and read back | no | **Built** |
 | 30 | Layers | room `.umap`, `BP_RoomLayer` (3 in `DAC_000`) | real room, move a layer | no | **Built** |
 | 31 | Starts and doors | `.umap` `BP_PlayerStart` and door actors, `DT_LogicParameter` | `DAC_000`: add a start, link a door | no | **Built** |
-| 32 | Collision | room tile map, `TS_Collision` | read first, fixture after | no | Plan |
+| 32 | Collision | room tile map, `TS_Collision` | read first, fixture after | no | **Built** |
 | 33 | Room art | `*_BG1..BG4`, `*_FG` packages | real `DAC_000_BG1`; view needs oo2core 2.9.12 | no | Plan |
 | 34 | Enemy sheet | `DT_EnemyParameter` (SEnemyParameter) | real `Skeleton` row | no | **Built** |
 | 35 | Placement palette | `.umap` `BP_EnemyPlaceholder` (`DefaultSpawn`, `DefaultWeight`) | `DAC_000`: add a Skeleton | no | **Built** |
@@ -1689,6 +1689,33 @@ The payload is a 13-byte header of zeros, the table id, the key count, then that
 **Test.** `PlacementTests`: the real room reads its three placeholders and the palette holds `Skeleton` and `Ghoul`; `Ghoul` with weight 3 at (100, 0, 200) is placed in a copy, the copy reads four placeholders with the new one spawning `Ghoul` at that place, the other three keep their spawn, weight and place, and the game's room still reads three; a dry run keeps no file and no temporary copy; `NoSuchEnemy` is refused with "no row named" and a chest is refused with "not an enemy placeholder". Shot: `docs/shots/25-placements.png`.
 
 **Not built.** A room with no placeholder cannot get its first one here; the panel says so. A placeholder cannot be deleted or turned, and its sprite scale is shown read only.
+
+## Phase 32 — Collision [BUILT]
+
+**What a person does.** Opens **Game data → Collision**, picks a room, and sees its foreground tile map: the map size, the thickness, each layer with its cells and how many carry a collision shape, and the tile sets behind them. The thickness sits in one box; **Set thickness** writes it in a copy of the foreground package and reads the copy back, and **Check only** deletes the copy.
+
+**What the real room holds, measured 13 December 2026.** `DAC_000_FG.uasset`, 320,469 bytes: a 48×28 tile map of 16×16 tiles, thickness 64, two tile layers.
+
+| Layer | Cells used | Cells with a shape | Tile set |
+| --- | --- | --- | --- |
+| PaperTileLayer_2 | 327 of 1,344 | 327 | TS_Collision |
+| PaperTileLayer_3 | 351 of 1,344 | 0 | TS_DAC |
+
+`TS_Collision` is an 8×8 tile set with 51 tiles that hold 51 shapes; `TS_DAC` is 75×32 and holds no shape. Both layers state `bLayerCollides = False`, so the collision comes from the tile shapes, not the layer flag. The map's body setup holds 321 box elements, 6 convex elements and a trace flag of 0.
+
+**Read then write with no change gives the input bytes.** The writer loads the package, sets one float, and the library writes it. A copy set to the thickness it already has is byte for byte the file, 320,469 bytes: the test compares SHA-256 before it compares anything else.
+
+**A file that does not fit is refused with a sentence.** A room with no foreground map gives `has no foreground tile map: there is no file at …`; `DAC_003` is such a room. A thickness of 0 or 5000 gives `is not a thickness this build writes; it writes 0.01 to 4096`. An output that is the game's own file gives `a copy is written beside the project, never over the game's own file`. A missing tile set gives `uses the tile set …, and there is no file at …, so its collision was not read`.
+
+**The gate learns no rule, and the row says why.** The check is real but not cheap: reading one foreground package takes about 0.1 s, and a layout names 113 rooms, so checking every room took the gate from about 2 s to 15 s. That price is not worth a rule that stays silent on his folder, so the thickness is checked where it is changed, by the panel and **Check only**, and the gate does not read the foreground maps. Separately, the gate now takes about 7 s, because it reads the three string tables and the locres file of phases 52 and 53 for their own rules.
+
+**What the panel cannot write, in its own words.** "A cell collides when its tile set gives that tile a collision shape. This build reads those shapes and writes the map's thickness only. The layer collision flags and the per-tile collision shapes are read, not written." The body setup is named the same way.
+
+**Not tested.** Only the format of his tile maps is read: a map with no `AllocatedCells`, or with a cell that names an export instead of an import, is not in his game and is not covered. The tile shapes are counted, not measured: this build does not give their box size or vertices, so a shape that is a polygon is counted as one like a box.
+
+**Test.** `CollisionTests` (6): `DAC_000` reads 48×28 tiles of 16×16 with thickness 64, two layers, both tile sets, and 327 colliding cells; a copy with no change has the same SHA-256; a thickness of 48 writes and reads back with every layer and cell count equal and his file unchanged; a dry run keeps nothing; a room with no foreground, a thickness of 0, a thickness of 5000 and a copy over the game's file are refused with a sentence; and a cell count against its tile set agrees with the layer it sits in. `CollisionApiTests` (3): the route reads the room, a thickness checks in a copy and writes nothing, and a thickness of 0 is a typed 400. Shot: `docs/shots/31-collision.png`.
+
+**Not built.** The tile shapes and the layer collision flags are read only. A room with no foreground map cannot be given one.
 
 ## Phase 31 — Starts and doors [BUILT]
 

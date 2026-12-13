@@ -5,6 +5,7 @@ import { LayersPanel } from "./LayersPanel";
 import { PlacementsPanel } from "./PlacementsPanel";
 import { SoundPanel } from "./SoundPanel";
 import { TextPanel } from "./TextPanel";
+import { CollisionPanel } from "./CollisionPanel";
 import { StartsPanel } from "./StartsPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
@@ -23,7 +24,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -145,6 +146,11 @@ export function TablesPage({ onNotice }: Props) {
               <>
                 The drop tables as a grid. A row is an item or a pickup effect, a column is a value, and a set writes a copy and reads it back.
               </>
+            ) : view === "collision" ? (
+              <>
+                The tile collision of one room: which cells carry a collision shape, the tile sets behind them, and the thickness that
+                scales them. The thickness is written in a copy of the foreground package and read back.
+              </>
             ) : view === "text" ? (
               <>
                 The three string tables and the locres file: every key with the text it holds, in file order. One key is set in a copy and read back. Both kinds sit in one picker, so you need not know which file holds a line.
@@ -235,6 +241,15 @@ export function TablesPage({ onNotice }: Props) {
               Sound
             </button>
             <button
+              className={`game-view${view === "collision" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "collision"}
+              onClick={() => setView("collision")}
+              data-game-view="collision"
+            >
+              Collision
+            </button>
+            <button
               className={`game-view${view === "text" ? " is-active" : ""}`}
               role="tab"
               aria-selected={view === "text"}
@@ -281,7 +296,7 @@ export function TablesPage({ onNotice }: Props) {
             </button>
           </div>
 
-          {(view === "tables" || view === "drops" || view === "chests" || view === "layers" || view === "starts" || view === "placements" || view === "sound" || view === "text") && (
+          {(view === "tables" || view === "drops" || view === "chests" || view === "layers" || view === "starts" || view === "placements" || view === "sound" || view === "text" || view === "collision") && (
             <>
               <label className="switch" title="Run every check and write nothing">
                 <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} data-table-dry="true" />
@@ -312,6 +327,8 @@ export function TablesPage({ onNotice }: Props) {
       {view === "sound" && <SoundPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "text" && <TextPanel onNotice={onNotice} dryRun={dryRun} />}
+
+      {view === "collision" && <CollisionPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "tables" && (
         <>

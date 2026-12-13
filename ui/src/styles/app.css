@@ -2855,3 +2855,19 @@ input[type="number"] {
   line-height: 1.5;
   resize: vertical;
 }
+
+.collision__rows {
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px;
+}
+
+.collision__row {
+  display: grid;
+  grid-template-columns: 160px 140px 1fr 1fr 1.4fr;
+  gap: 12px;
+  padding: 6px 8px;
+  font-size: 12px;
+}

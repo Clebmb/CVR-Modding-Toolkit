@@ -337,6 +337,16 @@ try {
   await page.locator('[data-text-written="ItemName_ThousandYearEgg"]').waitFor({ timeout: 60_000 });
   await page.locator('[data-text-written]').scrollIntoViewIfNeeded();
   await shot("30-locres.png");
+
+  // Phase 32: the tile collision of a room. A thickness checked on a copy.
+  await page.locator('[data-game-view="collision"]').click();
+  await page.locator('[data-collision-room]').selectOption("DAC_000");
+  await page.locator('[data-collision-layer="PaperTileLayer_2"]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-collision-thickness]').fill("96");
+  await page.locator('[data-collision-set]').click();
+  await page.locator('[data-collision-written="DAC_000"]').waitFor({ timeout: 30_000 });
+  await page.locator('[data-collision-written]').scrollIntoViewIfNeeded();
+  await shot("31-collision.png");
   await page.locator('[data-table-dry]').uncheck();
 
   /* ---------- a temp game copy: Mods with Undo ---------- */

@@ -4,6 +4,8 @@ import type {
   ChestsResult,
   LayersResult,
   SoundResult,
+  CollisionResult,
+  CollisionWriteResult,
   StringsResult,
   StringWriteResult,
   SoundWriteResult,
@@ -123,6 +125,9 @@ export const api = {
   sound: () => call<SoundResult>("/api/sound"),
   soundSet: (room: string, track: string, dryRun: boolean) =>
     call<SoundWriteResult>("/api/sound/set", { room, track, dryRun }),
+  collision: (room?: string) => call<CollisionResult>(`/api/collision${room ? `?room=${encodeURIComponent(room)}` : ""}`),
+  collisionSet: (room: string, thickness: number, dryRun: boolean) =>
+    call<CollisionWriteResult>("/api/collision/set", { room, thickness, dryRun }),
   strings: (table?: string) => call<StringsResult>(`/api/strings${table ? `?table=${encodeURIComponent(table)}` : ""}`),
   stringsSet: (table: string, key: string, value: string, dryRun: boolean) =>
     call<StringWriteResult>("/api/strings/set", { table, key, value, dryRun }),

@@ -6,6 +6,55 @@ export type Finding = {
   message: string;
 };
 
+export type CollisionSet = {
+  name: string;
+  package: string;
+  widthInTiles: number;
+  heightInTiles: number;
+  tilesWithShapes: number;
+  shapes: number;
+};
+
+export type CollisionLayer = {
+  name: string;
+  collides: boolean;
+  cells: number;
+  used: number;
+  collisionCells: number;
+  sets: string[];
+};
+
+export type CollisionResult = {
+  game: string;
+  rooms: string[];
+  room: string | null;
+  path?: string;
+  bytes?: number;
+  mapWidth?: number;
+  mapHeight?: number;
+  tileWidth?: number;
+  tileHeight?: number;
+  thickness?: number;
+  collisionCells?: number;
+  shapes?: number;
+  sets?: CollisionSet[];
+  layers?: CollisionLayer[];
+  notes?: string[];
+  milliseconds?: number;
+  note: string;
+};
+
+export type CollisionWriteResult = {
+  room: string;
+  output: string;
+  dryRun: boolean;
+  proved: boolean;
+  thickness: number;
+  bytesBefore: number;
+  bytesAfter: number;
+  summary: string;
+};
+
 export type StringEntry = {
   key: string;
   value: string;
