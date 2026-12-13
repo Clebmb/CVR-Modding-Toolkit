@@ -1543,7 +1543,7 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 | 43 | Flag browser | save `EventFlags` plus room logic rows | `Data0.sav` | no | Plan |
 | 44 | Progression graph | `DT_ProgressionParameter`, `DT_RequirementParameter` | real `DoubleJump` and `ThreeStones` rows | no | Plan |
 | 45 | Logic editor | `DT_LogicParameter` rows (`DAC_000_0_0_Left`, `DAC_000_Item`) | real row after a read | no | Plan, unread |
-| 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | Plan |
+| 46 | Music sheet | `DT_MusicParameter` and room `MusicId` | real `BGM_DarkChapel`, preview in the page | no | **Built** |
 | 47 | Sound assignment | `DT_*` rows and room or actor references | real rows | no | Plan |
 | 48 | Track replacement | Ogg and PCM inside `DOS_DarkChapel.uasset` (13.3 MB) | proof on a copy; else marked | optional | Plan, unproven |
 | 49 | Art browser | Texture2D decode to a PNG cache | real `TEX_EnemySpawn`; needs oo2core 2.9.12 | no | Plan, blocked |
@@ -1577,6 +1577,20 @@ Written 13 December 2026, from the plan approved on this day. Part one (phases 1
 **Test.** `TableTests` reads the real row and writes `RoomWidth` 2 → 3 into a copy. The copy reads back 3, the 119 row names are unchanged, the game's own file still reads 2, and every other value compares equal. The page shot `docs/shots/11-game-data-rooms.png` shows the same write and its note.
 
 **Read only.** `RoomType` is an enum, and `DoorList` is an array: this build reads both and writes neither. A row that does not hold a value cannot have one added.
+
+## Phase 46 — Music sheet [BUILT]
+
+**What a person does.** Opens **Game data → Tables → Music**, picks a track such as `BGM_DarkChapel`, and changes its loop points or its random group in place. The sheet is the phase 29 table engine, with the same cards, Set and **Check only**.
+
+**What the table holds, measured 13 December 2026.** 69 rows, 225 writable values. `BGM_DarkChapel` holds the wave `DOS_DarkChapel`, `LoopStart` 745472, `LoopEnd` 4640001 and `RandomGroupId` 3. A room names one of these rows in its `MusicId`, and the room sheet and the gate already check that name.
+
+**The engine reads one more shape.** A wave value is an object that points into the package's imports. Until now the table showed the word `object`; it now shows the name the value holds, so the sheet reads `DOS_DarkChapel`. This is a read of an import index the editor already handles for room actors, not a new writer.
+
+**The gate learns one rule.** `MUSIC_LOOP_INVALID`: a track whose `LoopEnd` is not after its `LoopStart` is an error, because the game loops between the two samples. All 69 rows have a valid range, so the rule passes and the unproven list stays at 5.
+
+**Test.** `MusicTests`: the sheet exists and the table has 69 rows; `BGM_DarkChapel` reads a range whose end is after its start; `LoopStart` + 1024 is written to a copy, the copy reads the new start with the same end and 69 rows, and the game's table still reads the old start; `soon` is refused with its own value and "nothing was written"; a fixture row that loops from 1000 to 500 fails the rule with the file, the row and `LoopEnd`, and a row that loops 500 to 1000 passes. Shot: `docs/shots/27-music.png`.
+
+**Not built.** The page cannot play the track: the game stores it as a compressed wave inside a package, and this build has no audio decoder or player, so there is no preview. Changing the wave itself is not offered; only the loop points and the group are written.
 
 ## Phase 36 — Spawner rules [BUILT]
 

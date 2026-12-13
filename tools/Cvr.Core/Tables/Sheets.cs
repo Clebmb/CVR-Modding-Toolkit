@@ -133,6 +133,16 @@ public static class Sheets
                 new TableGroup("Weight", new[] { "DropRatio" }),
             }),
         new TableSheet(
+            "DT_MusicParameter",
+            "Music",
+            "One row per track: the wave it plays, the loop points in samples and the random group it shares. A room names one of these rows in MusicId, and the gate checks every room's name against this table.",
+            new[]
+            {
+                new TableGroup("The track", new[] { "WaveAsset" }),
+                new TableGroup("Loop points", new[] { "LoopStart", "LoopEnd" }),
+                new TableGroup("Shared group", new[] { "RandomGroupId" }),
+            }),
+        new TableSheet(
             "DT_SpawnerParameter",
             "Spawners",
             "One row per enemy that spawns more of its kind: how far it spawns, how many, how long it waits and the safe zone. The row name is the enemy, and it must be a row of the enemy table.",

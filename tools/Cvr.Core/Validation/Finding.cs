@@ -51,6 +51,8 @@ public static class FindingCodes
     public const string ItemKindRowMissing = "ITEM_KIND_ROW_MISSING";
 
     /// <summary>A chest actor with no event flag (phase 41).</summary>
+    public const string MusicLoopInvalid = "MUSIC_LOOP_INVALID";
+
     public const string SpawnerEnemyUnknown = "SPAWNER_ENEMY_UNKNOWN";
 
     public const string RoomStartMissing = "ROOM_START_MISSING";

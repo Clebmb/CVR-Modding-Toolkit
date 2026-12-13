@@ -165,7 +165,7 @@ public static class GameTables
 
         UAsset asset = Load(path);
         DataTableExport data = TableOf(asset, path);
-        IReadOnlyList<GameTableRow> rows = Rows(data);
+        IReadOnlyList<GameTableRow> rows = Rows(data, asset);
 
         watch.Stop();
 
@@ -209,7 +209,7 @@ public static class GameTables
 
         UAsset asset = Load(path);
         DataTableExport data = TableOf(asset, path);
-        IReadOnlyList<GameTableRow> before = Rows(data);
+        IReadOnlyList<GameTableRow> before = Rows(data, asset);
 
         StructPropertyData found = RowOf(data, row);
         PropertyData column = ColumnOf(found, field)
@@ -242,7 +242,7 @@ public static class GameTables
 
             UAsset written = Load(temp);
             DataTableExport copy = TableOf(written, temp);
-            IReadOnlyList<GameTableRow> after = Rows(copy);
+            IReadOnlyList<GameTableRow> after = Rows(copy, written);
 
             string? now = after.FirstOrDefault(item => item.Name == row)?.Fields
                 .FirstOrDefault(item => string.Equals(item.Name, Clean(found.Name.ToString()), StringComparison.Ordinal)
@@ -388,7 +388,7 @@ public static class GameTables
             : new List<StructPropertyData>();
     }
 
-    private static IReadOnlyList<GameTableRow> Rows(DataTableExport table) =>
+    private static IReadOnlyList<GameTableRow> Rows(DataTableExport table, UAsset asset) =>
         RowsOf(table)
             .Select(row => new GameTableRow(
                 row.Name.ToString(),
@@ -398,6 +398,13 @@ public static class GameTables
                         string name = Clean(column.Name.ToString());
                         string kind = Kind(column);
                         string value = ActorProperties.Format(column, string.Empty);
+
+                        // An object value holds the import it names; show that name, not
+                        // the word "object", so a track or a class can be read.
+                        if (column is ObjectPropertyData named && named.Value.Index < 0 && -named.Value.Index <= asset.Imports.Count)
+                        {
+                            value = asset.Imports[-named.Value.Index - 1].ObjectName.ToString();
+                        }
 
                         // A shape this build only reads shows its kind, not the name
                         // of a C# type a person does not care about.

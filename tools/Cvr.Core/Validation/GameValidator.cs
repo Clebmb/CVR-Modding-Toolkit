@@ -41,6 +41,7 @@ public static class GameValidator
         var findings = new List<Finding>();
 
         CheckMusic(facts, findings);
+        CheckMusicLoops(facts, findings);
         CheckEnemyClasses(facts, findings);
         CheckItems(facts, findings);
         CheckStarts(facts, findings);
@@ -312,6 +313,37 @@ public static class GameValidator
             {
                 File = RoomFile(room),
                 Row = room,
+            });
+        }
+    }
+
+    /// <summary>
+    /// A track loops between two sample positions, so its end must come after its
+    /// start. A row that sets neither, or only one, is left to the game.
+    /// </summary>
+    private static void CheckMusicLoops(GameFacts facts, List<Finding> findings)
+    {
+        var music = facts.Table(MusicTable).ToArray();
+
+        if (music.Length == 0)
+        {
+            return;
+        }
+
+        foreach (GameRow row in music)
+        {
+            string start = row["LoopStart"];
+            string end = row["LoopEnd"];
+
+            if (!long.TryParse(start, out long from) || !long.TryParse(end, out long to)) continue;
+            if (to > from) continue;
+
+            findings.Add(new Finding(FindingCodes.MusicLoopInvalid, FindingLevel.Error, row.Name, null,
+                $"{MusicTable}.uasset row {row.Name} loops from {from} to {to}, so the end is not after the start and the track would not play.")
+            {
+                File = MusicTable + ".uasset",
+                Row = row.Name,
+                Field = "LoopEnd",
             });
         }
     }

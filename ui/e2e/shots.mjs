@@ -298,6 +298,15 @@ try {
   await page.locator('[data-set-field="SpawnRadius"]').click();
   await page.locator('[data-table-written]').waitFor({ timeout: 30_000 });
   await shot("26-spawners.png");
+
+  // Phase 46: the music rows. A loop start checked on a copy of the table.
+  await page.locator('[data-sheet="Music"]').click();
+  await page.locator('[data-table-row="BGM_DarkChapel"]').click();
+  await page.locator('[data-table-field="LoopStart"]').waitFor();
+  await page.locator('[data-table-field="LoopStart"] input').fill("30720");
+  await page.locator('[data-set-field="LoopStart"]').click();
+  await page.locator('[data-table-written]').waitFor({ timeout: 30_000 });
+  await shot("27-music.png");
   await page.locator('[data-table-dry]').uncheck();
 
   /* ---------- a temp game copy: Mods with Undo ---------- */
