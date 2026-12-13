@@ -25,6 +25,15 @@ public static class PackageFile
             {
                 return read();
             }
+            catch (FileNotFoundException)
+            {
+                // A file that is not there will not appear in a second.
+                throw;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                throw;
+            }
             catch (IOException error)
             {
                 last = error;
