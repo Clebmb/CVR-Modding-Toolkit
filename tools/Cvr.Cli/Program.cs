@@ -55,8 +55,7 @@ internal static class Program
             "index" => IndexCommand(args[1..]),
             "serve" => ServeCommand(args[1..]),
             "mcp" => McpCommand(args[1..]),
-            "room" => RoomCommand(args[1..]),
-            "seed" => SeedCommand(args[1..]),
+            "room" => RoomCommand(args[1..]),            "seed" => SeedCommand(args[1..]),
             "install" => InstallCommand(args[1..]),
             "mod" => ModCommand(args[1..]),
             "paks" => PaksCommand(args[1..]),
@@ -501,6 +500,8 @@ internal static class Program
             "duplicate" => RoomEditCommand(args[1..], "duplicate"),
             "delete" => RoomEditCommand(args[1..], "delete"),
             "install" => RoomInstallCommand(args[1..]),
+            "tiles" => RoomTilesCommand(args[1..]),
+            "tile" => RoomTileCommand(args[1..]),
             _ => Unknown($"room {args[0]}"),
         };
     }
@@ -606,6 +607,218 @@ internal static class Program
             return 0;
         }
         catch (Exception error) when (error is RoomEditException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// The tile grid of one room layer: its size, and how many cells hold a tile.
+    /// Every cell of a room's floor, walls and ledges is one of these.
+    /// </summary>
+    private static int RoomTilesCommand(string[] args)
+    {
+        string? game = null;
+        string? room = null;
+        string? layer = "FG";
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--layer":
+                    if (!TryValue(args, ref index, "--layer", out layer)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown room tiles option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(room))
+        {
+            Console.Error.WriteLine($"{ToolName}: room tiles needs --game <folder> and --room <name>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            string path = RoomTiles.LayerPath(game!, room!, layer!.ToUpperInvariant());
+            RoomTileReport report = RoomTiles.Read(room!, path);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    report.Room,
+                    layer,
+                    report.Path,
+                    report.Bytes,
+                    report.Layers,
+                    cells = RoomTiles.Cells(room!, path, 0),
+                    report.Milliseconds,
+                }, JsonOptions));
+
+                return 0;
+            }
+
+            Console.WriteLine($"room       : {report.Room}");
+            Console.WriteLine($"layer      : {layer!.ToUpperInvariant()}");
+            Console.WriteLine($"file       : {Path.GetFullPath(report.Path)}");
+            Console.WriteLine($"bytes      : {report.Bytes}");
+
+            foreach (RoomTileGrid grid in report.Layers)
+            {
+                Console.WriteLine($"grid {grid.Layer}     : {grid.WidthTiles} x {grid.HeightTiles}, {grid.Cells} cells, {grid.Used} with a tile");
+                Console.WriteLine($"name       : {grid.Name}");
+            }
+
+            Console.WriteLine($"tile set   : {report.Layers.FirstOrDefault()?.TileSet ?? "none named"}");
+            Console.WriteLine();
+            Console.WriteLine("A cell holds a tile number into that sheet. Paint one with `room tile --tile <n>`, or take one away with `--erase`.");
+            Console.WriteLine("The game loads a cooked package, so a copy here is for the editor: cook the project, then pack the result.");
+
+            return 0;
+        }
+        catch (Exception error) when (error is RoomTileException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// Paint one cell of a room layer with one tile, or erase one, in a copy of the
+    /// layer package. The copy is read back before it is kept.
+    /// </summary>
+    private static int RoomTileCommand(string[] args)
+    {
+        string? game = null;
+        string? room = null;
+        string? layer = "FG";
+        string? output = null;
+        int? x = null;
+        int? y = null;
+        int? tile = null;
+        int flip = 0;
+        bool erase = false;
+        bool dryRun = false;
+        bool json = false;
+
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--room":
+                    if (!TryValue(args, ref index, "--room", out room)) return Usage(2);
+                    break;
+                case "--layer":
+                    if (!TryValue(args, ref index, "--layer", out layer)) return Usage(2);
+                    break;
+                case "--out":
+                    if (!TryValue(args, ref index, "--out", out output)) return Usage(2);
+                    break;
+                case "--x":
+                    if (!TryValue(args, ref index, "--x", out string? across) || !int.TryParse(across, NumberStyles.Integer, CultureInfo.InvariantCulture, out int column))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --x needs a whole number, from 0.");
+                        return Usage(2);
+                    }
+
+                    x = column;
+                    break;
+                case "--y":
+                    if (!TryValue(args, ref index, "--y", out string? down) || !int.TryParse(down, NumberStyles.Integer, CultureInfo.InvariantCulture, out int row))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --y needs a whole number, from 0.");
+                        return Usage(2);
+                    }
+
+                    y = row;
+                    break;
+                case "--tile":
+                    if (!TryValue(args, ref index, "--tile", out string? number) || !int.TryParse(number, NumberStyles.Integer, CultureInfo.InvariantCulture, out int tileNumber))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --tile needs a whole number, from 0.");
+                        return Usage(2);
+                    }
+
+                    tile = tileNumber;
+                    break;
+                case "--flip":
+                    if (!TryValue(args, ref index, "--flip", out string? turn) || !int.TryParse(turn, NumberStyles.Integer, CultureInfo.InvariantCulture, out flip))
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --flip needs 0, 1, 2 or 3.");
+                        return Usage(2);
+                    }
+
+                    break;
+                case "--erase":
+                    erase = true;
+                    break;
+                case "--dry-run":
+                    dryRun = true;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown room tile option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(room) || x is null || y is null || string.IsNullOrWhiteSpace(output))
+        {
+            Console.Error.WriteLine($"{ToolName}: room tile needs --game, --room, --x, --y, --out and either --tile or --erase.");
+            return Usage(2);
+        }
+
+        if (!erase && tile is null)
+        {
+            Console.Error.WriteLine($"{ToolName}: room tile needs --tile <n>, or --erase to take the tile away.");
+            return Usage(2);
+        }
+
+        try
+        {
+            string path = RoomTiles.LayerPath(game!, room!, layer!.ToUpperInvariant());
+
+            RoomTileWriteResult result = erase
+                ? RoomTiles.Erase(room!, path, 0, x.Value, y.Value, output!, dryRun, game)
+                : RoomTiles.Paint(room!, path, 0, x.Value, y.Value, tile!.Value, flip, output!, dryRun, game);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+                return 0;
+            }
+
+            Console.WriteLine($"room       : {result.Room}");
+            Console.WriteLine($"layer      : {layer!.ToUpperInvariant()}");
+            Console.WriteLine($"change     : {result.Summary}");
+            Console.WriteLine($"cell       : ({result.X}, {result.Y}) {RoomTiles.TileOf(result.Before)} -> {RoomTiles.TileOf(result.After)}");
+            Console.WriteLine($"output     : {result.Output}");
+            Console.WriteLine($"bytes      : {result.BytesBefore} -> {result.BytesAfter}");
+            Console.WriteLine($"checks     : proved {result.Proved}, {result.CellsChanged} cell changed of {result.CellsAfter}");
+
+            return 0;
+        }
+        catch (Exception error) when (error is RoomTileException or FileNotFoundException)
         {
             Console.Error.WriteLine($"{ToolName}: {error.Message}");
             return 1;
@@ -5514,6 +5727,8 @@ internal static class Program
               {{ToolName}} room delete --game <folder> --room <name> --actor <name> --out <file.umap>
               {{ToolName}} room install --game <folder> --room <name> --file <file.umap>
               {{ToolName}} room place --game <folder> --room <name> --actor <name> --at <x>,<y>,<z> [--rotate p,y,r] --out <file.umap>
+              {{ToolName}} room tiles --game <folder> --room <name> [--layer FG|BG1|BG2] [--json]
+              {{ToolName}} room tile --game <folder> --room <name> --layer FG|BG1|BG2 --x <n> --y <n> (--tile <n> [--flip 0..3] | --erase) --out <file.uasset> [--dry-run] [--json]
               {{ToolName}} drop list --game <folder> [--table enemy|candle|candle-group] [--json]
               {{ToolName}} drop set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset>
               {{ToolName}} table list --game <folder> [--json]
@@ -5573,6 +5788,8 @@ internal static class Program
               room delete    delete an actor from a copy of the package
               room install   put an edited package in the game folder, keeping what was there
               room place     put a copy of an actor at a place, for placing by a click
+              room tiles     the tile grid of one room layer: its size and how many cells hold a tile
+              room tile      paint one cell with one tile, or take the tile away, in a copy of the layer
               drop list      read the drop tables: one row per item, with its values
               drop set       set one value of one drop row, in a copy of the table
               table list     every DataTable in the game folder, and which have a sheet

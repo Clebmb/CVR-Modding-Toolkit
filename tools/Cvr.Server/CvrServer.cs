@@ -165,6 +165,12 @@ public static class CvrServer
 
         app.MapGet("/api/layers", (HttpContext context, string? room, ServerSession s) => Handle(context, () => s.Layers(room)));
 
+        app.MapGet("/api/room/tiles", (HttpContext context, string? room, string? layer, ServerSession s) =>
+            Handle(context, () => s.Tiles(room, layer)));
+
+        app.MapPost("/api/room/tile", (HttpContext context, RoomTileRequest body, ServerSession s) =>
+            Handle(context, () => s.TileWrite(body.Room ?? string.Empty, body.Layer, body.X, body.Y, body.Tile, body.Flip, body.Erase, body.DryRun, body.Output)));
+
         app.MapPost("/api/layer/move", (HttpContext context, LayerMoveRequest body, ServerSession s) =>
             Handle(context, () => s.LayerMove(body.Room ?? string.Empty, body.Actor ?? string.Empty, body.X, body.Y, body.Z, body.DryRun, body.Output)));
 
@@ -570,6 +576,8 @@ public static class CvrServer
     public sealed record RoomPropertyRequest(string? Room, string? Actor, string? Owner, string? Name, string? Part, string? Value, string? Output);
 
     public sealed record RoomPlaceRequest(string? Room, string? Actor, string? Target, double X, double Y, double Z, double? Pitch = null, double? Yaw = null, double? Roll = null, string? Output = null);
+
+        public sealed record RoomTileRequest(string? Room, string? Layer, int X, int Y, int? Tile, int Flip = 0, bool Erase = false, bool DryRun = false, string? Output = null);
 
             public sealed record DropRequest(string? Table, string? Row, string? Field, string? Value, string? Output, bool DryRun = false);
 

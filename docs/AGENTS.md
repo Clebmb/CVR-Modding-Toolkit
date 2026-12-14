@@ -51,6 +51,10 @@ Every tool has one CLI command behind it. Nothing is implemented twice.
 | `room_duplicate` | `room duplicate` | copy an actor and its parts into a copy |
 | `room_delete` | `room delete` | delete an actor from a copy |
 | `room_install` | `room install` | put an edited copy in the game folder, keeping `.bak` |
+| `room_place` | `room place` | put a copy of an actor at a place you give, into a copy |
+| `room_grid_read` | `room tiles` | the tile grid of one room layer: its size, its used cells and every cell |
+| `room_tile_paint` | `room tile --tile` | paint one cell with one tile, into a copy |
+| `room_tile_erase` | `room tile --erase` | take the tile away from one cell, into a copy |
 | `seed_pick` | `seed` | the layout a seed text picks, the seed number and the pool |
 | `seed_compare` | `seed save` | what a save names, against what the seed picks |
 | `index_build` | `index build` | what the game folder holds |

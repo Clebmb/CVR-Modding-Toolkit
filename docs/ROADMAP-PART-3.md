@@ -212,6 +212,7 @@ Each row: what it builds, what proves it, and whether it needs him. **A** = work
 | **+2 built** | phases **68** and **69** are built, pushed and tested |
 | **+1 waiting** | phase **82** (text pak) is built and installed, and waits on one game run; **626 tests** pass, 0 fail |
 | **+3 built, +1 in part** | phase **83** joins 68 and 69; phase **81** is built in part: the pack half is one list with remove, undo and an audit line, and saves and asset changes keep their own tabs |
+| **+4 built** | phase **70** (the room tile grid) joins them: a cell is painted or erased in a copy and read back |
 | **53** | the total after part three |
 
 Of the 14, **11 need nothing from him**; **2 need one cook and one game run** (75, 76); **1 waits on his decision** (the cook against the loader, at the top of this document).
@@ -345,6 +346,30 @@ To put a pack back, install that same .pak again: cvr paks install <its .pak> --
 **Proved on his folder.** `cvr mods list --game C:\Games\CVR\CVR` names the one pack and counts the other 5 files; `cvr mods remove ZZZ_toolkit_cvr_text_P.pak` without `--confirm` prints what it would do, writes nothing and exits 2; `cvr mods remove CVR-Windows.pak --confirm` is refused with "does not start with ZZZ_toolkit_, so this build did not write it and will not touch it", and the pack is still in place. No file was removed in this step.
 
 **Test.** `ModsTests` (5) on a temp game folder that holds **three files** — a pak this build wrote, the game's own `CVR-Windows.pak`, and a stray `notes.txt`: the list names only the toolkit pack (3 files, 1 pack, version 11, 1 entry); a remove takes that one file, leaves 3 → 2 files and both other files in place; a name this build did not write is refused three ways; a second remove says there is nothing to remove; the undo sentence names `cvr paks install`.
+
+---
+
+## 11e. Phase 70, built: the room's tile grid, cell by cell
+
+**What the page does.** A new **Tile grid** view under Game data. Pick a room, pick FG, BG1 or BG2, and the page draws the grid: one square per cell, its colour taken from the tile number, and an empty cell dark. Type a tile number and click a cell to paint it; turn on **Erase** and a click takes the tile away. Every click writes a copy in the edits folder, then reads it back.
+
+**Measured on his source project.**
+
+| What | Number |
+| --- | --- |
+| `Content/Level/DAC/DAC_000_FG.uasset` | 320,469 bytes |
+| tile layers in that package | 2, each **48 × 28** = 1,344 cells |
+| cells that hold a tile | **327** and **351** |
+| a paint of cell (3, 4) with tile 5 | copy **320,469 bytes**, **1 cell changed of 1,344**, reads back as tile 5 |
+| an erase of a used cell | reads back as **no tile**, every other cell the same |
+
+**Where it lands, in plain words.** The game loads cooked packages, so a painted cell is a change to his **source project**, which the editor cooks. Phase 70 needs no cook to build, and the copy is proved by its own read-back. It does not reach the running game without a cook.
+
+**Four faces, one rule.** `cvr room tiles` and `cvr room tile`, the tools `room_grid_read`, `room_tile_paint`, `room_tile_erase` and `room_place` (**33 tools**), the routes `GET /api/room/tiles` and `POST /api/room/tile`, and the **Tile grid** view. The tool and the page call the same core, so a cell is painted by one rule.
+
+**Refuses.** A cell outside the grid, a layer the package does not hold, a negative tile, a flip that is not 0 to 3, an output inside the game's own `Content/Level`, and an output equal to the source file. The written copy is read back: the painted cell must hold the tile asked for and every other cell must stay as it was, or nothing is written.
+
+**Test.** `RoomTilesTests` (8): the grid of the real foreground reads 48 × 28 with 327 used cells; a paint reads back and leaves every other cell equal; an erase reads back as no tile; a dry run writes nothing; an out-of-range cell, a missing layer, a negative tile and a write into the game folder are each refused.
 
 ---
 

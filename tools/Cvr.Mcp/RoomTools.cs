@@ -125,6 +125,139 @@ public static class RoomTools
         }
     }
 
+    [McpServerTool(Name = "room_grid_read", ReadOnly = true, Idempotent = true)]
+    [Description("Read the tile grid of one room layer: its size, how many cells hold a tile, and every cell's tile number. Every cell of the room's floor, walls and ledges is one of these.")]
+    public static string RoomGridRead(
+        [Description("The game folder that holds Content/Level.")] string game,
+        [Description("Room name, for example DAC_000.")] string room,
+        [Description("Layer to read: FG, BG1 or BG2.")] string layer = "FG")
+    {
+        try
+        {
+            string path = RoomTiles.LayerPath(game, room, layer.ToUpperInvariant());
+            RoomTileReport report = RoomTiles.Read(room, path);
+
+            return Text(new
+            {
+                room = report.Room,
+                layer,
+                path = report.Path,
+                bytes = report.Bytes,
+                layers = report.Layers,
+                cells = RoomTiles.Cells(room, path, 0),
+                milliseconds = report.Milliseconds,
+            });
+        }
+        catch (Exception error) when (error is RoomTileException or FileNotFoundException or ArgumentException)
+        {
+            throw new McpException(error.Message);
+        }
+    }
+
+    [McpServerTool(Name = "room_tile_paint", ReadOnly = false, Idempotent = false)]
+    [Description("Paint one cell of a room's tile grid with one tile of the sheet, in a copy of the layer package. The copy is read back before it is kept, and nothing is written into the game folder.")]
+    public static string RoomTilePaint(
+        [Description("The game folder that holds Content/Level.")] string game,
+        [Description("Room name, for example DAC_000.")] string room,
+        [Description("Layer to paint: FG, BG1 or BG2.")] string layer,
+        [Description("Cell column, from 0 at the left.")] int x,
+        [Description("Cell row, from 0 at the top.")] int y,
+        [Description("Tile number in the sheet, from 0.")] int tile,
+        [Description("Where the copy goes, as a full .uasset path outside the game folder.")] string output,
+        [Description("Flip the tile: 0, 1, 2 or 3.")] int flip = 0,
+        [Description("Write the file. False writes nothing and names the file it would have written.")] bool confirm = false)
+    {
+        string target = WriteGuard.Check(output, confirm, "room_tile_paint");
+        string picked = layer.ToUpperInvariant();
+
+        try
+        {
+            RoomTileWriteResult result = RoomTiles.Paint(room, RoomTiles.LayerPath(game, room, picked), 0, x, y, tile, flip, target, false, game);
+            WriteGuard.Record("room_tile_paint", result.Output, result.BytesAfter, string.Empty);
+
+            return Text(new
+            {
+                kind = result.Kind,
+                room = result.Room,
+                layer = picked,
+                x = result.X,
+                y = result.Y,
+                before = RoomTiles.TileOf(result.Before),
+                after = RoomTiles.TileOf(result.After),
+                change = result.Summary,
+                output = result.Output,
+                backup = result.Backup,
+                cells = result.CellsAfter,
+                checks = new { proved = result.Proved },
+            });
+        }
+        catch (Exception error) when (error is RoomTileException or FileNotFoundException or ArgumentException)
+        {
+            throw new McpException(error.Message);
+        }
+    }
+
+    [McpServerTool(Name = "room_tile_erase", ReadOnly = false, Idempotent = false)]
+    [Description("Take the tile away from one cell of a room's tile grid, in a copy of the layer package. The copy is read back before it is kept, and nothing is written into the game folder.")]
+    public static string RoomTileErase(
+        [Description("The game folder that holds Content/Level.")] string game,
+        [Description("Room name, for example DAC_000.")] string room,
+        [Description("Layer to change: FG, BG1 or BG2.")] string layer,
+        [Description("Cell column, from 0 at the left.")] int x,
+        [Description("Cell row, from 0 at the top.")] int y,
+        [Description("Where the copy goes, as a full .uasset path outside the game folder.")] string output,
+        [Description("Write the file. False writes nothing and names the file it would have written.")] bool confirm = false)
+    {
+        string target = WriteGuard.Check(output, confirm, "room_tile_erase");
+        string picked = layer.ToUpperInvariant();
+
+        try
+        {
+            RoomTileWriteResult result = RoomTiles.Erase(room, RoomTiles.LayerPath(game, room, picked), 0, x, y, target, false, game);
+            WriteGuard.Record("room_tile_erase", result.Output, result.BytesAfter, string.Empty);
+
+            return Text(new
+            {
+                kind = result.Kind,
+                room = result.Room,
+                layer = picked,
+                x = result.X,
+                y = result.Y,
+                before = RoomTiles.TileOf(result.Before),
+                after = RoomTiles.TileOf(result.After),
+                change = result.Summary,
+                output = result.Output,
+                backup = result.Backup,
+                cells = result.CellsAfter,
+                checks = new { proved = result.Proved },
+            });
+        }
+        catch (Exception error) when (error is RoomTileException or FileNotFoundException or ArgumentException)
+        {
+            throw new McpException(error.Message);
+        }
+    }
+
+    [McpServerTool(Name = "room_place", ReadOnly = false, Idempotent = false)]
+    [Description("Put a copy of one actor of a room at a place you give, in a copy of the room package. The copy keeps the actor's class and every part it owns. Nothing is written into the game folder.")]
+    public static string RoomPlace(
+        [Description("The game folder that holds Content/Level.")] string game,
+        [Description("Room name, for example DAC_000.")] string room,
+        [Description("Actor in the room to copy, for example BP_EnemyPlaceholder_C_1.")] string actor,
+        [Description("Where the copy goes, as a full .umap path outside the game folder.")] string output,
+        double x,
+        double y,
+        double z,
+        double? pitch = null,
+        double? yaw = null,
+        double? roll = null,
+        [Description("Write the file. False writes nothing and names the file it would have written.")] bool confirm = false)
+    {
+        string target = WriteGuard.Check(output, confirm, "room_place");
+
+        return Edit("room_place", () => RoomEditor.Place(room, Package(game, room), actor, new ActorPlace(x, y, z, pitch ?? 0, yaw ?? 0, roll ?? 0), Copy(game, target)));
+    }
+
     private static string Package(string game, string room)
     {
         try

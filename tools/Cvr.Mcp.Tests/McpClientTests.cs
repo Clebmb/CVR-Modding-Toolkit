@@ -40,6 +40,10 @@ public sealed class McpClientTests : IAsyncLifetime
         ["room_duplicate"] = "room duplicate",
         ["room_delete"] = "room delete",
         ["room_install"] = "room install",
+        ["room_place"] = "room place",
+        ["room_grid_read"] = "room tiles",
+        ["room_tile_paint"] = "room tile --tile",
+        ["room_tile_erase"] = "room tile --erase",
         ["seed_pick"] = "seed",
         ["seed_compare"] = "seed save",
         ["index_build"] = "index build",
@@ -118,7 +122,7 @@ public sealed class McpClientTests : IAsyncLifetime
         Assert.Contains("layout duplicate", commands);
         Assert.Contains("table set", commands);
         Assert.Contains("save info", commands);
-        Assert.Equal(29, ToolCommands.Count);
+        Assert.Equal(33, ToolCommands.Count);
     }
 
     [Fact]

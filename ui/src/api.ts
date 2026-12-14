@@ -30,6 +30,8 @@ import type {
   GameTableReport,
   TablesResult,
   TableWriteResult,
+  TilesResult,
+  TileWriteResult,
   DiffResult,
   GateResult,
   GamesResult,
@@ -163,6 +165,10 @@ export const api = {
   startAdd: (room: string, actor: string, x: number, y: number, z: number, dryRun: boolean) =>
     call<StartWriteResult>("/api/start/add", { room, actor, x, y, z, dryRun }),
   layers: (room?: string) => call<LayersResult>(`/api/layers${room ? `?room=${encodeURIComponent(room)}` : ""}`),
+  roomTiles: (room?: string, layer?: string) =>
+    call<TilesResult>(`/api/room/tiles${room ? `?room=${encodeURIComponent(room)}${layer ? `&layer=${encodeURIComponent(layer)}` : ""}` : ""}`),
+  roomTile: (room: string, layer: string, x: number, y: number, tile: number | null, flip: number, erase: boolean, dryRun: boolean) =>
+    call<TileWriteResult>("/api/room/tile", { room, layer, x, y, tile, flip, erase, dryRun }),
   layerMove: (room: string, actor: string, x: number, y: number, z: number, dryRun: boolean) =>
     call<LayerWriteResult>("/api/layer/move", { room, actor, x, y, z, dryRun }),
   chests: (room?: string) => call<ChestsResult>(`/api/chests${room ? `?room=${encodeURIComponent(room)}` : ""}`),

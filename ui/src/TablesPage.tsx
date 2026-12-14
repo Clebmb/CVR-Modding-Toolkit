@@ -6,6 +6,7 @@ import { PlacementsPanel } from "./PlacementsPanel";
 import { SoundPanel } from "./SoundPanel";
 import { TextPanel } from "./TextPanel";
 import { CollisionPanel } from "./CollisionPanel";
+import { TilesPanel } from "./TilesPanel";
 import { PatrolPanel } from "./PatrolPanel";
 import { DropPoolPanel } from "./DropPoolPanel";
 import { FlipbooksPanel } from "./FlipbooksPanel";
@@ -32,7 +33,7 @@ type Props = {
 /// worked. Nothing here writes in the game folder.
 /// </summary>
 export function TablesPage({ onNotice }: Props) {
-  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol" | "dropPool" | "flipbooks" | "textShows" | "flags" | "progression" | "items" | "save">("saves");
+  const [view, setView] = useState<"saves" | "tables" | "gate" | "drops" | "chests" | "layers" | "tiles" | "starts" | "placements" | "sound" | "text" | "collision" | "patrol" | "dropPool" | "flipbooks" | "textShows" | "flags" | "progression" | "items" | "save">("saves");
   const [catalog, setCatalog] = useState<TablesResult | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [report, setReport] = useState<GameTableReport | null>(null);
@@ -404,6 +405,15 @@ export function TablesPage({ onNotice }: Props) {
               Layers
             </button>
             <button
+              className={`game-view${view === "tiles" ? " is-active" : ""}`}
+              role="tab"
+              aria-selected={view === "tiles"}
+              onClick={() => setView("tiles")}
+              data-game-view="tiles"
+            >
+              Tile grid
+            </button>
+            <button
               className={`game-view${view === "drops" ? " is-active" : ""}`}
               role="tab"
               aria-selected={view === "drops"}
@@ -414,7 +424,7 @@ export function TablesPage({ onNotice }: Props) {
             </button>
           </div>
 
-          {(view === "tables" || view === "drops" || view === "chests" || view === "layers" || view === "starts" || view === "placements" || view === "sound" || view === "text" || view === "collision") && (
+          {(view === "tables" || view === "drops" || view === "chests" || view === "layers" || view === "tiles" || view === "starts" || view === "placements" || view === "sound" || view === "text" || view === "collision") && (
             <>
               <label className="switch" title="Run every check and write nothing">
                 <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} data-table-dry="true" />
@@ -437,6 +447,8 @@ export function TablesPage({ onNotice }: Props) {
       {view === "chests" && <ChestsPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "layers" && <LayersPanel onNotice={onNotice} dryRun={dryRun} />}
+
+      {view === "tiles" && <TilesPanel onNotice={onNotice} dryRun={dryRun} />}
 
       {view === "starts" && <StartsPanel onNotice={onNotice} dryRun={dryRun} />}
 

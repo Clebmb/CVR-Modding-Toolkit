@@ -1255,6 +1255,55 @@ export type InstalledPak = {
   summary: string;
 };
 
+/// <summary>One tile layer of a room: its size and how many cells hold a tile.</summary>
+export type TileLayerInfo = {
+  layer: string;
+  path: string;
+  bytes: number;
+  tileSet: string;
+  width: number;
+  height: number;
+  cells: number;
+  used: number;
+  layers: number;
+};
+
+/// <summary>The tile grid of one room layer: every cell's tile number, and the layers the room holds.</summary>
+export type TilesResult = {
+  game: string;
+  rooms: string[];
+  report: string | null;
+  picked?: string | null;
+  path?: string | null;
+  tileSet: string;
+  width: number;
+  height: number;
+  cells: number[];
+  layers: TileLayerInfo[];
+  note: string;
+};
+
+/// <summary>One painted or erased cell, and the checks the copy passed.</summary>
+export type TileWriteResult = {
+  room: string;
+  layer: string;
+  kind: string;
+  x: number;
+  y: number;
+  before: number;
+  after: number;
+  output: string;
+  backup: string | null;
+  dryRun: boolean;
+  proved: boolean;
+  cellsBefore: number;
+  cellsAfter: number;
+  cellsChanged: number;
+  bytesBefore: number;
+  bytesAfter: number;
+  summary: string;
+};
+
 /// <summary>The one list of installed packs, and the command that puts one back.</summary>
 export type InstalledPaksResult = {
   game: string;
