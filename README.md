@@ -1,12 +1,12 @@
 # CVR Modding Toolkit
 
-Build mods for **Castlevania Remembrance** in a browser, in a shell, or from an agent — no Unreal Engine, no editor, no waiting.
+Build mods for **Castlevania Remembrance** in a browser, in a shell, or over MCP. No Unreal Engine, no editor to open first, and no cook for a map edit.
 
 The game: [Castlevania Remembrance](https://github.com/Lakifume/CVR) — a roguelike DSVania fangame for PC.
 
-This toolkit reads and writes the game's own files in C#: the castle map the shipped game loads, the room packages your editor saves, the data tables behind rooms, enemies, drops and saves. You get a browser page with a zoomable castle, a command line for scripts, and an MCP server so an agent can do the same work with the same checks.
+This toolkit reads and writes the game's own files in C#: the castle map the shipped game loads, the room packages your editor saves, the data tables behind rooms, enemies, drops and saves. You get a browser page with a zoomable castle, a command line for scripts, and an MCP server that hands the same commands and the same checks to any MCP client.
 
-**It has three ways in and one core.** Every button, command and tool ends in the same code, so they agree on what is valid and write the same bytes.
+Three front ends, one core. Every button, command and tool ends in the same code, so they agree on what is valid and write the same bytes.
 
 Screenshots of every panel are in [`docs/shots/`](docs/shots) — [the map editor with the tab bar](docs/shots/01-tabs-and-map.png), [game data](docs/shots/11-game-data-rooms.png), [text](docs/shots/29-text.png), [mods](docs/shots/10-mods-undo.png).
 
@@ -25,7 +25,7 @@ Screenshots of every panel are in [`docs/shots/`](docs/shots) — [the map edito
 - [Script mods in C#](#script-mods-in-c)
 - [Check before you ship](#check-before-you-ship)
 - [The browser page](#the-browser-page)
-- [For agents](#for-agents)
+- [MCP server](#mcp-server)
 - [Planned features](#planned-features)
 - [What does not land yet](#what-does-not-land-yet)
 - [How it is put together](#how-it-is-put-together)
@@ -242,7 +242,7 @@ texts      : 11
 
 `text pak` writes a real version 11 pak with one entry, the game's `Game.locres`, and reads it back byte for byte. `cvr paks install` puts it beside `CVR-Windows.pak`; `cvr paks undo` takes it away again.
 
-This one is built, installed, and **waiting on one game run** to prove the game mounts it. Until that run happens, treat it as unproven. Everything else in this README is measured.
+The pak is built and it installs into the game folder. Whether the game mounts it is still unproven: no run has shown the pak loading yet. Everything else in this README is measured.
 
 ## Packs and mods
 
@@ -384,7 +384,7 @@ The API under the page is documented at `/api/openapi.json`, with server-sent ev
 { "error": { "code": "layout_has_errors", "message": "the layout has 4 error(s); tick force to write it anyway.", "requestId": "5f0c1a2e" } }
 ```
 
-## For agents
+## MCP server
 
 `cvr mcp` serves the same commands over the Model Context Protocol. Without a flag it talks JSON-RPC on standard input and output; `cvr mcp --http` listens on `http://127.0.0.1:1748/mcp`.
 
@@ -398,13 +398,13 @@ The full guide, with a working session, is in [docs/AGENTS.md](docs/AGENTS.md).
 
 ## Planned features
 
-**The roadmap is 40 of 55 phases built, 73 %.** What follows is the rest of it, grouped by what it touches. No dates: a piece lands when it is built and proved, and this line moves with it.
+40 of 55 phases are built (73 %). What follows is the rest, grouped by what it touches. There are no dates. A piece lands when it is built and proved.
 
 ### Rooms
 
-- **Platforms and ledges.** Paint the cells a player stands on, so a new floor holds weight. No cook is needed to build it; a cell's tile set has to change with its tile number.
+- **Platforms and ledges.** Paint the cells a player stands on, so a new floor holds weight. It builds without a cook; a cell's tile set has to change with its tile number.
 - **A placeable palette.** Pick a real actor from a room and stamp copies where you click. `cvr room place` already puts a copy at any point you give; the palette page comes next.
-- **A room's inside in the shipped game.** Your painted grid is proved in the source project today. The shipped build reads its own cooked rooms, so seeing it in the game needs a cook.
+- **A room's inside in the shipped game.** A painted grid is proved in the source project. The shipped build reads its own cooked rooms, so the game shows the change after a cook.
 
 ### Game data
 
@@ -413,21 +413,17 @@ The full guide, with a working session, is in [docs/AGENTS.md](docs/AGENTS.md).
 
 ### Shipping a change
 
-- **The cook handoff.** Collect every file you changed into one folder, write the cook list in order, then pack the cooked result. `cvr paks build` already writes the pak.
+- **The cook handoff.** Collect every changed file into one folder, write the cook list in order, then pack the cooked result. `cvr paks build` already writes the pak.
 - **A cooked-package probe.** A read-only study of one real cooked file: what this build can copy, and the first thing it cannot. It records that fact instead of guessing.
-- **The mount proof with cooked content.** Needs a cooked file to put in the pak. That needs the game's author.
+- **The mount proof with cooked content.** A cooked file inside the pak, and a run that shows the game loading it.
 
 ### Art and sound
 
-- **The other 717 textures.** Character, boss and tile sheets. Needs the game's author to ship a mod folder, or a build that reads pixels without the game's own decoder.
-- **New classes.** A custom character, enemy, weapon or ability. A new **row** is built; a new **class** needs a cooked asset, and that needs the author.
-- **Music.** A track is measured and the swap refused with its numbers today. A real swap needs the game's own encoder.
+- **The other 717 textures.** Character, boss and tile sheets. Their pixels are compressed with a codec inside the game's own executable. Reading them needs either that decoder or a mod folder the game's author ships.
+- **New classes.** A custom character, enemy, weapon or ability. A new **row** is built; a new **class** is a cooked asset, and that comes from the game's author.
+- **Music.** A track is measured and the swap refused with its numbers. A real swap needs the game's own encoder.
 
-### Waiting on you
-
-- **The text pak.** Built and installed on your game folder. Start the game once: if the title line reads `MOD WORKS - PRESS A BUTTON`, the pak path is proved.
-
-Every limit, with the one step that lifts it, is in [`BLOCKED.md`](BLOCKED.md).
+Every limit, with the step that lifts it, is in [`BLOCKED.md`](BLOCKED.md).
 
 ## What does not land yet
 
@@ -438,7 +434,7 @@ Every limit, with the one step that lifts it, is in [`BLOCKED.md`](BLOCKED.md).
 | Save edits | copy only | the page writes a copy and never your save |
 | Room actors and properties | source project | the shipped build keeps cooked rooms in `Content/Paks` |
 | Table and drop edits | copy only | a table copy needs a cook to be read |
-| Text pak | **built, installs, one run pending** | a stored-file override is the only path that changes shipped text |
+| Text pak | **built, installs, mount unproven** | a stored-file override is the only path that changes shipped text |
 | 27 textures | source project | the other 717 are compressed with the game's own codec |
 | Room art | 0 of 112 rooms | all 11 tile sheets keep no PNG |
 | Tile grid paint | source project | a painted cell is proved by a read-back, and the game reads its cooked rooms |
@@ -451,7 +447,7 @@ The full record, phase by phase, with the numbers behind each claim, is in [`BLO
 
 ```
 tools/Cvr.Core        formats, model, validation and commands
-tools/Cvr.Cli         `cvr …` for scripts and agents
+tools/Cvr.Cli         `cvr …` for scripts and MCP clients
 tools/Cvr.Server      the local HTTP API `cvr serve` runs
 tools/Cvr.Mcp         the MCP server `cvr mcp` runs, stdio and HTTP
 ui/                   React app over that API; ui/dist is built into the CLI
