@@ -395,6 +395,27 @@ To put a pack back, install that same .pak again: cvr paks install <its .pak> --
 
 ---
 
+## 11g. Phase 79, built in part: a music track is measured, and the swap is refused
+
+**What it does.** `cvr music check --game <folder> --track DOS_DarkChapel` reads one music package and reports the numbers, then answers the only question that matters: can this build replace the audio? The answer for this game is no, and the sentence carries the numbers that show why.
+
+**Measured on his source project.**
+
+| What | Number |
+| --- | --- |
+| `Content/Sound/Music/DOS_DarkChapel.uasset` | **13,335,456 bytes** |
+| the WAV header inside it, at offset 10,140 | 2 channels, 16 bits, 44,100 Hz |
+| the bytes that header declares | **18,560,000** bytes of PCM |
+| the bytes the package stores | **13,325,272**, at 8.00 bits per byte, 0.44 % zeros |
+| an Ogg stream inside it | **no** |
+| replace | **refused**, in one sentence with those numbers |
+
+**What is not built, and why.** The phase also asks for a track swap when one can be built. It cannot: the stored bytes are compressed by the game's own encoder, and a new track of another length would move every size and offset around it. That is item 2 of `BLOCKED.md`, and its one step is the game's own audio encoder.
+
+**Two faces, and the one that is missing.** `cvr music check` and the tool `music_track_check` (**37 tools**). The command exits 1 and the tool says the swap is refused, so nothing downstream can report a track as replaced. The page's Sound view does not carry this check yet: it shows which track a room plays, and a track check block there is not built. So this is the one phase of part three with a command and a tool but no button, and it is written here rather than hidden.
+
+---
+
 ## 12. The decision, answered
 
 **His answer: no Unreal Engine install, and he is not the game's author. Both tracks are out. Settled.**

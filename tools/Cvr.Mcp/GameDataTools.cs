@@ -266,6 +266,41 @@ public static class GameDataTools
         }
     }
 
+    [McpServerTool(Name = "music_track_check", ReadOnly = true, Idempotent = true)]
+    [Description("Measure one music package: the WAV header inside it, the bytes it declares, the bytes it stores, and whether this build can replace the audio. It cannot for this game, and the answer says why with the numbers.")]
+    public static string MusicTrackCheck(
+        [Description("The game folder.")] string game,
+        [Description("The track name, for example DOS_DarkChapel.")] string track)
+    {
+        try
+        {
+            Cvr.Core.Audio.MusicTrack measured = Cvr.Core.Audio.MusicTracks.Read(game, track);
+
+            return Text(new
+            {
+                measured.Name,
+                measured.Path,
+                measured.Bytes,
+                measured.RiffOffset,
+                measured.SampleRate,
+                measured.Channels,
+                measured.Bits,
+                measured.Duration,
+                measured.DeclaredPcmBytes,
+                measured.StoredBytes,
+                measured.Entropy,
+                measured.ZeroShare,
+                measured.HasOgg,
+                measured.CanReplace,
+                measured.Why,
+            });
+        }
+        catch (Cvr.Core.Audio.MusicTrackException error)
+        {
+            throw new McpException(error.Message);
+        }
+    }
+
     [McpServerTool(Name = "save_read", ReadOnly = true, Idempotent = true)]
     [Description("Read a GVAS save without Unreal: the class, the engine, every property it holds, the flags and item entries, what was not read, and whether reading then writing gives the same bytes. It never writes.")]
     public static string SaveRead([Description("The save file, such as Saved/SaveGames/Data0.sav.")] string file)

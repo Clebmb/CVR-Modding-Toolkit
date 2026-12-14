@@ -65,6 +65,7 @@ internal static class Program
             "table" => TableCommand(args[1..]),
             "art" => ArtCommand(args[1..]),
             "text" => TextCommand(args[1..]),
+            "music" => MusicCommand(args[1..]),
             "stored" => StoredCommand(args[1..]),
             "mods" => ModsCommand(args[1..]),
             "exe" => ExeCommand(args[1..]),
@@ -607,6 +608,77 @@ internal static class Program
             return 0;
         }
         catch (Exception error) when (error is RoomEditException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"{ToolName}: {error.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// One music track, measured: the WAV header inside the package, the bytes it
+    /// declares, the bytes it stores, and why this build cannot replace it.
+    /// </summary>
+    private static int MusicCommand(string[] args)
+    {
+        if (args.Length == 0 || args[0] != "check")
+        {
+            Console.Error.WriteLine($"{ToolName}: music needs a word: check.");
+            return Usage(2);
+        }
+
+        string? game = null;
+        string? track = null;
+        bool json = false;
+
+        for (int index = 1; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--game":
+                    if (!TryValue(args, ref index, "--game", out game)) return Usage(2);
+                    break;
+                case "--track":
+                    if (!TryValue(args, ref index, "--track", out track)) return Usage(2);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                default:
+                    Console.Error.WriteLine($"{ToolName}: unknown music check option '{args[index]}'.");
+                    return Usage(2);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(game) || string.IsNullOrWhiteSpace(track))
+        {
+            Console.Error.WriteLine($"{ToolName}: music check needs --game <folder> and --track <name>.");
+            return Usage(2);
+        }
+
+        try
+        {
+            Cvr.Core.Audio.MusicTrack measured = Cvr.Core.Audio.MusicTracks.Read(game!, track!);
+
+            if (json)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(measured, JsonOptions));
+                return 1;
+            }
+
+            Console.WriteLine($"track      : {measured.Name}");
+            Console.WriteLine($"file       : {Path.GetFullPath(measured.Path)}");
+            Console.WriteLine($"bytes      : {measured.Bytes}");
+            Console.WriteLine($"wav header : at offset {measured.RiffOffset}, {measured.Channels} channel(s), {measured.Bits} bits, {measured.SampleRate} Hz");
+            Console.WriteLine($"declares   : {measured.DeclaredPcmBytes} bytes of PCM");
+            Console.WriteLine($"stores     : {measured.StoredBytes} bytes at {measured.Entropy:0.00} bits per byte, {measured.ZeroShare:0.00}% zeros");
+            Console.WriteLine($"ogg stream : {measured.HasOgg}");
+            Console.WriteLine();
+            Console.WriteLine($"replace    : {(measured.CanReplace ? "possible" : "refused")}");
+            Console.WriteLine(measured.Why);
+
+            return measured.CanReplace ? 0 : 1;
+        }
+        catch (Cvr.Core.Audio.MusicTrackException error)
         {
             Console.Error.WriteLine($"{ToolName}: {error.Message}");
             return 1;
@@ -5795,6 +5867,7 @@ internal static class Program
               {{ToolName}} art list --game <folder> [--folder <path>] [--json]
               {{ToolName}} art show --game <folder> --file <path/in/Content> --out <file.png> [--json]
               {{ToolName}} art replace --game <folder> --file <path/in/Content> --png <file.png> --out <file.uasset> [--json]
+              {{ToolName}} music check --game <folder> --track <name> [--json]
               {{ToolName}} exe imports <file.exe> [--json]
               {{ToolName}} iostore <file.utoc> [--find <text>] [--out <file>] [--json]
               {{ToolName}} save info --file <Data0.sav> [--json]
@@ -5843,6 +5916,7 @@ internal static class Program
               room place     put a copy of an actor at a place, for placing by a click
               room tiles     the tile grid of one room layer: its size and how many cells hold a tile
               room tile      paint one cell with one tile, or take the tile away, in a copy of the layer
+              music check    measure one music track and say why its audio cannot be replaced here
               drop list      read the drop tables: one row per item, with its values
               drop set       set one value of one drop row, in a copy of the table
               table list     every DataTable in the game folder, and which have a sheet

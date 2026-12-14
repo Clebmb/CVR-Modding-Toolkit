@@ -65,6 +65,7 @@ Every tool has one CLI command behind it. Nothing is implemented twice.
 | `row_enemy_new` | `table add DT_EnemyParameter` | add an enemy row as a copy of one that is there |
 | `row_weapon_new` | `table add Item/DT_WeaponParameter` | add a weapon row as a copy of one that is there |
 | `row_ability_new` | `table add Item/DT_SpecialParameter` | add an ability row as a copy of one that is there |
+| `music_track_check` | `music check` | measure one music track and say why its audio cannot be replaced |
 
 Paths are full paths. Every edit tool takes an `output` path and writes a new
 file; nothing is edited in place. `layout_import` refuses a layout with errors
