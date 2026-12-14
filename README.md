@@ -26,7 +26,7 @@ Screenshots of every panel are in [`docs/shots/`](docs/shots) — [the map edito
 - [Check before you ship](#check-before-you-ship)
 - [The browser page](#the-browser-page)
 - [For agents](#for-agents)
-- [Upcoming features](#upcoming-features)
+- [Planned features](#planned-features)
 - [What does not land yet](#what-does-not-land-yet)
 - [How it is put together](#how-it-is-put-together)
 - [Build, test, requirements](#build-test-requirements)
@@ -396,21 +396,38 @@ A write needs `confirm: true`, lands only inside the edit folder (`CVR_EDIT_ROOT
 
 The full guide, with a working session, is in [docs/AGENTS.md](docs/AGENTS.md).
 
-## Upcoming features
+## Planned features
 
-These are the pieces that stay held, because what they write needs something the toolkit cannot do alone. No dates: each one needs the game's author to open the door, and that is his call, not a task here.
+**The roadmap is 40 of 55 phases built, 73 %.** What follows is the rest of it, grouped by what it touches. No dates: a piece lands when it is built and proved, and this line moves with it.
 
-- **Textures for the other 717 assets.** Replace a character, boss or tile sheet. Needs the author to ship a mod folder, or the game's pixels to be readable without its own decoder.
-- **New classes.** A custom character, enemy, weapon or ability the game loads as a new thing. A new **row** is built; a new **class** needs a cooked asset.
-- **Enemy and chest properties in the shipped game.** Set a chest's flag or an enemy's spawn weight so the game reads it. Needs the same cooked package the game already loads, written the way its cook writes it.
-- **Enemy and object spawns in the shipped game.** Place an actor in a room so the shipped build shows it. Needs a mod folder or a cook.
-- **Music tracks.** Swap one track for your own. `cvr music check` measures a track and refuses the swap with the numbers: 18,560,000 bytes of PCM declared, 13,325,272 stored, compressed by the game's own encoder.
-- **Logic events.** Change what a room does when you touch a trigger. The room flag and the logic row are editable; the event itself is a cooked blueprint.
-- **A room interior in the shipped game.** Paint tiles here and the copy is proved; the shipped build reads its own cooked rooms, so seeing it needs a cook.
+### Rooms
 
-**One honest line:** all seven need the game's author to ship a mod folder that the game mounts, or to open the door to cooked assets. Until then they are built only as far as the wall, and every panel that hits the wall says so with the file it wrote.
+- **Platforms and ledges.** Paint the cells a player stands on, so a new floor holds weight. No cook is needed to build it; a cell's tile set has to change with its tile number.
+- **A placeable palette.** Pick a real actor from a room and stamp copies where you click. `cvr room place` already puts a copy at any point you give; the palette page comes next.
+- **A room's inside in the shipped game.** Your painted grid is proved in the source project today. The shipped build reads its own cooked rooms, so seeing it in the game needs a cook.
 
-Six more pieces have **no wall at all** — just work not done yet: platforms and ledges, a placeable palette page, item rows with an icon slot check, the cook handoff, a read-only cooked-package probe, and the room flag with its logic row. [`BLOCKED.md`](BLOCKED.md) says what each one needs.
+### Game data
+
+- **Item and equipment rows.** The row engine is proved on enemies (73 → 74 rows, every other row equal). Next are the item table and a check that an icon slot is free.
+- **Room logic.** A room flag and a logic row, with the room event named but not written. The event itself is a cooked blueprint.
+
+### Shipping a change
+
+- **The cook handoff.** Collect every file you changed into one folder, write the cook list in order, then pack the cooked result. `cvr paks build` already writes the pak.
+- **A cooked-package probe.** A read-only study of one real cooked file: what this build can copy, and the first thing it cannot. It records that fact instead of guessing.
+- **The mount proof with cooked content.** Needs a cooked file to put in the pak. That needs the game's author.
+
+### Art and sound
+
+- **The other 717 textures.** Character, boss and tile sheets. Needs the game's author to ship a mod folder, or a build that reads pixels without the game's own decoder.
+- **New classes.** A custom character, enemy, weapon or ability. A new **row** is built; a new **class** needs a cooked asset, and that needs the author.
+- **Music.** A track is measured and the swap refused with its numbers today. A real swap needs the game's own encoder.
+
+### Waiting on you
+
+- **The text pak.** Built and installed on your game folder. Start the game once: if the title line reads `MOD WORKS - PRESS A BUTTON`, the pak path is proved.
+
+Every limit, with the one step that lifts it, is in [`BLOCKED.md`](BLOCKED.md).
 
 ## What does not land yet
 
