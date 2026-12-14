@@ -103,7 +103,7 @@ These six need no cook and no author. They are builds, not decisions, and they a
 | 73 | built: the enemy table goes **73 → 74 rows** and **58,734 → 59,424 bytes**, every other row equal, and the new row names the template's own class |
 | 79 | built in part: a track is measured and the swap refused with the numbers |
 | 82 | built and installed, **waiting on one game run** |
-| **640 tests** | pass, 0 fail: **537 core, 84 server, 19 MCP** |
+| **643 tests** | pass, 0 fail: **537 core, 87 server, 19 MCP** |
 | **37 tools** | for agents, each with one command behind it |
 | **gate** | about 2 s, 6 findings: 0 errors, 6 unproven |
 

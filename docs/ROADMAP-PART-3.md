@@ -209,7 +209,7 @@ Each row: what it builds, what proves it, and whether it needs him. **A** = work
 | **4 in part** | **49, 50** (27 of 744 textures), **62** (the pak is written; the mount waits on a run), **81** (packs have one list with remove and an audit line) |
 | **1 waiting** | **82** (the text pak) is built and installed, and waits on one game run |
 | **10 not built** | **33, 48** and **76, 78** are walled by the game's author; **71, 72, 74, 75, 77** and **80** are plain work with no wall |
-| **640 tests** | pass, 0 fail: 537 core, 84 server, 19 MCP |
+| **643 tests** | pass, 0 fail: 537 core, 87 server, 19 MCP |
 | **37 tools** | each with one CLI command behind it |
 
 Of the ten phases that are not built, **four need the game's author** (33, 48, 76, 78) and **six need plain work and nothing else** (71, 72, 74, 75, 77, 80). Of the sixteen of part three, **six are built** (68, 69, 70, 73, 79, 83), one is built in part (81), one waits on a game run (82), and eight are not built.

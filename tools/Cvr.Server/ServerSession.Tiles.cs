@@ -86,7 +86,7 @@ public sealed partial class ServerSession
                 tileSet = grid.Layers.FirstOrDefault()?.TileSet ?? string.Empty,
                 width = grid.Layers.FirstOrDefault()?.WidthTiles ?? 0,
                 height = grid.Layers.FirstOrDefault()?.HeightTiles ?? 0,
-                grid.Layers,
+                reports = grid.Layers,
                 cells = RoomTiles.Cells(room!, layerPath, 0),
                 milliseconds = grid.Milliseconds,
                 layers = summaries,

@@ -452,7 +452,7 @@ The UI is React, TypeScript and Vite, drawn with plain SVG and CSS. Colours, spa
 
 ```sh
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 640 tests
+dotnet test tools/Cvr.sln          # 643 tests
 
 cd ui
 npm install
@@ -462,7 +462,7 @@ npm run test:e2e                   # page tests, on a test game folder
 npm run shots                      # retake docs/shots
 ```
 
-The 640 are 537 in `Cvr.Core.Tests`, 84 HTTP contract tests in `Cvr.Server.Tests` and 19 MCP harness tests in `Cvr.Mcp.Tests`. The page tests and the screenshot run start the built `cvr.exe` against a copy made from the repo's fixture, then delete it. They never read or write your game folder.
+The 643 are 537 in `Cvr.Core.Tests`, 87 HTTP contract tests in `Cvr.Server.Tests` and 19 MCP harness tests in `Cvr.Mcp.Tests`. The page tests and the screenshot run start the built `cvr.exe` against a copy made from the repo's fixture, then delete it. They never read or write your game folder.
 
 You need:
 
