@@ -213,6 +213,7 @@ Each row: what it builds, what proves it, and whether it needs him. **A** = work
 | **+1 waiting** | phase **82** (text pak) is built and installed, and waits on one game run; **626 tests** pass, 0 fail |
 | **+3 built, +1 in part** | phase **83** joins 68 and 69; phase **81** is built in part: the pack half is one list with remove, undo and an audit line, and saves and asset changes keep their own tabs |
 | **+4 built** | phase **70** (the room tile grid) joins them: a cell is painted or erased in a copy and read back |
+| **+5 built** | phase **73** (a new enemy, weapon or ability row) joins them: a row is added as a copy of one that is there |
 | **53** | the total after part three |
 
 Of the 14, **11 need nothing from him**; **2 need one cook and one game run** (75, 76); **1 waits on his decision** (the cook against the loader, at the top of this document).
@@ -370,6 +371,27 @@ To put a pack back, install that same .pak again: cvr paks install <its .pak> --
 **Refuses.** A cell outside the grid, a layer the package does not hold, a negative tile, a flip that is not 0 to 3, an output inside the game's own `Content/Level`, and an output equal to the source file. The written copy is read back: the painted cell must hold the tile asked for and every other cell must stay as it was, or nothing is written.
 
 **Test.** `RoomTilesTests` (8): the grid of the real foreground reads 48 × 28 with 327 used cells; a paint reads back and leaves every other cell equal; an erase reads back as no tile; a dry run writes nothing; an out-of-range cell, a missing layer, a negative tile and a write into the game folder are each refused.
+
+---
+
+## 11f. Phase 73, built: a new enemy, weapon or ability row
+
+**What it does.** A new row in a table, made as a copy of one that is already there, so the row keeps that row's class and every value it does not set. `cvr table add --table DT_EnemyParameter --from Skeleton --row MySkeleton --set MinHealth=40` writes a copy and reads it back.
+
+**Measured on his source project.**
+
+| What | Number |
+| --- | --- |
+| `DT_EnemyParameter` | 58,734 bytes, **73 rows** |
+| a new row `MySkeleton` from `Skeleton`, health 40 and 400 | **59,424 bytes**, **74 rows**, **0 other rows changed** |
+| the new row's class | the template's own `SpawnClass`, so it names a class the game has |
+| refusals | a template that is not there, a name the table holds, a read-only value, a write inside `Content/DataTable` |
+
+**Where it lands.** A table row is a cooked package in the shipped game, so this row is a change to his **source project**, which the editor cooks. It does not reach the running game without a cook. Nothing here writes into the game's own table folder.
+
+**Three buttons, three tools.** `row_enemy_new`, `row_weapon_new` and `row_ability_new` (**36 tools**), each with its own table, the route `POST /api/table/add`, and the **Copy this row into a new row** block on the Game data page. The block shows the template's own values, sends only the ones you change, and says in one line that the game needs a cook.
+
+**Test.** `RowAddTests` (6): a missing template, a name that is taken, a read-only value and a write in the game's table folder are refused; a real new enemy row reads back with its new values, keeps the template's class, and leaves every other row equal; a dry run keeps nothing.
 
 ---
 

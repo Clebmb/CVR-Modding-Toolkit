@@ -95,6 +95,46 @@ public sealed partial class ServerSession
         }
     }
 
+    /// <summary>Add one row to a table as a copy of one that is there, with values you give.</summary>
+    public object TableAdd(string? key, string? template, string? row, IReadOnlyDictionary<string, string>? values, bool dryRun, string? output)
+    {
+        string game = RequireGame();
+
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(template) || string.IsNullOrWhiteSpace(row))
+        {
+            throw new SessionException("row_add_missing", "a table, a row to copy and a name for the new row are needed.", 400);
+        }
+
+        string target = output ?? TablePath(key);
+
+        try
+        {
+            TableAddResult result = GameTables.AddRow(game, key, template, row, values ?? new Dictionary<string, string>(), target, dryRun);
+
+            return new
+            {
+                result.Table,
+                result.Template,
+                result.Row,
+                result.Output,
+                result.Backup,
+                result.DryRun,
+                result.BytesBefore,
+                result.BytesAfter,
+                result.RowsBefore,
+                result.RowsAfter,
+                result.Changed,
+                result.OtherRowsUnchanged,
+                result.Summary,
+                report = Table(key),
+            };
+        }
+        catch (TableException error)
+        {
+            throw new SessionException("bad_row_add", error.Message);
+        }
+    }
+
     /// <summary>Where a table copy goes: beside the workspace, never in the game folder.</summary>
     private string TablePath(string key)
     {

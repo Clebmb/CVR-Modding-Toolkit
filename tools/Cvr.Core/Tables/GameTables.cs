@@ -70,6 +70,28 @@ public sealed record TableWriteResult(
     bool OtherValuesUnchanged,
     string Summary);
 
+/// <summary>One value of a new row: the value the template held, and the value asked for.</summary>
+public sealed record TableRowValue(string Field, string Before, string After);
+
+/// <summary>
+/// What one added row did: the template it came from, the values it changed, and
+/// the checks the written copy passed.
+/// </summary>
+public sealed record TableAddResult(
+    string Table,
+    string Template,
+    string Row,
+    string Output,
+    string? Backup,
+    bool DryRun,
+    long BytesBefore,
+    long BytesAfter,
+    int RowsBefore,
+    int RowsAfter,
+    IReadOnlyList<TableRowValue> Changed,
+    bool OtherRowsUnchanged,
+    string Summary);
+
 /// <summary>
 /// Reads any DataTable in the game folder and sets one value in a copy. No editor
 /// and no game: a table is an ordinary package, and a value this build understands
@@ -295,6 +317,154 @@ public static class GameTables
     }
 
     /// <summary>
+    /// Add one row to a copy of a table. The row starts as a copy of one that is
+    /// already there, which keeps its class and every value it does not set, and the
+    /// values asked for are written on top. A name the table already holds is
+    /// refused, and so is a value this build does not write.
+    /// </summary>
+    public static TableAddResult AddRow(
+        string gameFolder,
+        string key,
+        string template,
+        string row,
+        IReadOnlyDictionary<string, string> values,
+        string output,
+        bool dryRun = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(template);
+        ArgumentException.ThrowIfNullOrWhiteSpace(row);
+        ArgumentException.ThrowIfNullOrWhiteSpace(output);
+        ArgumentNullException.ThrowIfNull(values);
+
+        string name = row.Trim();
+
+        if (name.Length == 0)
+        {
+            throw new TableException("a new row needs a name, so nothing was written");
+        }
+
+        string path = PathOf(gameFolder, key);
+        string target = System.IO.Path.GetFullPath(output);
+        string? folder = System.IO.Path.GetDirectoryName(target);
+
+        if (folder is null) throw new TableException($"'{target}' is not a file path");
+
+        RefuseGameWrite(gameFolder, target);
+
+        UAsset asset = Load(path);
+        DataTableExport data = TableOf(asset, path);
+        List<StructPropertyData> rows = RowList(data);
+        IReadOnlyList<GameTableRow> before = Rows(data, asset);
+
+        StructPropertyData from = rows.FirstOrDefault(item => string.Equals(item.Name.ToString(), template, StringComparison.OrdinalIgnoreCase))
+            ?? throw new TableException($"the table has no row named '{template}' to copy, so nothing was written");
+
+        if (rows.Any(item => string.Equals(item.Name.ToString(), name, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new TableException($"the table already holds a row named '{name}', so nothing was written");
+        }
+
+        StructPropertyData copy = (StructPropertyData)Clone(from);
+        copy.Name = new FName(asset, name, 0);
+
+        var changed = new List<TableRowValue>();
+
+        foreach ((string field, string value) in values)
+        {
+            PropertyData column = (copy.Value ?? new List<PropertyData>())
+                .FirstOrDefault(item => string.Equals(Clean(item.Name.ToString()), field, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(item.Name.ToString(), field, StringComparison.OrdinalIgnoreCase))
+                ?? throw new TableException($"{template} has no value named '{field}', so nothing was written");
+
+            if (!ActorProperties.CanWrite(column, string.Empty))
+            {
+                throw new TableException(
+                    $"{template}.{Clean(column.Name.ToString())} is a {column.GetType().Name}, which this build reads but does not write, so nothing was written");
+            }
+
+            string was = ActorProperties.Format(column, string.Empty);
+            string now;
+
+            try
+            {
+                now = ActorProperties.Set(asset, column, string.Empty, value);
+            }
+            catch (RoomEditException error)
+            {
+                throw new TableException(error.Message);
+            }
+
+            changed.Add(new TableRowValue(Clean(column.Name.ToString()), was, now));
+        }
+
+        rows.Add(copy);
+
+        Directory.CreateDirectory(folder);
+
+        string temp = System.IO.Path.Combine(folder, "." + System.IO.Path.GetFileName(target) + ".row-" + Guid.NewGuid().ToString("n")[..8]);
+
+        try
+        {
+            asset.Write(temp);
+
+            UAsset written = Load(temp);
+            DataTableExport table = TableOf(written, temp);
+            IReadOnlyList<GameTableRow> after = Rows(table, written);
+
+            if (after.Count != before.Count + 1)
+            {
+                throw new TableException($"the copy holds {after.Count} rows where {before.Count + 1} were asked for, so nothing was written");
+            }
+
+            GameTableRow? made = after.FirstOrDefault(item => item.Name == name)
+                ?? throw new TableException($"the new row '{name}' does not read back, so nothing was written");
+
+            foreach (TableRowValue value in changed)
+            {
+                string? now = made.Fields.FirstOrDefault(item => string.Equals(item.Name, value.Field, StringComparison.Ordinal))?.Value;
+
+                if (!string.Equals(now, value.After, StringComparison.Ordinal))
+                {
+                    throw new TableException($"{name}.{value.Field} read back as '{now}' instead of '{value.After}', so nothing was written");
+                }
+            }
+
+            bool others = SameRows(before, after, name);
+
+            if (!others)
+            {
+                throw new TableException("a row other than the new one changed on write, so nothing was written");
+            }
+
+            long bytesAfter = new FileInfo(temp).Length;
+            string summary = dryRun
+                ? $"dry run: {key} would gain the row {name} from {template}; nothing was written"
+                : $"{key}: the row {name} was added from {template} with {changed.Count} value(s) changed";
+
+            if (dryRun)
+            {
+                return new TableAddResult(key, template, name, target, null, true, new FileInfo(path).Length, bytesAfter, before.Count, after.Count, changed, others, summary);
+            }
+
+            string? backup = null;
+
+            if (File.Exists(target))
+            {
+                backup = target + ".bak";
+                File.Copy(target, backup, overwrite: true);
+            }
+
+            File.Move(temp, target, overwrite: true);
+
+            return new TableAddResult(key, template, name, target, backup, false, new FileInfo(path).Length, new FileInfo(target).Length, before.Count, after.Count, changed, others, summary);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    /// <summary>
     /// The asset path of one soft object value, for every row that sets it. A table
     /// shows an asset as the word <c>asset</c> in the page; a rule needs the path the
     /// row points at, so it can ask whether that package is in the game folder.
@@ -389,6 +559,59 @@ public static class GameTables
         return rows is System.Collections.IEnumerable list
             ? list.OfType<StructPropertyData>().ToList()
             : new List<StructPropertyData>();
+    }
+
+    /// <summary>
+    /// The row list itself, so one row can be added. The table holds it in a field a
+    /// caller cannot reach through the public shape, exactly as the reader does.
+    /// </summary>
+    private static List<StructPropertyData> RowList(DataTableExport table)
+    {
+        object? held = typeof(DataTableExport)
+            .GetField("Table", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(table);
+
+        object? rows = held?.GetType().GetField("Data", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(held)
+            ?? held?.GetType().GetProperty("Data", BindingFlags.Public | BindingFlags.Instance)?.GetValue(held);
+
+        return rows as List<StructPropertyData>
+            ?? throw new TableException("this table keeps its rows in a shape this build cannot add to, so nothing was written");
+    }
+
+    /// <summary>A property and every value under it, with no shared lists with the original.</summary>
+    private static PropertyData Clone(PropertyData property)
+    {
+        PropertyData copy = (PropertyData)property.Clone();
+
+        switch (copy)
+        {
+            case StructPropertyData structure when structure.Value is not null:
+                structure.Value = structure.Value.Select(Clone).ToList();
+                break;
+            case ArrayPropertyData array when array.Value is not null:
+                array.Value = array.Value.Select(Clone).ToArray();
+                break;
+        }
+
+        return copy;
+    }
+
+    /// <summary>True when every row other than the new one reads back as it was.</summary>
+    private static bool SameRows(IReadOnlyList<GameTableRow> before, IReadOnlyList<GameTableRow> after, string added)
+    {
+        foreach (GameTableRow row in before)
+        {
+            GameTableRow? now = after.FirstOrDefault(item => item.Name == row.Name);
+
+            if (now is null || now.Fields.Count != row.Fields.Count) return false;
+
+            for (int index = 0; index < row.Fields.Count; index++)
+            {
+                if (row.Fields[index].Column != now.Fields[index].Column) return false;
+                if (row.Fields[index].Value != now.Fields[index].Value) return false;
+            }
+        }
+
+        return !before.Any(row => row.Name == added);
     }
 
     private static IReadOnlyList<GameTableRow> Rows(DataTableExport table, UAsset asset) =>

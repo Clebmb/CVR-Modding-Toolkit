@@ -19,7 +19,7 @@ import { StartsPanel } from "./StartsPanel";
 import { DropsPanel } from "./DropsPanel";
 import { GatePanel } from "./GatePanel";
 import { SavesPanel } from "./SavesPanel";
-import type { GameTableField, GameTableReport, GameTableRow, TableWriteResult, TablesResult } from "./types";
+import type { GameTableField, GameTableReport, GameTableRow, TableAddResult, TableWriteResult, TablesResult } from "./types";
 
 type Notice = { kind: "ok" | "error"; text: string };
 
@@ -43,6 +43,10 @@ export function TablesPage({ onNotice }: Props) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [dryRun, setDryRun] = useState(false);
   const [last, setLast] = useState<TableWriteResult | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newValues, setNewValues] = useState<Record<string, string>>({});
+  const [added, setAdded] = useState<TableAddResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,6 +76,9 @@ export function TablesPage({ onNotice }: Props) {
     setRowName(null);
     setLast(null);
     setDraft({});
+    setAddOpen(false);
+    setAdded(null);
+    setNewValues({});
     setBusy(true);
 
     try {
@@ -112,6 +119,41 @@ export function TablesPage({ onNotice }: Props) {
   const row = useMemo(() => report?.rows.find((item) => item.name === rowName) ?? null, [report, rowName]);
 
   const groups = useMemo(() => groupFields(report, row), [report, row]);
+
+  async function addRow() {
+    if (!key || !row) return;
+
+    const name = newName.trim();
+
+    if (name.length === 0) return;
+
+    const values: Record<string, string> = {};
+
+    for (const [field, value] of Object.entries(newValues)) {
+      if (value !== row.fields.find((item) => item.name === field)?.value) values[field] = value;
+    }
+
+    setBusy(true);
+
+    try {
+      const result = await api.tableAdd(key, row.name, name, values, dryRun);
+      setAdded(result);
+      setError(null);
+      onNotice({ kind: "ok", text: result.summary });
+
+      if (!result.dryRun) {
+        setAddOpen(false);
+        await open(key);
+        setRowName(name);
+      }
+    } catch (problem) {
+      const text = describe(problem);
+      setError(text);
+      onNotice({ kind: "error", text });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save(field: GameTableField) {
     if (!key || !row) return;
@@ -652,6 +694,100 @@ export function TablesPage({ onNotice }: Props) {
                     <div className="mono">copy {last.output}</div>
                   </div>
                 )}
+
+                <div className="sheet-group" data-row-add="true">
+                  <div className="sheet-group__title">Copy this row into a new row</div>
+
+                  {!addOpen && (
+                    <button
+                      className="btn btn--sm"
+                      data-row-add-open="true"
+                      onClick={() => {
+                        setAddOpen(true);
+                        setNewName(`${row.name}_new`);
+                        setNewValues({});
+                        setAdded(null);
+                      }}
+                    >
+                      New row from {row.name}
+                    </button>
+                  )}
+
+                  {addOpen && (
+                    <>
+                      <div className="sheet-field">
+                        <div className="sheet-field__head">
+                          <span className="sheet-field__label">New row name</span>
+                          <span className="sheet-field__name mono">row name</span>
+                          <span className="kind kind--name">name</span>
+                        </div>
+                        <div className="sheet-field__value">
+                          <input value={newName} spellCheck={false} onChange={(event) => setNewName(event.target.value)} data-row-add-name="true" />
+                        </div>
+                      </div>
+
+                      <div className="sheet-fields">
+                        {row.fields
+                          .filter((field) => field.editable)
+                          .slice(0, 12)
+                          .map((field) => {
+                            const value = newValues[field.name] ?? field.value;
+                            const changed = value !== field.value;
+
+                            return (
+                              <div className={`sheet-field${changed ? "" : " is-read"}`} key={field.name} data-row-add-field={field.name}>
+                                <div className="sheet-field__head">
+                                  <span className="sheet-field__label">{field.label}</span>
+                                  <span className="sheet-field__name mono">{field.name}</span>
+                                  <span className={`kind kind--${field.kind}`}>{field.kind}</span>
+                                </div>
+                                <div className="sheet-field__value">
+                                  <input
+                                    className={changed ? "is-changed" : ""}
+                                    value={value}
+                                    spellCheck={false}
+                                    onChange={(event) => setNewValues({ ...newValues, [field.name]: event.target.value })}
+                                  />
+                                  <span className="mono">{changed ? "changed" : "as it is"}</span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+
+                      <div className="sheet-field__value">
+                        <button
+                          className="btn btn--sm"
+                          disabled={busy || newName.trim().length === 0}
+                          data-row-add-go="true"
+                          onClick={() => void addRow()}
+                        >
+                          {dryRun ? "Check the new row" : "Add the row"}
+                        </button>
+                        <button className="btn btn--ghost btn--sm" onClick={() => setAddOpen(false)} disabled={busy}>
+                          Cancel
+                        </button>
+                      </div>
+
+                      <div className="note">
+                        The new row starts as a copy of <span className="mono">{row.name}</span>, so it keeps that row's class and every value you do not
+                        change. A name the table already holds is refused. The game loads cooked packages only, so this row needs a cook before the game can
+                        read it.
+                      </div>
+                    </>
+                  )}
+
+                  {added && (
+                    <div className="note note--ok" data-row-added={added.row}>
+                      <strong>{added.summary}</strong>
+                      <div className="mono">
+                        rows {added.rowsBefore} → {added.rowsAfter} · bytes {added.bytesBefore} → {added.bytesAfter} · other rows unchanged{" "}
+                        {String(added.otherRowsUnchanged)}
+                        {added.dryRun ? " · a dry run, nothing kept" : ` · copy ${added.output}`}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 <div className="note">
                   A row holds only the values it sets, so a room can show fewer values than the sheet lists. The game's own table is never

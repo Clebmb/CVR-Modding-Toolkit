@@ -1091,7 +1091,7 @@ internal static class Program
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine($"{ToolName}: table needs a word: list, show or set.");
+            Console.Error.WriteLine($"{ToolName}: table needs a word: list, show, set or add.");
             return Usage(2);
         }
 
@@ -1102,6 +1102,8 @@ internal static class Program
         string? field = null;
         string? value = null;
         string? output = null;
+        string? from = null;
+        var sets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         bool json = false;
         bool dryRun = false;
 
@@ -1117,6 +1119,22 @@ internal static class Program
                     break;
                 case "--row":
                     if (!TryValue(args, ref index, "--row", out row)) return Usage(2);
+                    break;
+                case "--from":
+                    if (!TryValue(args, ref index, "--from", out from)) return Usage(2);
+                    break;
+                case "--set":
+                    if (!TryValue(args, ref index, "--set", out string? pair)) return Usage(2);
+
+                    int equals = pair!.IndexOf('=', StringComparison.Ordinal);
+
+                    if (equals <= 0)
+                    {
+                        Console.Error.WriteLine($"{ToolName}: --set needs a value as Field=Value, for example Health=40.");
+                        return Usage(2);
+                    }
+
+                    sets[pair[..equals]] = pair[(equals + 1)..];
                     break;
                 case "--field":
                     if (!TryValue(args, ref index, "--field", out field)) return Usage(2);
@@ -1247,7 +1265,41 @@ internal static class Program
                 return 0;
             }
 
-            Console.Error.WriteLine($"{ToolName}: unknown table action '{action}'. Use list, show or set.");
+            if (action == "add")
+            {
+                if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(from)
+                    || string.IsNullOrWhiteSpace(row) || string.IsNullOrWhiteSpace(output))
+                {
+                    Console.Error.WriteLine($"{ToolName}: table add needs --table, --from <a row that is there>, --row <the new name> and --out.");
+                    return Usage(2);
+                }
+
+                TableAddResult result = GameTables.AddRow(game!, key!, from!, row!, sets, output!, dryRun);
+
+                if (json)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+                    return 0;
+                }
+
+                Console.WriteLine($"table      : {result.Table}");
+                Console.WriteLine($"change     : {result.Summary}");
+                Console.WriteLine($"rows       : {result.RowsBefore} -> {result.RowsAfter}");
+                Console.WriteLine($"bytes      : {result.BytesBefore} -> {result.BytesAfter}");
+                Console.WriteLine($"output     : {result.Output}");
+
+                foreach (TableRowValue changed in result.Changed)
+                {
+                    Console.WriteLine($"  {changed.Field,-20} {changed.Before} -> {changed.After}");
+                }
+
+                Console.WriteLine($"checks     : other rows unchanged {result.OtherRowsUnchanged}{(result.DryRun ? ", dry run" : string.Empty)}");
+                Console.WriteLine("note       : the row is a copy of one that is there, so it names the same class; the game needs a cook to load it.");
+
+                return 0;
+            }
+
+            Console.Error.WriteLine($"{ToolName}: unknown table action '{action}'. Use list, show, set or add.");
             return 2;
         }
         catch (TableException error)
@@ -5734,6 +5786,7 @@ internal static class Program
               {{ToolName}} table list --game <folder> [--json]
               {{ToolName}} table show --game <folder> --table <key> [--row <name>] [--json]
               {{ToolName}} table set --game <folder> --table <key> --row <name> --field <name> --value <v> --out <file.uasset> [--dry-run]
+              {{ToolName}} table add --game <folder> --table <key> --from <row that is there> --row <new name> [--set Field=Value ...] --out <file.uasset> [--dry-run]
               {{ToolName}} mods list --game <folder> [--json]
               {{ToolName}} mods remove <pack name> --game <folder> --confirm
               {{ToolName}} stored list --install <folder> [--json]
@@ -5794,6 +5847,7 @@ internal static class Program
               drop set       set one value of one drop row, in a copy of the table
               table list     every DataTable in the game folder, and which have a sheet
               table show     one table, or one row of it, with plain names and the sheet groups
+              table add      add a row to a table as a copy of one that is there, with values you give
               table set      set one value of one table row, read it back, and compare every other value
               save info      read a save file: header, properties, and a byte round trip
               seed           the layout a seed picks from Maps, and the index of the one draw

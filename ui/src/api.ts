@@ -29,6 +29,7 @@ import type {
   DropsResult,
   GameTableReport,
   TablesResult,
+  TableAddResult,
   TableWriteResult,
   TilesResult,
   TileWriteResult,
@@ -136,6 +137,8 @@ export const api = {
   table: (key: string) => call<GameTableReport>(`/api/table?key=${encodeURIComponent(key)}`),
   tableSet: (key: string, row: string, field: string, value: string, dryRun: boolean) =>
     call<TableWriteResult>("/api/table/set", { key, row, field, value, dryRun }),
+  tableAdd: (key: string, template: string, row: string, values: Record<string, string>, dryRun: boolean) =>
+    call<TableAddResult>("/api/table/add", { key, template, row, values, dryRun }),
   gate: () => call<GateResult>("/api/gate"),
   sound: () => call<SoundResult>("/api/sound"),
   soundSet: (room: string, track: string, dryRun: boolean) =>

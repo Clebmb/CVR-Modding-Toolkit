@@ -161,6 +161,9 @@ public static class CvrServer
         app.MapPost("/api/table/set", (HttpContext context, TableSetRequest body, ServerSession s) =>
             Handle(context, () => s.TableSet(body.Key, body.Row, body.Field, body.Value, body.DryRun, body.Output)));
 
+        app.MapPost("/api/table/add", (HttpContext context, TableAddRequest body, ServerSession s) =>
+            Handle(context, () => s.TableAdd(body.Key, body.Template, body.Row, body.Values, body.DryRun, body.Output)));
+
         app.MapGet("/api/gate", (HttpContext context, ServerSession s) => Handle(context, () => s.Gate()));
 
         app.MapGet("/api/layers", (HttpContext context, string? room, ServerSession s) => Handle(context, () => s.Layers(room)));
@@ -491,6 +494,9 @@ public static class CvrServer
             ["/api/tables"] = Get("Every DataTable in the game folder, with the room sheet and the enemy sheet."),
             ["/api/table"] = Get("One table: every row and value, grouped by its sheet when it has one. ?key=DT_RoomParameter"),
             ["/api/table/set"] = Post("Set one value of one table row in a copy, read it back, and compare every other value.", "key", "row", "field", "value", "dryRun", "output"),
+            ["/api/table/add"] = Post("Add a row to a table as a copy of one that is there, with values you give, and read the copy back.", "key", "template", "row", "values", "dryRun", "output"),
+            ["/api/room/tiles"] = Get("The tile grid of one room layer: its size, its used cells and every cell."),
+            ["/api/room/tile"] = Post("Paint one cell with one tile, or take the tile away, in a copy of the layer package.", "room", "layer", "x", "y", "tile", "flip", "erase", "dryRun", "output"),
             ["/api/chests"] = Get("The rooms of the open layout, and the chests of one of them when room is named."),
             ["/api/chest/set"] = Post("Set one value of one chest in a copy of the room package, and read the copy back.", "room", "actor", "field", "value", "dryRun", "output"),
             ["/api/room/move"] = Post("Move an actor in a copy of the room package, and turn it when a rotation is given.", "room", "actor", "x", "y", "z", "pitch", "yaw", "roll", "output"),
@@ -578,6 +584,8 @@ public static class CvrServer
     public sealed record RoomPlaceRequest(string? Room, string? Actor, string? Target, double X, double Y, double Z, double? Pitch = null, double? Yaw = null, double? Roll = null, string? Output = null);
 
         public sealed record RoomTileRequest(string? Room, string? Layer, int X, int Y, int? Tile, int Flip = 0, bool Erase = false, bool DryRun = false, string? Output = null);
+
+        public sealed record TableAddRequest(string? Key, string? Template, string? Row, Dictionary<string, string>? Values, bool DryRun = false, string? Output = null);
 
             public sealed record DropRequest(string? Table, string? Row, string? Field, string? Value, string? Output, bool DryRun = false);
 

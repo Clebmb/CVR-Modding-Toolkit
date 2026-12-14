@@ -1255,6 +1255,30 @@ export type InstalledPak = {
   summary: string;
 };
 
+/// <summary>One value of a new row: what the template held, and what was asked for.</summary>
+export type TableRowValue = {
+  field: string;
+  before: string;
+  after: string;
+};
+
+/// <summary>One added row, and the checks the copy passed.</summary>
+export type TableAddResult = {
+  table: string;
+  template: string;
+  row: string;
+  output: string;
+  backup: string | null;
+  dryRun: boolean;
+  bytesBefore: number;
+  bytesAfter: number;
+  rowsBefore: number;
+  rowsAfter: number;
+  changed: TableRowValue[];
+  otherRowsUnchanged: boolean;
+  summary: string;
+};
+
 /// <summary>One tile layer of a room: its size and how many cells hold a tile.</summary>
 export type TileLayerInfo = {
   layer: string;

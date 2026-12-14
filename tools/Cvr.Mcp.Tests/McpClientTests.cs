@@ -51,6 +51,9 @@ public sealed class McpClientTests : IAsyncLifetime
         ["table_list"] = "table list",
         ["table_show"] = "table show",
         ["table_set"] = "table set",
+        ["row_enemy_new"] = "table add DT_EnemyParameter",
+        ["row_weapon_new"] = "table add Item/DT_WeaponParameter",
+        ["row_ability_new"] = "table add Item/DT_SpecialParameter",
         ["save_read"] = "save info",
     };
 
@@ -122,7 +125,7 @@ public sealed class McpClientTests : IAsyncLifetime
         Assert.Contains("layout duplicate", commands);
         Assert.Contains("table set", commands);
         Assert.Contains("save info", commands);
-        Assert.Equal(33, ToolCommands.Count);
+        Assert.Equal(36, ToolCommands.Count);
     }
 
     [Fact]

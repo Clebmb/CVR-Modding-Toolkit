@@ -155,6 +155,117 @@ public static class GameDataTools
         }
     }
 
+    [McpServerTool(Name = "row_enemy_new", ReadOnly = false, Idempotent = false)]
+    [Description("Add a row to the enemy table as a copy of one that is there, with values you give. The row keeps the template's class, so it names an enemy class the game already has. Nothing is written into the game's table folder, and the game needs a cook to load the row.")]
+    public static string RowEnemyNew(
+        [Description("The game folder.")] string game,
+        [Description("The row to copy, such as Skeleton.")] string template,
+        [Description("The name of the new row.")] string row,
+        [Description("Values to change, as Field=Value, for example Health=40. Only a value this build writes is accepted.")] string[]? values = null,
+        [Description("Where to write the copy. It must not be in the game's table folder.")] string? output = null,
+        [Description("Check the write and keep nothing. True by default.")] bool dryRun = true,
+        [Description("Write the file. A dry run needs no confirm; a kept write needs confirm true.")] bool confirm = false) =>
+        NewRow("row_enemy_new", game, "DT_EnemyParameter", template, row, values, output, dryRun, confirm);
+
+    [McpServerTool(Name = "row_weapon_new", ReadOnly = false, Idempotent = false)]
+    [Description("Add a row to the weapon table as a copy of one that is there, with values you give. The row keeps the template's class and animation. Nothing is written into the game's table folder, and the game needs a cook to load the row.")]
+    public static string RowWeaponNew(
+        [Description("The game folder.")] string game,
+        [Description("The row to copy.")] string template,
+        [Description("The name of the new row.")] string row,
+        [Description("Values to change, as Field=Value.")] string[]? values = null,
+        [Description("Where to write the copy. It must not be in the game's table folder.")] string? output = null,
+        [Description("Check the write and keep nothing. True by default.")] bool dryRun = true,
+        [Description("Write the file. A dry run needs no confirm; a kept write needs confirm true.")] bool confirm = false) =>
+        NewRow("row_weapon_new", game, "Item/DT_WeaponParameter", template, row, values, output, dryRun, confirm);
+
+    [McpServerTool(Name = "row_ability_new", ReadOnly = false, Idempotent = false)]
+    [Description("Add a row to the ability table as a copy of one that is there, with values you give. The row keeps the template's class. Nothing is written into the game's table folder, and the game needs a cook to load the row.")]
+    public static string RowAbilityNew(
+        [Description("The game folder.")] string game,
+        [Description("The row to copy.")] string template,
+        [Description("The name of the new row.")] string row,
+        [Description("Values to change, as Field=Value.")] string[]? values = null,
+        [Description("Where to write the copy. It must not be in the game's table folder.")] string? output = null,
+        [Description("Check the write and keep nothing. True by default.")] bool dryRun = true,
+        [Description("Write the file. A dry run needs no confirm; a kept write needs confirm true.")] bool confirm = false) =>
+        NewRow("row_ability_new", game, "Item/DT_SpecialParameter", template, row, values, output, dryRun, confirm);
+
+    /// <summary>One new row, from one of the three row tools, through the one core call.</summary>
+    private static string NewRow(
+        string tool,
+        string game,
+        string table,
+        string template,
+        string row,
+        string[]? values,
+        string? output,
+        bool dryRun,
+        bool confirm)
+    {
+        var pairs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string pair in values ?? Array.Empty<string>())
+        {
+            int equals = pair.IndexOf('=', StringComparison.Ordinal);
+
+            if (equals <= 0)
+            {
+                throw new McpException($"'{pair}' is not a value: write it as Field=Value, for example Health=40.");
+            }
+
+            pairs[pair[..equals]] = pair[(equals + 1)..];
+        }
+
+        if (dryRun && string.IsNullOrWhiteSpace(output))
+        {
+            output = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cvr-row-" + Guid.NewGuid().ToString("n")[..8] + ".uasset");
+        }
+
+        if (!dryRun)
+        {
+            WriteGuard.Check(output ?? string.Empty, confirm, tool);
+        }
+
+        if (!dryRun && string.IsNullOrWhiteSpace(output))
+        {
+            throw new McpException("a kept write needs an output path outside the game's table folder; call again with output set, or leave dryRun true.");
+        }
+
+        try
+        {
+            TableAddResult result = GameTables.AddRow(game, table, template, row, pairs, output!, dryRun);
+
+            if (!dryRun && File.Exists(result.Output))
+            {
+                byte[] written = File.ReadAllBytes(result.Output);
+                WriteGuard.Record(tool, result.Output, written.Length, Cvr.Core.Editing.FileBackup.HashBytes(written));
+            }
+
+            return Text(new
+            {
+                result.Table,
+                result.Template,
+                result.Row,
+                result.Output,
+                result.Backup,
+                result.DryRun,
+                result.BytesBefore,
+                result.BytesAfter,
+                result.RowsBefore,
+                result.RowsAfter,
+                result.Changed,
+                result.OtherRowsUnchanged,
+                result.Summary,
+                written = !dryRun && File.Exists(result.Output),
+            });
+        }
+        catch (TableException error)
+        {
+            throw new McpException(error.Message);
+        }
+    }
+
     [McpServerTool(Name = "save_read", ReadOnly = true, Idempotent = true)]
     [Description("Read a GVAS save without Unreal: the class, the engine, every property it holds, the flags and item entries, what was not read, and whether reading then writing gives the same bytes. It never writes.")]
     public static string SaveRead([Description("The save file, such as Saved/SaveGames/Data0.sav.")] string file)

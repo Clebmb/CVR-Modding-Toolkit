@@ -59,6 +59,12 @@ Every tool has one CLI command behind it. Nothing is implemented twice.
 | `seed_compare` | `seed save` | what a save names, against what the seed picks |
 | `index_build` | `index build` | what the game folder holds |
 | `areas` | `areas` | the 14 area codes and their colours |
+| `table_list` | `table list` | every DataTable in the game folder |
+| `table_show` | `table show` | one table, every row and every value |
+| `table_set` | `table set` | set one value of one row, in a copy |
+| `row_enemy_new` | `table add DT_EnemyParameter` | add an enemy row as a copy of one that is there |
+| `row_weapon_new` | `table add Item/DT_WeaponParameter` | add a weapon row as a copy of one that is there |
+| `row_ability_new` | `table add Item/DT_SpecialParameter` | add an ability row as a copy of one that is there |
 
 Paths are full paths. Every edit tool takes an `output` path and writes a new
 file; nothing is edited in place. `layout_import` refuses a layout with errors
