@@ -174,22 +174,22 @@ Every phase below is built **once, in `Cvr.Core`**, and given **two faces in the
 
 ## 8. Part three, in build order: phases 68 to 81
 
-Each row: what it builds, what proves it, and whether it needs him. **A** = works without a cook; **B** = needs a cook or a loader. **68, 69, 81 and 83 are built. 70 to 80 are held**, because under his settled answer nothing they write can land in the game.
+Each row: what it builds, what proves it, and whether it needs him. **A** = works without a cook; **B** = needs a cook or a loader. **68, 69, 70, 73 and 83 are built. 79 and 81 are built in part. 71, 72, 74 to 78 and 80 are held**, and each held row says why: most write a file the shipped game cannot read without a cook.
 
 | Phase | What it builds | Proof | Needs him | Buttons ⇄ tools |
 | --- | --- | --- | --- | --- |
 | **68** | **Built.** Castle map reader and writer: the `.cvr` format above, both maps, flag preserved. `cvr layout set <file.cvr> --room … --x … --z … --out …` moves one room in the file the game reads | `MAP_000.cvr` writes back **2040 bytes, identical, sha256 `8d5edc7a…`**; `MAP_001.cvr` writes back **2128 bytes, identical, sha256 `6e0efc06…`**; a move of `DAC_000` from (−10, 2) to (5, 5) changes **5 bytes from offset 31** and nothing else, and the copy reads back with the room at (5, 5). A name that is missing, empty, non-ASCII, over 255, or held twice is refused, and a written file that would not read back is not written | no | **Castle map** / **Move room** / **Write map copy** ⇄ `layout set` (tool `map_room_move` comes with 69's page) |
 | **69** | **Built.** Castle map page and the map editor on it: both layouts, zoom to fit, move, add, pair, duplicate, remove, save-room, undo, redo, write a copy, and **install into `Maps` with a backup**. New in this phase: `layout_install` (tool and command), the confirm gate and the prior file kept as `.cvr.bak` | install `MAP_000.cvr` (2,040 bytes, 118 rooms) into a folder with no map: written, no backup. Install `MAP_001.cvr` (2,128 bytes, 122 rooms) over it: 2,128 bytes written and the 2,040-byte file kept as `MAP_000.cvr.bak` with its sha256. Without confirm: refused, nothing written | no | **Install to game** ⇄ `layout_install`; the rest of the page keeps its existing pairs |
-| **70** | Room grid editor: draw and erase cells on FG, BG1, BG2 of a **source** room, choose tile set and tile | write `DAC_000_BG1` with 3 cells changed, read back, prove all other bytes equal | no | **Room grid** / **Paint tile** / **Erase tile** / **Save room copy** ⇄ `room_grid_read`, `room_tile_paint`, `room_tile_erase`, `room_grid_write` |
+| **70** | **Built.** Room grid editor: draw and erase cells on FG, BG1, BG2 of a **source** room, choose tile set and tile | write `DAC_000_BG1` with 3 cells changed, read back, prove all other bytes equal | no | **Room grid** / **Paint tile** / **Erase tile** / **Save room copy** ⇄ `room_grid_read`, `room_tile_paint`, `room_tile_erase`, `room_grid_write` |
 | **71** | Platform and ledge tools: a platform writes `TS_Collision` cells; a ledge paints the FG collision layer; a slope is refused with a sentence | paint a 6-cell platform, read the body setup back and count the boxes (+6), prove the 321 → 327 change | no | **Platform** / **Ledge** / **Collision check** ⇄ `room_platform_add`, `room_ledge_paint`, `room_collision_check` |
 | **72** | Placeable palette: clone a real actor from a room as a template (enemy placeholder, chest, candle, save station, moving platform, player start) and place it | place a Skeleton placeholder at (1024, 0, 448), read the room back: 17 actors, new actor's fields equal the template's | no | **Place object** / **Place enemy** / **Clone from room** ⇄ `room_actor_place`, `room_enemy_place`, `room_actor_clone` |
-| **73** | Custom enemy, weapon and ability rows: a wizard that copies an existing row, changes the values, and names an existing class | add enemy row `MySkeleton` naming `BP_Skeleton_C`, read it back; show the row's bytes changed and the count 73 → 74 | no | **New enemy** / **New weapon** / **New ability** ⇄ `row_enemy_new`, `row_weapon_new`, `row_ability_new` |
+| **73** | **Built.** Custom enemy, weapon and ability rows: a wizard that copies an existing row, changes the values, and names an existing class | add enemy row `MySkeleton` naming `BP_Skeleton_C`, read it back; show the row's bytes changed and the count 73 → 74 | no | **New enemy** / **New weapon** / **New ability** ⇄ `row_enemy_new`, `row_weapon_new`, `row_ability_new` |
 | **74** | Custom item and equipment rows, with an icon slot: a row in `DT_ItemParameter` plus the kind row; icon index must be a free slot in the 745-row atlas | add item `MyPotion` (Consumable), read back; a used icon index is refused with the name that holds it | no | **New item** / **New equipment** / **Check icon** ⇄ `row_item_new`, `row_equipment_new`, `row_icon_check` |
 | **75** | Cook handoff: collect every changed source asset into one folder, write a one-page cook list (asset paths in order), then take the cooked output and pack it | pack a real cooked file the user brings, read the pak back, show its entry count and hash | **yes**: one cook, one file back | **Prepare cook** / **Pack cooked files** ⇄ `cook_prepare`, `cook_pack` |
 | **76** | The pak mount proof: install the pak from 75 beside `CVR-Windows.pak`, list containers before and after, undo | one game run with the pak in place; the toolkit reports the game's own mount lines or absence of them | **yes**: one game run | **Install test pak** / **Remove test pak** ⇄ `pak_install_test`, `pak_remove_test` |
 | **77** | Cooked-package writer probe: try to write one cooked `DataTable` package by hand (no editor), and stop at the first fact it cannot make | a written package either opens in the game or says which field it cannot build; the probe has a stop rule and records it | no | **Cooked writer probe** ⇄ `cooked_writer_probe` |
 | **78** | Texture path: replace the 27 whole PNGs at the same size; then a BC1 block writer, so a cooked texture's pixels can be replaced at the same size | replace one 32 × 6 texture and read it back; then encode 6 blocks of BC1 from a PNG and decode them back to 3 colours each | no | **Replace texture** / **Encode block** ⇄ `texture_replace`, `texture_block_encode` |
-| **79** | Custom music: measure whether any wav the game reads can be built without its codec, and either build a track swap or refuse with the numbers | a track whose declared size and stored size both fit, or a refusal that names the codec gap | no | **New track** / **Track check** ⇄ `music_track_new`, `music_track_check` |
+| **79** | **Built in part.** Custom music: measure whether any wav the game reads can be built without its codec, and either build a track swap or refuse with the numbers. The measure and the refusal are built; the swap is item 2 of BLOCKED.md | a track whose declared size and stored size both fit, or a refusal that names the codec gap | no | **New track** / **Track check** ⇄ `music_track_new`, `music_track_check` |
 | **80** | Logic: a `.cvr` room flag and a `DT_LogicParameter` row as the two editable halves, with the BP event named but not written | set a room's flag and a logic row, read both back; the panel says the event itself needs a cook | no | **Room logic** / **Logic row** ⇄ `room_logic_set`, `row_logic_new` |
 | **81** | **Built in part.** The pack half is one list: what this build put in `Content/Paks`, with remove, undo and an audit line each. The save half and the asset-change half stay on their own tabs (**Saves**, **Changes**), which already list them with undo, so nothing was moved into a fourth list. Mods manager: every pack, save and asset change in one list, with install, undo, and an audit line each; the last screen that ties parts one to three together | install 3 changes, remove them in reverse, prove the game folder's SHA-256 is back to its first value | no | **Mods** / **Install** / **Undo** ⇄ `mods_list`, `mods_install`, `mods_undo` |
 
@@ -203,20 +203,16 @@ Each row: what it builds, what proves it, and whether it needs him. **A** = work
 
 | Count | Meaning |
 | --- | --- |
-| **34 of 39** | parts one and two, built and pushed |
-| 49, 50 | built in part: 27 of 744 textures show, and those can be replaced at the same size in a copy |
-| 33 | not built: 0 of 112 rooms, all 11 tile sheets keep no PNG |
-| 48 | not built: the music codec |
-| 62 | built in part: the pak is written; the mount needs one run |
-| **+14** | part three, phases 68 to 81: **4 reach the game without a cook** (68, 69, 73, 74), **10 need a cook, a run, or research** |
-| **+2 built** | phases **68** and **69** are built, pushed and tested |
-| **+1 waiting** | phase **82** (text pak) is built and installed, and waits on one game run; **626 tests** pass, 0 fail |
-| **+3 built, +1 in part** | phase **83** joins 68 and 69; phase **81** is built in part: the pack half is one list with remove, undo and an audit line, and saves and asset changes keep their own tabs |
-| **+4 built** | phase **70** (the room tile grid) joins them: a cell is painted or erased in a copy and read back |
-| **+5 built** | phase **73** (a new enemy, weapon or ability row) joins them: a row is added as a copy of one that is there |
-| **53** | the total after part three |
+| **55** | the whole roadmap: **39** phases from parts one and two, and **16** from part three (68 to 83) |
+| **40 built** | the **34** of parts one and two, plus **68, 69, 70, 73, 79 and 83** |
+| **73 %** | 40 of 55 phases are fully built and pushed |
+| **4 in part** | **49, 50** (27 of 744 textures), **62** (the pak is written; the mount waits on a run), **81** (packs have one list with remove and an audit line) |
+| **1 waiting** | **82** (the text pak) is built and installed, and waits on one game run |
+| **10 not built** | **33, 48** and **76, 78** are walled by the game's author; **71, 72, 74, 75, 77** and **80** are plain work with no wall |
+| **640 tests** | pass, 0 fail: 537 core, 84 server, 19 MCP |
+| **37 tools** | each with one CLI command behind it |
 
-Of the 14, **11 need nothing from him**; **2 need one cook and one game run** (75, 76); **1 waits on his decision** (the cook against the loader, at the top of this document).
+Of the ten phases that are not built, **four need the game's author** (33, 48, 76, 78) and **six need plain work and nothing else** (71, 72, 74, 75, 77, 80). Of the sixteen of part three, **six are built** (68, 69, 70, 73, 79, 83), one is built in part (81), one waits on a game run (82), and eight are not built.
 
 ---
 

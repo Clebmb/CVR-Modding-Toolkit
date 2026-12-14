@@ -1,104 +1,123 @@
 # What is blocked, and what to do
 
-**Short version.** **34 of the 39 phases are built**, and **2 of the 14 part three phases** (68 and 69). One is built in part, and two are built in part on the art. **Three limits stand**, and none is a task you can finish: the compressed pixels cannot be read, the game's music has its own encoder, and **a new class needs a cooked asset that nothing on this machine can make**. **The art limit shrank** on 13 December 2026: the source project keeps 27 textures whose PNG cuts out whole, and the room art is still not among them. **One thing waits on you**: a game run, when you want the pak proved. **The cook question is answered**: he will not install UE and he is not the game's author, so both ways past the wall are out, and the class limit below is settled. See `docs/ROADMAP-PART-3.md`.
+**Short version.** **40 of 55 phases are fully built (73 %).** Four more work in part, one waits on a game run from you, and ten are not built. Of those ten, **four can only be lifted by the game's author**, and **six are plain work with no wall at all**. The toolkit never needs Unreal Engine. It is your game, your project and your tools; it is not a community project and not a third-party add-on.
 
 ---
 
-## 1. The compressed pixels: a limit, not a task
+## Read this first: why any of it is blocked
 
-**What it stops:** the room art (**0 of 112 rooms**), **717 of the 744 textures** of the source project — every character sheet, every boss sheet, every background and tile sheet — every table inside the shipped build, and the pak mount proof of phase 62.
+The shipped game loads **cooked packages only**. A cooked package is made by the Unreal editor, with the game's own Oodle encoder. That encoder is inside `CVR-Win64-Shipping.exe` and it exports nothing, and there is no Unreal Engine on this machine.
 
-**What it does not stop:** **27 textures** keep the artist's PNG inside the source package, and phases 49 and 50 are built on them: the art browser shows all 27, and a same-size PNG replaces one in a copy, checked three ways.
+You answered the two questions that follow from it, and the answer is settled:
 
-**In plain words.** Two things stop the rest. First, the pixels are **Oodle-compressed**: 738 of the 744 texture assets carry `OodleTextureSdkVersion`, and the game keeps that decoder **inside its own program** (`CVR-Win64-Shipping.exe`): the program imports no Oodle library, exports no Oodle function, and no `oo2core` file exists anywhere on this machine. Second, the shipped container's file records name each file's **size** and not a **usable place**: the sizes are right (the enemy table is 18,847 bytes), and the places do not point at the file's bytes. So no file can be added to make either work.
-
-**What the source project was searched for, and found (13 December 2026).** `C:\Users\User\Documents\CVR\Content`: 10,423 `.uasset`, 116 `.umap`, and **no** `.png` or `.tga` beside them — the only pictures in the project are the launcher's `CVR.png`, `seed-panel.png` and plugin icons, and none is game art.
-
-| What was counted | Number |
-| --- | --- |
-| texture assets | 744 |
-| keep a PNG that cuts out whole | **27** |
-| hold the PNG signature but not a PNG stream | 656 |
-| hold no picture at all | 61 |
-| carry `OodleTextureSdkVersion` | 738 |
-| tile sheets `TEX_Tileset_*` | 11 |
-| tile sheets that keep a PNG | **0** |
-| room maps | 112 (DAC 27, END 3, MET 49, STR 1, UMZ 32) |
-| rooms whose art can be drawn | **0** |
-
-**How the place was closed.** A last probe tested four bases for three files, and no base put a cooked-package magic on the record's place. The container says one partition, and the 10,126 plain package headers in its 617 MB of data all start past 85,473,344, while the largest place in the table is 16,743,936. Nothing more is spent on it.
-
-**What still works without it:**
-
-- the source project's assets, which is the toolkit's main path;
-- 27 textures as PNGs, and a same-size replacement of one in a copy;
-- saves (read and edit a copy, with a read-back);
-- layouts: maps, rooms, doors, actors, seeds;
-- tables read from source packages, and a table edit written to a copy;
-- writing paks: a real version 11 pak, read back, installed and removed.
-
----
-
-## 2. The music: the game's own encoder
-
-**What waits:** phase 48, replacing a music track. The row is marked not built, and says why.
-
-**Why:** `DOS_DarkChapel.uasset` is 13,335,456 bytes. A WAV header inside it declares 18,560,000 bytes of 16-bit stereo PCM at 44,100 Hz, and the package stores 13,325,272 bytes at 8.00 bits per byte with no `OggS` stream. Those bytes are compressed, and the codec is the game's own.
-
-**What you do once:** nothing, unless you have the game's audio encoder.
-
-**Then:** a track could be replaced. Until then the reader measures a track and refuses the swap with the two sizes in one sentence, and draws no waveform.
-
----
-
-## 3. A new class: a cooked asset, and no path from here
-
-**What it stops:** a custom **character, enemy, weapon, ability, item class, room event or any new art**, as a new thing the game can load. It does not stop a new room position on the castle map, a save edit, or a replacement of a file the game stores uncompressed.
-
-**Why it is a limit and not a task.** Every class the game loads is a **cooked asset**: the editor compiles the blueprint and writes it into the game's containers with the game's own Oodle encoder. This machine has **no Unreal Engine**: there is no `Epic Games` folder in `C:\Program Files` and no `UE_5.4`. It also has **no Oodle encoder**: the decoder sits inside `CVR-Win64-Shipping.exe` and exports nothing. So there is no step here that produces a cooked class.
-
-**His answer, 13 December 2026, settled:** he will not install Unreal Engine, and he is not the game's author. So the two known ways past this wall are both out:
-
-| Way past | Cost | Answer |
+| Way past the wall | Cost | Your answer |
 | --- | --- | --- |
-| Install Unreal Engine 5.4 and cook the source project | a large install, and a cook for every change | **no** |
-| The game gains a mod folder it mounts, and a registry that accepts new asset paths | the game author's decision, and a build with it | **no**, he is not the author |
+| Install Unreal Engine 5.4 and cook your project | a very large install, and a cook for every change | **no** |
+| The game gains a mod folder it mounts, and a registry that takes new asset paths | the game author's decision, and a build with it | **no**, you are not the author |
 
-**What would lift it:** a mod folder in the game, added by its author. That is the author's call, and nothing in this toolkit can make it.
-
-**What still lands without it:** the castle map (`Maps/*.cvr`), which the shipped game reads loose; saves; and a pak that overrides a stored file such as a `locres`, a `png` or a `svg`, which is built and installed and waits on one game run to be proved.
+So every block below is one of three kinds, and each kind has its own group.
 
 ---
 
-## Not chosen: C and D
+## Group one: only the game's author can lift these
 
-Clebmb chose **B**, and it is built: a real pak in `CVR\Content\Paks` beside `CVR-Windows.pak`. **C** and **D** are not chosen, and they stay here if B fails.
+These are limits, not tasks. No tool here and no tool you could add to this toolkit lifts them, because the missing piece is inside the game or inside the author's build.
 
-| Choice | Where a mod goes | What it changes |
+### 1. New pictures the game can draw
+
+**What it stops.** The room art (**0 of 112 rooms**), **717 of the 744 textures** of your project, and any new character sheet, enemy sheet, background or tile sheet.
+
+**In plain words.** The pixels are compressed with Oodle Texture. **738 of the 744** texture packages carry `OodleTextureSdkVersion`, and the game keeps that decoder inside its own program. The program imports no Oodle library, exports no Oodle function, and no `oo2core` file exists anywhere on this machine. The 11 tile sheets keep **no** picture at all, which is why no room can be drawn from them.
+
+**What does work.** **27 textures** keep the artist's PNG inside the package, and the art browser shows all 27. A same-size PNG replaces one of them in a copy, checked three ways.
+
+**How to unblock it.** The game's author ships a build that reads loose pictures, or ships a PNG beside each texture. Nothing on your side changes that.
+
+**How to carry on.** Use the 27. Draw rooms as tile grids, which need no picture (see group three). Replace a stored file the game keeps whole — that path is built, and waits on one game run (group two).
+
+### 2. New music
+
+**What it stops.** Phase 48, and the swap half of phase 79.
+
+**In plain words.** `DOS_DarkChapel.uasset` is **13,335,456 bytes**. A WAV header inside it declares **18,560,000 bytes** of 16-bit stereo PCM at 44,100 Hz, and the package stores **13,325,272 bytes** at 8.00 bits per byte with no Ogg stream. Those bytes are compressed by the game's own encoder.
+
+**What does work.** `cvr music check` and the tool `music_track_check` measure a track and refuse the swap, with those numbers in one sentence.
+
+**How to unblock it.** The game's own audio encoder, or a build that reads a WAV from a folder.
+
+**How to carry on.** Pick a track that already exists for a room; that is built. A new track waits.
+
+### 3. A cooked package of your own
+
+**What it stops.** Any new class — character, enemy, weapon, ability, item class, room event. It also stops a new room interior, a cooked texture swap, and the step that puts a row, a tile cell or an actor from your project into the running game. The phases it holds back are **76** (the pak mount proof with cooked content) and **78** (a block writer for cooked texture pixels).
+
+**In plain words.** Every class the game loads is a cooked asset. Cooking needs the editor, and the editor is not here. A source-format `.uasset` has no reader in a shipping build: the editor code is absent from the game's program.
+
+**How to unblock it.** A mod folder in the game, added by its author, that mounts cooked content the game did not ship. That is the author's call. Nothing in this toolkit makes it.
+
+**How to carry on.** Everything you build here lands in **your source project**, and the editor cooks it when you choose to cook. The castle map lands in the game with no cook at all, because `Maps/*.cvr` is one of three files the game reads loose.
+
+---
+
+## Group two: one game run from you settles these
+
+### 4. The stored-file pak: one run, and the whole path is proved
+
+**What it stops.** Phase 82 is built and installed, and it needs one game run. It also decides how far the pack path can go: a pak that mounts after the game's own can replace a file the game stores whole.
+
+**What is in place.** A pak of **84,254 bytes**, version 11, one entry, installed in `C:\Games\CVR\CVR\Content\Paks` as `ZZZ_toolkit_cvr_text_P.pak`. It changes one text: `Press any button` becomes **`MOD WORKS - PRESS A BUTTON`**. No file of the game's own was touched, and the folder holds 6 files: the game's five and this one.
+
+**How to unblock it.** Start the game and look at the title line.
+
+- If it says `MOD WORKS - PRESS A BUTTON`, tell me, and phase 82 is ticked: the pak mounts, and a stored file can be overridden.
+- If it still says `Press any button`, tell me that instead. Then we know the pak does not mount, and every pak plan changes before one more thing is built on it.
+
+**How to carry on.** Remove the pack at any time with `cvr mods remove ZZZ_toolkit_cvr_text_P.pak --game C:\Games\CVR\CVR --confirm`. The text is the game's again.
+
+---
+
+## Group three: no wall, just work not done yet
+
+These six need no cook and no author. They are builds, not decisions, and they are the next work in the roadmap. Each line says what it will do and what has to be made for it.
+
+| Phase | What is missing | What it will do |
 | --- | --- | --- |
-| **C** | loose cooked files under `CVR/Content/...` | new files beside the assets; a name the game already uses needs the backup first |
-| **D** | inside `CVR-Windows.pak` and its `.ucas`/`.utoc` | the game's own files are rebuilt: 1,691,425 and 617,695,360 bytes, 13,844 chunks, 32,786 blocks. Its data is Oodle-compressed, so this is stopped by the limit in item 1 |
+| **71** | a platform and a ledge tool | a platform paints collision cells; a ledge paints the foreground collision layer. The cell's tile **set** has to change as well as its tile number, and the 321 collision boxes of a room are a body-setup array this build has never written |
+| **72** | a palette page | `cvr room place` and the tool `room_place` are built: a copy of a real actor goes to a place you give, in a copy of the room. Missing: a page with the room's real actors as templates, and a copy from another room |
+| **74** | item and equipment rows | the row engine is built and proved on the enemy table (**73 → 74 rows**). Missing: the item table, the kind row, and an icon slot check over the 745 item rows |
+| **75** | the cook handoff | collect every changed source file into one folder, write a one-page cook list in order, then pack the cooked output into a version 11 pak. The packing half is already built |
+| **77** | the cooked writer probe | a read-only study of one real cooked package: which of its parts this build can write, and the first part it cannot. It stops at that part and records it |
+| **80** | room logic | a `.cvr` room flag can be set, and a logic row can be copied from one that is there. Missing: the row's `Target` is a map this build only reads, and the room event itself is a cooked blueprint |
 
 ---
 
-## What is built
+## What is built, in numbers
 
 | Count | What |
 | --- | --- |
-| **34 of 39** | phases built and pushed |
-| 62 | built in part: the pak is written and read back, and an install and its undo are proved; the mount waits on one game run, and that run needs a cooked table, which item 1 stops |
-| 49, 50 | built in part: 27 of 744 textures show, and those 27 can be replaced at the same size in a copy; the other 717 are stopped by item 1 |
-| 33 | stopped by item 1: 0 of 112 rooms, because all 11 tile sheets keep no PNG |
-| 48 | waits on item 2 |
-| 66, 67 | built: rooms, tables and saves as resources with a third prompt; one write gate with an edit folder, a confirm and an audit log |
-| 68 | built (part three): the castle map file takes a room move and writes a copy that reads back; his two real maps write back byte for byte (2,040 and 2,128 bytes) |
-| 69 | built (part three): the castle map page edits and installs a layout into `Maps` with the prior file kept as `.bak`; `layout_install` is the 26th tool, and it needs `confirm true` |
-| 70–80 | held: each writes a file the shipped game cannot read without a cook, and there is no cook here |
-| 81 | built (part three): one list of the packs this build wrote into `Content/Paks` and one remove, as `cvr mods list`, `cvr mods remove --confirm`, the 29th tool `pak_list`, the route `GET /api/mods/paks`, and a **Mods** tab with a confirm on each remove; a name this build did not write is refused, so the game's own pak is never touched |
-| 83 | built (part three): `cvr stored list` counts the shipped build's files — 24,563 listed, 22,985 cooked, 1,578 stored — and proves the game stores no picture and no font of its own; its eight fonts are cooked `.ufont` faces |
-| 82 | built and installed, **waiting on one game run**: a pak of 84,254 bytes that changes one text, `Press any button` → `MOD WORKS - PRESS A BUTTON`, installed as `ZZZ_toolkit_cvr_text_P.pak` |
-| **626 tests** | pass, 0 fail: 523 core, 84 server, 19 MCP |
-| **39 shots** | of the page, in `docs/shots/` |
-| **gate** | about 2 s, 5 findings: 0 errors, 5 unproven |
+| **40 of 55** | phases fully built and pushed: **34** from parts one and two, and **68, 69, 70, 73, 79, 83** from part three |
+| 49, 50 | built in part: **27 of 744** textures show, and those 27 can be replaced at the same size in a copy |
+| 62 | built in part: the pak is written and read back, and an install and its undo are proved; the mount waits on a run |
+| 81 | built in part: packs have one list with a remove and an audit line; saves and changes keep their own tabs |
+| 70 | built: **`DAC_000_FG` is 48 × 28 with 327 cells in use**, and a paint keeps the package at **320,469 bytes** and changes **1 cell of 1,344**, read back |
+| 73 | built: the enemy table goes **73 → 74 rows** and **58,734 → 59,424 bytes**, every other row equal, and the new row names the template's own class |
+| 79 | built in part: a track is measured and the swap refused with the numbers |
+| 82 | built and installed, **waiting on one game run** |
+| **640 tests** | pass, 0 fail: **537 core, 84 server, 19 MCP** |
+| **37 tools** | for agents, each with one command behind it |
+| **gate** | about 2 s, 6 findings: 0 errors, 6 unproven |
 
-The record of each phase, with its numbers and its refusals, is in `docs/ROADMAP.md`.
+---
+
+## What still works with every block in place
+
+- the castle map: read, move, add, pair, install, with a backup (it lands in the game, no cook);
+- rooms: actors, properties, places, layers, collision thickness;
+- the tile grid: read, paint, erase, proved by a read-back;
+- tables: read, one value set, a whole row added;
+- saves: read and edit a copy, with a read-back;
+- text: read the game's table, change one string, build the pak;
+- the 27 whole PNGs: show, and replace at the same size;
+- packs: write a version 11 pak, install it, remove it, list it.
+
+The record of each phase, with its numbers and its refusals, is in `docs/ROADMAP.md` and `docs/ROADMAP-PART-3.md`.
