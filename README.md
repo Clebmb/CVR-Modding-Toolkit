@@ -120,6 +120,23 @@ cvr room check  "C:/Games/CVR/CVR" --room DAC_000
 - **`room check`** writes a copy, compares it byte for byte and reads it again, so you know a write would lose nothing.
 - **`room move`**, **`room duplicate`**, **`room delete`**, **`room place`** — move one actor, copy it beside itself, delete it, or place a copy of it at a point.
 
+A room's floor, walls and ledges are **tile cells**, one number per cell, so a cell is the smallest part of a room you can change:
+
+```sh
+cvr room tiles --game "C:/Users/User/Documents/CVR" --room DAC_000 --layer FG
+cvr room tile  --game "C:/Users/User/Documents/CVR" --room DAC_000 --layer FG \
+               --x 3 --y 4 --tile 5 --out "C:/work/DAC_000_FG.uasset"
+cvr room tile  --game "C:/Users/User/Documents/CVR" --room DAC_000 --layer FG \
+               --x 3 --y 4 --erase --out "C:/work/DAC_000_FG_erased.uasset"
+```
+
+```
+grid 0     : 48 x 28, 1344 cells, 327 with a tile
+grid 1     : 48 x 28, 1344 cells, 351 with a tile
+```
+
+On `DAC_000_FG` a paint keeps the package at **320,469 bytes** and changes **1 cell of 1,344**; the copy is read back and every other cell must be unchanged, or nothing is written. In the page, **Game data → Tile grid** draws the grid and paints on a click.
+
 In the page, **Actors** on the map draws a dot per actor at its own x and z, with class, name and place on hover. Pick an actor and press **Properties** to see all of it and set the values this build can write.
 
 Room packages live loose in the source project; the shipped build keeps its rooms inside `Content/Paks`. So room edits show up in your editor project. See [what does not land yet](#what-does-not-land-yet).
@@ -137,6 +154,24 @@ cvr table set  --game "C:/Games/CVR/CVR" --table DT_RoomParameter --row DAC_000 
 
 A set writes a copy, reads it back, and compares every other value in the table. `--dry-run` shows the change without writing.
 
+A whole new row starts as a copy of one that is there, so it keeps that row's class and every value you do not change:
+
+```sh
+cvr table add --game "C:/Users/User/Documents/CVR" --table DT_EnemyParameter \
+              --from Skeleton --row MySkeleton --set MinHealth=40 --set MaxHealth=400 \
+              --out "C:/work/DT_EnemyParameter.uasset"
+```
+
+```
+rows       : 73 -> 74
+bytes      : 58734 -> 59424
+  MinHealth            5 -> 40
+  MaxHealth            500 -> 400
+checks     : other rows unchanged True
+```
+
+The new row names the template's own `SpawnClass`, so it points at a class the game already has. A name the table holds, a read-only value and a write inside `Content/DataTable` are each refused. In the page, **Game data → Tables → Copy this row into a new row**.
+
 ```sh
 cvr drop list --game "C:/Games/CVR/CVR" --table enemy
 cvr drop set  --game "C:/Games/CVR/CVR" --table enemy --row Potion --field DropRatio --value 30 \
@@ -145,7 +180,7 @@ cvr drop set  --game "C:/Games/CVR/CVR" --table enemy --row Potion --field DropR
 
 Three drop tables are ready to read: `enemy`, `candle`, and `candle-group`. A build suffix in a column name is stripped, so `DropRatio_3_D48368B5…` shows as `DropRatio`.
 
-The page's **Game data** tab has 17 views over the same files:
+The page's **Game data** tab has 18 views over the same files:
 
 | View | What it shows | Writes |
 | --- | --- | --- |
@@ -158,6 +193,7 @@ The page's **Game data** tab has 17 views over the same files:
 | **Items** | One item's card: what it is, what it points at, where it can drop | no |
 | **Drops** | The three drop tables, one row per item, with a **Set** button | a copy |
 | **Layers** | The layers of one room, and the place of each tile map | a copy |
+| **Tile grid** | One room's tile cells, drawn, with a click to paint or erase a cell | a copy |
 | **Starts** | The player starts of one room, and the door links the logic table names | a copy |
 | **Placements** | The enemy placeholders of one room, and the palette of enemy names | a copy |
 | **Progression** | What unlocks what, in the save's own order | no |
@@ -330,7 +366,7 @@ On the shipped data `MAP_000` is clean. `MAP_001` has 9 warnings, all from three
 | Tab | What is there |
 | --- | --- |
 | **Map editor** | The castle to scale in area colours, room panel, findings, actors, room art, install |
-| **Game data** | 17 views over tables, saves, gate, chests, drops and more |
+| **Game data** | 18 views over tables, saves, gate, chests, drops, the tile grid and more |
 | **Packs** | Your own content packs, on a shelf |
 | **Mods** | Every pak this build put in the game folder, with remove and undo |
 | **Textures** | The 27 readable textures, one file each |
@@ -352,7 +388,7 @@ The API under the page is documented at `/api/openapi.json`, with server-sent ev
 
 `cvr mcp` serves the same commands over the Model Context Protocol. Without a flag it talks JSON-RPC on standard input and output; `cvr mcp --http` listens on `http://127.0.0.1:1748/mcp`.
 
-**29 tools**, one CLI command behind each: `layout_info`, `layout_validate`, `layout_export`, `layout_import`, `layout_move`, `layout_add`, `layout_new`, `layout_pair`, `layout_duplicate`, `layout_remove`, `layout_save`, `layout_diff`, `layout_install`, `pak_list`, `pak_install`, `pak_remove`, `room_actors`, `room_move`, `room_duplicate`, `room_delete`, `room_install`, `seed_pick`, `seed_compare`, `index_build`, `areas`, `table_list`, `table_show`, `table_set`, `save_read`.
+**37 tools**, one CLI command behind each: `layout_info`, `layout_validate`, `layout_export`, `layout_import`, `layout_move`, `layout_add`, `layout_new`, `layout_pair`, `layout_duplicate`, `layout_remove`, `layout_save`, `layout_diff`, `layout_install`, `pak_list`, `pak_install`, `pak_remove`, `room_actors`, `room_move`, `room_duplicate`, `room_delete`, `room_install`, `room_place`, `room_grid_read`, `room_tile_paint`, `room_tile_erase`, `seed_pick`, `seed_compare`, `index_build`, `areas`, `table_list`, `table_show`, `table_set`, `row_enemy_new`, `row_weapon_new`, `row_ability_new`, `music_track_check`, `save_read`.
 
 **7 resources**: `cvr://format`, `cvr://areas`, `cvr://layout`, `cvr://index`, `cvr://rooms`, `cvr://tables`, `cvr://save`. **3 prompts**: `plan_layout_change`, `audit_layout`, `read_game_data`.
 
@@ -362,17 +398,19 @@ The full guide, with a working session, is in [docs/AGENTS.md](docs/AGENTS.md).
 
 ## Upcoming features
 
-These are the pieces that are designed and held, because what they write needs something the toolkit cannot do alone. No dates: each one needs the game's author to open the door, and that is his call, not a task here.
+These are the pieces that stay held, because what they write needs something the toolkit cannot do alone. No dates: each one needs the game's author to open the door, and that is his call, not a task here.
 
 - **Textures for the other 717 assets.** Replace a character, boss or tile sheet. Needs the author to ship a mod folder, or the game's pixels to be readable without its own decoder.
-- **New enemies and new items.** Copy a row, change the values, give it a name. Needs a cooked asset the game will load.
+- **New classes.** A custom character, enemy, weapon or ability the game loads as a new thing. A new **row** is built; a new **class** needs a cooked asset.
 - **Enemy and chest properties in the shipped game.** Set a chest's flag or an enemy's spawn weight so the game reads it. Needs the same cooked package the game already loads, written the way its cook writes it.
-- **Enemy and object spawns.** Put a real enemy in a room and have it stand there. Needs a mod folder or a cook.
-- **Music tracks.** Swap one track for your own. Needs the game's own audio encoder — a track's bytes are compressed with a codec that only the game holds.
-- **Logic events.** Change what a room does when you touch a trigger. The room flag and the logic row are editable; the event itself needs a cook.
-- **Room interiors.** Paint tiles, platforms and ledges, and see them in the game. Needs a cook, or a mod folder that carries cooked rooms.
+- **Enemy and object spawns in the shipped game.** Place an actor in a room so the shipped build shows it. Needs a mod folder or a cook.
+- **Music tracks.** Swap one track for your own. `cvr music check` measures a track and refuses the swap with the numbers: 18,560,000 bytes of PCM declared, 13,325,272 stored, compressed by the game's own encoder.
+- **Logic events.** Change what a room does when you touch a trigger. The room flag and the logic row are editable; the event itself is a cooked blueprint.
+- **A room interior in the shipped game.** Paint tiles here and the copy is proved; the shipped build reads its own cooked rooms, so seeing it needs a cook.
 
 **One honest line:** all seven need the game's author to ship a mod folder that the game mounts, or to open the door to cooked assets. Until then they are built only as far as the wall, and every panel that hits the wall says so with the file it wrote.
+
+Six more pieces have **no wall at all** — just work not done yet: platforms and ledges, a placeable palette page, item rows with an icon slot check, the cook handoff, a read-only cooked-package probe, and the room flag with its logic row. [`BLOCKED.md`](BLOCKED.md) says what each one needs.
 
 ## What does not land yet
 
@@ -386,6 +424,8 @@ These are the pieces that are designed and held, because what they write needs s
 | Text pak | **built, installs, one run pending** | a stored-file override is the only path that changes shipped text |
 | 27 textures | source project | the other 717 are compressed with the game's own codec |
 | Room art | 0 of 112 rooms | all 11 tile sheets keep no PNG |
+| Tile grid paint | source project | a painted cell is proved by a read-back, and the game reads its cooked rooms |
+| New table row | copy only | a table copy needs a cook to be read |
 | Seed pool order | unproven | needs one run with a known seed |
 
 The full record, phase by phase, with the numbers behind each claim, is in [`BLOCKED.md`](BLOCKED.md) and [`docs/ROADMAP-PART-3.md`](docs/ROADMAP-PART-3.md).
@@ -412,7 +452,7 @@ The UI is React, TypeScript and Vite, drawn with plain SVG and CSS. Colours, spa
 
 ```sh
 dotnet build tools/Cvr.sln
-dotnet test tools/Cvr.sln          # 626 tests
+dotnet test tools/Cvr.sln          # 640 tests
 
 cd ui
 npm install
@@ -422,7 +462,7 @@ npm run test:e2e                   # page tests, on a test game folder
 npm run shots                      # retake docs/shots
 ```
 
-The 626 are 523 in `Cvr.Core.Tests`, 84 HTTP contract tests in `Cvr.Server.Tests` and 19 MCP harness tests in `Cvr.Mcp.Tests`. The page tests and the screenshot run start the built `cvr.exe` against a copy made from the repo's fixture, then delete it. They never read or write your game folder.
+The 640 are 537 in `Cvr.Core.Tests`, 84 HTTP contract tests in `Cvr.Server.Tests` and 19 MCP harness tests in `Cvr.Mcp.Tests`. The page tests and the screenshot run start the built `cvr.exe` against a copy made from the repo's fixture, then delete it. They never read or write your game folder.
 
 You need:
 
